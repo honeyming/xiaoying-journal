@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_edit"
+        android:shortcutId="journal-text"
+        android:shortcutLongLabel="@string/shortcut_text_long"
+        android:shortcutShortLabel="@string/shortcut_text_short">
+        <intent
+            android:action="com.xiaoying.journal.QUICK_TEXT"
+            android:targetClass="com.xiaoying.journal.JournalMainActivity"
+            android:targetPackage="com.xiaoying.journal" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@android:drawable/ic_btn_speak_now"
+        android:shortcutId="journal-voice"
+        android:shortcutLongLabel="@string/shortcut_voice_long"
+        android:shortcutShortLabel="@string/shortcut_voice_short">
+        <intent
+            android:action="com.xiaoying.journal.QUICK_VOICE"
+            android:targetClass="com.xiaoying.journal.JournalMainActivity"
+            android:targetPackage="com.xiaoying.journal" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_camera"
+        android:shortcutId="journal-photo"
+        android:shortcutLongLabel="@string/shortcut_photo_long"
+        android:shortcutShortLabel="@string/shortcut_photo_short">
+        <intent
+            android:action="com.xiaoying.journal.QUICK_PHOTO"
+            android:targetClass="com.xiaoying.journal.JournalMainActivity"
+            android:targetPackage="com.xiaoying.journal" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_mood"
+        android:shortcutId="journal-mood"
+        android:shortcutLongLabel="@string/shortcut_mood_long"
+        android:shortcutShortLabel="@string/shortcut_mood_short">
+        <intent
+            android:action="com.xiaoying.journal.QUICK_MOOD"
+            android:targetClass="com.xiaoying.journal.JournalMainActivity"
+            android:targetPackage="com.xiaoying.journal" />
+    </shortcut>
+</shortcuts>

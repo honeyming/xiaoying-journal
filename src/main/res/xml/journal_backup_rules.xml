@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <include domain="database" path="." />
+    <include domain="sharedpref" path="journal-safety-backup.xml" />
+    <include domain="sharedpref" path="journal-upgrade-guard.xml" />
+    <include domain="file" path="journal-ai-conversations.json" />
+    <include domain="file" path="journal-agent-drafts.json" />
+    <include domain="file" path="journal-calendar-events.json" />
+    <include domain="file" path="journal-capture-inbox.json" />
+    <include domain="file" path="journal-custom-theme.css" />
+    <include domain="file" path="journal-editor-drafts.json" />
+    <include domain="file" path="journal-entry-versions.json" />
+    <include domain="file" path="journal-local-entry-metadata.json" />
+    <include domain="file" path="journal-manual-tasks.json" />
+    <include domain="file" path="journal-model-profiles.json" />
+    <include domain="file" path="journal-post-metadata.json" />
+    <include domain="file" path="journal-writing-prompts.json" />
+    <include domain="file" path="ying-runtime/" />
+</full-backup-content>

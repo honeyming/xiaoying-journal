@@ -1,0 +1,1304 @@
+{
+  "meta": {
+    "version": "2.0",
+    "totalCategories": 20,
+    "totalVariants": 59,
+    "generated": "2026-12-09T07:36:06.062Z"
+  },
+  "categories": [
+    {
+      "key": "divider",
+      "name": "分隔线",
+      "variants": [
+        {
+          "id": "dot",
+          "name": "三点",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "gap",
+              "type": "range",
+              "label": "间距",
+              "def": 16,
+              "min": 0,
+              "max": 40,
+              "step": 2
+            }
+          ],
+          "html": "<div class=\"sp-divider-dot\"><i></i><i></i><i></i></div>",
+          "css": ".sp-divider-dot{display:flex;align-items:center;justify-content:center;gap:9px;padding:16px 0;}\n.sp-divider-dot i{width:5px;height:5px;border-radius:50%;background:#c05b3f;opacity:.6;}"
+        },
+        {
+          "id": "wave",
+          "name": "波浪",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "gap",
+              "type": "range",
+              "label": "间距",
+              "def": 16,
+              "min": 0,
+              "max": 40,
+              "step": 2
+            }
+          ],
+          "html": "<div class=\"sp-divider-wave\"><svg viewBox=\"0 0 200 12\" preserveAspectRatio=\"none\"><path d=\"M0 6 Q12.5 0 25 6 T50 6 T75 6 T100 6 T125 6 T150 6 T175 6 T200 6\" fill=\"none\" stroke=\"#c05b3f\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></svg></div>",
+          "css": ".sp-divider-wave{padding:16px 0;}\n.sp-divider-wave svg{display:block;width:100%;height:12px;}"
+        },
+        {
+          "id": "leaf",
+          "name": "花草",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#7c8f77"
+            },
+            {
+              "key": "gap",
+              "type": "range",
+              "label": "间距",
+              "def": 16,
+              "min": 0,
+              "max": 40,
+              "step": 2
+            }
+          ],
+          "html": "<div class=\"sp-divider-leaf\"><span class=\"ln\"></span><span class=\"ic\">&#10058;</span><span class=\"ln\"></span></div>",
+          "css": ".sp-divider-leaf{display:flex;align-items:center;gap:14px;padding:16px 0;}\n.sp-divider-leaf .ln{flex:1 1 auto;height:1px;background:linear-gradient(90deg,transparent,#7c8f77,transparent);opacity:.5;}\n.sp-divider-leaf .ic{font-size:15px;color:#7c8f77;opacity:.8;line-height:1;letter-spacing:2px;}"
+        },
+        {
+          "id": "double",
+          "name": "双线",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "gap",
+              "type": "range",
+              "label": "间距",
+              "def": 18,
+              "min": 0,
+              "max": 40,
+              "step": 2
+            }
+          ],
+          "html": "<div class=\"sp-divider-double\"></div>",
+          "css": ".sp-divider-double{height:4px;margin:18px 0;border-top:1px solid #c05b3f;border-bottom:1px solid #c05b3f;opacity:.75;}"
+        },
+        {
+          "id": "dashed",
+          "name": "虚线",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "gap",
+              "type": "range",
+              "label": "间距",
+              "def": 18,
+              "min": 0,
+              "max": 40,
+              "step": 2
+            }
+          ],
+          "html": "<div class=\"sp-divider-dashed\"></div>",
+          "css": ".sp-divider-dashed{border:0;border-top:1px dashed #c05b3f;opacity:.65;margin:18px 0;}"
+        },
+        {
+          "id": "asterisk",
+          "name": "星号",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "gap",
+              "type": "range",
+              "label": "间距",
+              "def": 16,
+              "min": 0,
+              "max": 40,
+              "step": 2
+            }
+          ],
+          "html": "<div class=\"sp-divider-ast\"><span class=\"ln\"></span><span class=\"ic\">&#10033;</span><span class=\"ln\"></span></div>",
+          "css": ".sp-divider-ast{display:flex;align-items:center;gap:12px;padding:16px 0;}\n.sp-divider-ast .ln{flex:1 1 auto;height:1px;background:#c05b3f;opacity:.28;}\n.sp-divider-ast .ic{font-size:13px;color:#c05b3f;opacity:.85;line-height:1;}"
+        }
+      ]
+    },
+    {
+      "key": "heading",
+      "name": "标题",
+      "variants": [
+        {
+          "id": "big",
+          "name": "大标题",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#2b2b2b"
+            },
+            {
+              "key": "size",
+              "type": "range",
+              "label": "字号",
+              "def": 26,
+              "min": 20,
+              "max": 34,
+              "step": 1
+            }
+          ],
+          "html": "<h2 class=\"sp-hd-big\">早上的雨</h2>",
+          "css": ".sp-hd-big{margin:0;font-size:26px;font-weight:700;line-height:1.3;color:#2b2b2b;letter-spacing:-.01em;}"
+        },
+        {
+          "id": "numbered",
+          "name": "编号",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "size",
+              "type": "range",
+              "label": "字号",
+              "def": 21,
+              "min": 18,
+              "max": 28,
+              "step": 1
+            }
+          ],
+          "html": "<div class=\"sp-hd-num\"><b>01</b><h3>早上的雨</h3></div>",
+          "css": ".sp-hd-num{display:flex;align-items:baseline;gap:12px;padding-bottom:8px;border-bottom:1px solid #e2d9c8;}\n.sp-hd-num b{font-family:Georgia,serif;font-size:26px;font-weight:400;color:#c05b3f;opacity:.55;line-height:1;}\n.sp-hd-num h3{margin:0;font-size:21px;font-weight:700;line-height:1.3;color:#2b2b2b;}"
+        },
+        {
+          "id": "bilingual",
+          "name": "中英双行",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "size",
+              "type": "range",
+              "label": "字号",
+              "def": 22,
+              "min": 18,
+              "max": 28,
+              "step": 1
+            }
+          ],
+          "html": "<div class=\"sp-hd-bi\"><span>Morning Rain</span><h3>早上的雨</h3></div>",
+          "css": ".sp-hd-bi span{display:block;font-size:10.5px;letter-spacing:.24em;text-transform:uppercase;color:#c05b3f;font-weight:700;margin-bottom:4px;}\n.sp-hd-bi h3{margin:0;font-size:22px;font-weight:700;line-height:1.3;color:#2b2b2b;}"
+        }
+      ]
+    },
+    {
+      "key": "quote",
+      "name": "引用",
+      "variants": [
+        {
+          "id": "big",
+          "name": "大引号",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "size",
+              "type": "range",
+              "label": "字号",
+              "def": 18,
+              "min": 14,
+              "max": 24,
+              "step": 1
+            }
+          ],
+          "html": "<blockquote class=\"sp-quote-big\">我们不是活了多少天，而是记住了多少天。<span class=\"from\">《小王子》</span></blockquote>",
+          "css": ".sp-quote-big{position:relative;margin:0;padding:24px 8px 24px 44px;font-size:18px;line-height:1.7;font-style:italic;color:#2b2b2b;}\n.sp-quote-big:before{content:\"\\201C\";position:absolute;left:0;top:0;font-family:Georgia,serif;font-size:60px;line-height:1;color:#c05b3f;opacity:.32;}\n.sp-quote-big .from{display:block;margin-top:9px;font-size:12.5px;font-style:normal;color:#8a8378;font-family:-apple-system,\"PingFang SC\",sans-serif;}\n.sp-quote-big .from:before{content:\"\\2014\\2014 \";}"
+        },
+        {
+          "id": "bar",
+          "name": "左边条",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "size",
+              "type": "range",
+              "label": "字号",
+              "def": 16,
+              "min": 14,
+              "max": 22,
+              "step": 1
+            }
+          ],
+          "html": "<blockquote class=\"sp-quote-bar\">我们不是活了多少天，而是记住了多少天。<span class=\"from\">《小王子》</span></blockquote>",
+          "css": ".sp-quote-bar{margin:0;padding:4px 0 4px 16px;border-left:3px solid #c05b3f;font-size:16px;line-height:1.75;color:#2b2b2b;}\n.sp-quote-bar .from{display:block;margin-top:7px;font-size:12px;color:#8a8378;font-family:-apple-system,\"PingFang SC\",sans-serif;}\n.sp-quote-bar .from:before{content:\"\\2014\\2014 \";}"
+        },
+        {
+          "id": "box",
+          "name": "方框",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "radius",
+              "type": "range",
+              "label": "圆角",
+              "def": 10,
+              "min": 0,
+              "max": 20,
+              "step": 2
+            }
+          ],
+          "html": "<blockquote class=\"sp-quote-box\">我们不是活了多少天，而是记住了多少天。<span class=\"from\">《小王子》</span></blockquote>",
+          "css": ".sp-quote-box{margin:0;padding:18px 20px;border-radius:10px;background:#c05b3f14;border:1px solid #c05b3f3d;font-size:16px;line-height:1.75;color:#2b2b2b;}\n.sp-quote-box .from{display:block;margin-top:8px;font-size:12px;color:#8a8378;font-family:-apple-system,\"PingFang SC\",sans-serif;}\n.sp-quote-box .from:before{content:\"\\2014\\2014 \";}"
+        },
+        {
+          "id": "hand",
+          "name": "手写",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "size",
+              "type": "range",
+              "label": "字号",
+              "def": 19,
+              "min": 15,
+              "max": 24,
+              "step": 1
+            }
+          ],
+          "html": "<blockquote class=\"sp-quote-hand\">我们不是活了多少天，而是记住了多少天。</blockquote>",
+          "css": ".sp-quote-hand{margin:0;padding:10px 4px 14px;font-family:\"Kaiti SC\",\"STKaiti\",\"KaiTi\",serif;font-size:19px;line-height:1.9;color:#c05b3f;background:linear-gradient(transparent 92%,#c05b3f33 92%);display:inline-block;}"
+        }
+      ]
+    },
+    {
+      "key": "highlight",
+      "name": "高亮",
+      "variants": [
+        {
+          "id": "mark",
+          "name": "荧光笔",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#f5d76e"
+            }
+          ],
+          "html": "<p class=\"sp-hl-line\">今天的<span class=\"sp-hl-mark\">雨下得很大</span>，我哪儿也没去。</p>",
+          "css": ".sp-hl-line{font-size:15px;line-height:1.9;color:#2b2b2b;margin:0;}\n.sp-hl-mark{background:linear-gradient(transparent 52%,#f5d76e99 52%);padding:0 2px;}"
+        },
+        {
+          "id": "underline",
+          "name": "下划线",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            }
+          ],
+          "html": "<p class=\"sp-hl-line\">今天的<span class=\"sp-hl-ul\">雨下得很大</span>，我哪儿也没去。</p>",
+          "css": ".sp-hl-line{font-size:15px;line-height:1.9;color:#2b2b2b;margin:0;}\n.sp-hl-ul{border-bottom:2px solid #c05b3f;padding-bottom:1px;}"
+        },
+        {
+          "id": "box",
+          "name": "框选",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "radius",
+              "type": "range",
+              "label": "圆角",
+              "def": 4,
+              "min": 0,
+              "max": 12,
+              "step": 1
+            }
+          ],
+          "html": "<p class=\"sp-hl-line\">今天的<span class=\"sp-hl-box\">雨下得很大</span>，我哪儿也没去。</p>",
+          "css": ".sp-hl-line{font-size:15px;line-height:1.9;color:#2b2b2b;margin:0;}\n.sp-hl-box{border:1.5px solid #c05b3f;border-radius:4px;padding:0 5px;}"
+        },
+        {
+          "id": "color",
+          "name": "变色",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            }
+          ],
+          "html": "<p class=\"sp-hl-line\">今天的<span class=\"sp-hl-c\">雨下得很大</span>，我哪儿也没去。</p>",
+          "css": ".sp-hl-line{font-size:15px;line-height:1.9;color:#2b2b2b;margin:0;}\n.sp-hl-c{color:#c05b3f;font-weight:600;}"
+        }
+      ]
+    },
+    {
+      "key": "photos",
+      "name": "照片",
+      "variants": [
+        {
+          "id": "polaroid",
+          "name": "拍立得",
+          "params": [
+            {
+              "key": "gap",
+              "type": "range",
+              "label": "间距",
+              "def": 16,
+              "min": 4,
+              "max": 28,
+              "step": 2
+            }
+          ],
+          "html": "<div class=\"sp-photo-polaroid\"><figure><img src=\"1.jpg\" alt=\"\"><figcaption>早上的雨</figcaption></figure><figure><img src=\"2.jpg\" alt=\"\"><figcaption>楼下便利店</figcaption></figure><figure><img src=\"3.jpg\" alt=\"\"><figcaption>公园里的狗</figcaption></figure></div>",
+          "css": ".sp-photo-polaroid{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;padding:8px 0;}\n.sp-photo-polaroid figure{margin:0;background:#fff;padding:9px 9px 30px;box-shadow:0 4px 14px rgba(0,0,0,.13);border:1px solid #eee;transform:rotate(-2deg);}\n.sp-photo-polaroid figure:nth-child(2n){transform:rotate(2deg);}\n.sp-photo-polaroid figure:nth-child(3n){transform:rotate(-.5deg);}\n.sp-photo-polaroid img{display:block;width:130px;height:130px;object-fit:cover;}\n.sp-photo-polaroid figcaption{font-size:11.5px;color:#8a8378;text-align:center;margin-top:8px;font-family:-apple-system,\"PingFang SC\",sans-serif;}"
+        },
+        {
+          "id": "grid",
+          "name": "网格",
+          "params": [
+            {
+              "key": "gap",
+              "type": "range",
+              "label": "间距",
+              "def": 6,
+              "min": 2,
+              "max": 16,
+              "step": 1
+            },
+            {
+              "key": "radius",
+              "type": "range",
+              "label": "圆角",
+              "def": 8,
+              "min": 0,
+              "max": 18,
+              "step": 2
+            }
+          ],
+          "html": "<div class=\"sp-photo-grid\"><img src=\"1.jpg\" alt=\"\"><img src=\"2.jpg\" alt=\"\"><img src=\"3.jpg\" alt=\"\"><img src=\"4.jpg\" alt=\"\"><img src=\"5.jpg\" alt=\"\"><img src=\"6.jpg\" alt=\"\"></div>",
+          "css": ".sp-photo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;}\n.sp-photo-grid img{display:block;width:100%;height:0;padding-bottom:100%;object-fit:cover;border-radius:8px;background:#eee;}\n/* 注意：若用 padding-bottom 技巧，img 需包一层 div。下面是推荐写法（现代 WebView）：\n   .sp-photo-grid img{aspect-ratio:1/1;height:auto;} */"
+        },
+        {
+          "id": "film",
+          "name": "胶片",
+          "params": [
+            {
+              "key": "gap",
+              "type": "range",
+              "label": "间距",
+              "def": 6,
+              "min": 2,
+              "max": 16,
+              "step": 1
+            }
+          ],
+          "html": "<div class=\"sp-photo-film\"><img src=\"1.jpg\" alt=\"\"><img src=\"2.jpg\" alt=\"\"><img src=\"3.jpg\" alt=\"\"></div>",
+          "css": ".sp-photo-film{display:flex;gap:6px;overflow-x:auto;padding:10px;background:#1f1d1a;border-radius:8px;-webkit-overflow-scrolling:touch;}\n.sp-photo-film img{display:block;height:120px;width:auto;flex:0 0 auto;object-fit:cover;border-radius:2px;}"
+        },
+        {
+          "id": "duo",
+          "name": "并排",
+          "params": [
+            {
+              "key": "gap",
+              "type": "range",
+              "label": "间距",
+              "def": 8,
+              "min": 2,
+              "max": 20,
+              "step": 1
+            },
+            {
+              "key": "radius",
+              "type": "range",
+              "label": "圆角",
+              "def": 6,
+              "min": 0,
+              "max": 18,
+              "step": 2
+            }
+          ],
+          "html": "<div class=\"sp-photo-duo\"><img src=\"1.jpg\" alt=\"\"><img src=\"2.jpg\" alt=\"\"></div>",
+          "css": ".sp-photo-duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;}\n.sp-photo-duo img{display:block;width:100%;height:180px;object-fit:cover;border-radius:6px;background:#eee;}"
+        }
+      ]
+    },
+    {
+      "key": "image",
+      "name": "单图",
+      "variants": [
+        {
+          "id": "full",
+          "name": "全宽",
+          "params": [
+            {
+              "key": "radius",
+              "type": "range",
+              "label": "圆角",
+              "def": 8,
+              "min": 0,
+              "max": 20,
+              "step": 2
+            }
+          ],
+          "html": "<figure class=\"sp-img-full\"><img src=\"1.jpg\" alt=\"\"><figcaption>雨停后的天空</figcaption></figure>",
+          "css": ".sp-img-full{margin:0;}\n.sp-img-full img{display:block;width:100%;height:auto;border-radius:8px;background:#eee;}\n.sp-img-full figcaption{margin-top:8px;font-size:12px;color:#8a8378;text-align:center;font-family:-apple-system,\"PingFang SC\",sans-serif;}"
+        },
+        {
+          "id": "border",
+          "name": "白框",
+          "params": [
+            {
+              "key": "radius",
+              "type": "range",
+              "label": "圆角",
+              "def": 4,
+              "min": 0,
+              "max": 20,
+              "step": 2
+            }
+          ],
+          "html": "<figure class=\"sp-img-frame\"><img src=\"1.jpg\" alt=\"\"><figcaption>雨停后的天空</figcaption></figure>",
+          "css": ".sp-img-frame{margin:0;padding:8px;border:1px solid #e2d9c8;border-radius:4px;background:#fff;}\n.sp-img-frame img{display:block;width:100%;height:auto;background:#eee;}\n.sp-img-frame figcaption{margin-top:8px;font-size:12px;color:#8a8378;text-align:center;font-family:-apple-system,\"PingFang SC\",sans-serif;}"
+        },
+        {
+          "id": "shadow",
+          "name": "悬浮",
+          "params": [
+            {
+              "key": "radius",
+              "type": "range",
+              "label": "圆角",
+              "def": 10,
+              "min": 0,
+              "max": 20,
+              "step": 2
+            }
+          ],
+          "html": "<figure class=\"sp-img-shadow\"><img src=\"1.jpg\" alt=\"\"><figcaption>雨停后的天空</figcaption></figure>",
+          "css": ".sp-img-shadow{margin:0;padding:0 0 10px;border-radius:10px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.14);background:#fff;}\n.sp-img-shadow img{display:block;width:100%;height:auto;background:#eee;}\n.sp-img-shadow figcaption{padding:9px 14px 0;font-size:12px;color:#8a8378;font-family:-apple-system,\"PingFang SC\",sans-serif;}"
+        },
+        {
+          "id": "side",
+          "name": "左图右文",
+          "params": [
+            {
+              "key": "radius",
+              "type": "range",
+              "label": "圆角",
+              "def": 8,
+              "min": 0,
+              "max": 18,
+              "step": 2
+            },
+            {
+              "key": "gap",
+              "type": "range",
+              "label": "间距",
+              "def": 14,
+              "min": 6,
+              "max": 24,
+              "step": 2
+            }
+          ],
+          "html": "<div class=\"sp-img-side\"><img src=\"1.jpg\" alt=\"\"><div class=\"tx\"><b>雨停后的天空</b><p>云散得很快，十分钟就露出了一整片蓝。</p></div></div>",
+          "css": ".sp-img-side{display:flex;gap:14px;align-items:flex-start;}\n.sp-img-side img{display:block;width:38%;height:110px;object-fit:cover;border-radius:8px;background:#eee;flex:0 0 auto;}\n.sp-img-side .tx{flex:1 1 auto;}\n.sp-img-side b{display:block;font-size:14px;color:#2b2b2b;margin-bottom:4px;}\n.sp-img-side p{margin:0;font-size:13px;line-height:1.7;color:#8a8378;}"
+        }
+      ]
+    },
+    {
+      "key": "columns",
+      "name": "分栏",
+      "variants": [
+        {
+          "id": "two",
+          "name": "两栏",
+          "params": [
+            {
+              "key": "gap",
+              "type": "range",
+              "label": "栏距",
+              "def": 24,
+              "min": 8,
+              "max": 40,
+              "step": 2
+            }
+          ],
+          "html": "<div class=\"sp-col-two\"><p>早上七点二十起床，窗外还在下雨。本来计划去跑步，临时改成在家做早饭。</p><p>十点开始整理笔记，删掉了很多当时觉得重要、现在看已经没用的东西。</p></div>",
+          "css": ".sp-col-two{column-count:2;column-gap:24px;}\n.sp-col-two p{margin:0 0 1em;font-size:14px;line-height:1.85;color:#2b2b2b;break-inside:avoid;}"
+        },
+        {
+          "id": "three",
+          "name": "三栏",
+          "params": [
+            {
+              "key": "gap",
+              "type": "range",
+              "label": "栏距",
+              "def": 16,
+              "min": 6,
+              "max": 28,
+              "step": 2
+            }
+          ],
+          "html": "<div class=\"sp-col-three\"><p>早上下雨。</p><p>下午整理笔记。</p><p>晚上散步。</p></div>",
+          "css": ".sp-col-three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}\n.sp-col-three p{margin:0;font-size:13.5px;line-height:1.75;color:#2b2b2b;padding:12px;background:#f6f0e4;border-radius:8px;}"
+        },
+        {
+          "id": "aside",
+          "name": "主文+旁注",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "gap",
+              "type": "range",
+              "label": "栏距",
+              "def": 18,
+              "min": 8,
+              "max": 32,
+              "step": 2
+            }
+          ],
+          "html": "<div class=\"sp-col-aside\"><div class=\"mn\"><p>早上七点二十起床，窗外还在下雨。本来计划去跑步，临时改成在家做早饭。煎了两个蛋，火有点大，边缘焦了。</p></div><div class=\"sn\"><b>旁注</b><p>雨一直下到午后。</p></div></div>",
+          "css": ".sp-col-aside{display:grid;grid-template-columns:2fr 1fr;gap:18px;}\n.sp-col-aside .mn p{margin:0;font-size:14px;line-height:1.85;color:#2b2b2b;}\n.sp-col-aside .sn{padding-left:12px;border-left:2px solid #c05b3f44;}\n.sp-col-aside .sn b{display:block;font-size:11px;letter-spacing:.12em;color:#c05b3f;margin-bottom:5px;}\n.sp-col-aside .sn p{margin:0;font-size:12.5px;line-height:1.7;color:#8a8378;}"
+        }
+      ]
+    },
+    {
+      "key": "checklist",
+      "name": "清单",
+      "variants": [
+        {
+          "id": "simple",
+          "name": "勾选",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#7c8f77"
+            }
+          ],
+          "html": "<ul class=\"sp-check-simple\"><li><input type=\"checkbox\" checked><span>整理上个月的读书笔记</span></li><li><input type=\"checkbox\"><span>把搁置两周的文章写完</span></li><li><input type=\"checkbox\"><span>晚上公园散步半小时</span></li></ul>",
+          "css": ".sp-check-simple{list-style:none;margin:0;padding:0;}\n.sp-check-simple li{display:flex;align-items:flex-start;gap:11px;padding:9px 0;border-bottom:1px dashed #e2d9c8;font-size:14.5px;line-height:1.55;}\n.sp-check-simple li:last-child{border-bottom:none;}\n.sp-check-simple input{-webkit-appearance:none;appearance:none;width:17px;height:17px;margin:3px 0 0;flex:0 0 auto;border:1.5px solid #e2d9c8;border-radius:4px;background:#fff;position:relative;}\n.sp-check-simple input:checked{background:#7c8f77;border-color:#7c8f77;}\n.sp-check-simple input:checked:after{content:\"\";position:absolute;left:5px;top:1px;width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);}\n.sp-check-simple input:checked ~ span{text-decoration:line-through;color:#8a8378;}"
+        },
+        {
+          "id": "numbered",
+          "name": "编号",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            }
+          ],
+          "html": "<ol class=\"sp-check-num\"><li>整理上个月的读书笔记</li><li>把搁置两周的文章写完</li><li>晚上公园散步半小时</li></ol>",
+          "css": ".sp-check-num{list-style:none;counter-reset:n;margin:0;padding:0;}\n.sp-check-num li{counter-increment:n;position:relative;padding:8px 0 8px 34px;font-size:14.5px;line-height:1.6;color:#2b2b2b;}\n.sp-check-num li:before{content:counter(n);position:absolute;left:0;top:8px;width:22px;height:22px;border-radius:50%;background:#c05b3f1a;color:#c05b3f;font-size:11.5px;font-weight:700;text-align:center;line-height:22px;}"
+        },
+        {
+          "id": "dots",
+          "name": "圆点",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            }
+          ],
+          "html": "<ul class=\"sp-check-dot\"><li>整理上个月的读书笔记</li><li>把搁置两周的文章写完</li><li>晚上公园散步半小时</li></ul>",
+          "css": ".sp-check-dot{list-style:none;margin:0;padding:0;}\n.sp-check-dot li{position:relative;padding:5px 0 5px 18px;font-size:14.5px;line-height:1.7;color:#2b2b2b;}\n.sp-check-dot li:before{content:\"\";position:absolute;left:0;top:14px;width:5px;height:5px;border-radius:50%;background:#c05b3f;opacity:.7;}"
+        }
+      ]
+    },
+    {
+      "key": "mood",
+      "name": "心情",
+      "variants": [
+        {
+          "id": "dots",
+          "name": "圆点",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "score",
+              "type": "range",
+              "label": "分数",
+              "def": 8,
+              "min": 1,
+              "max": 10,
+              "step": 1
+            }
+          ],
+          "html": "<div class=\"sp-mood-dots\"><span>Mood</span><div class=\"ds\"><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i class=\"\"></i><i class=\"\"></i></div><b>8<u>/10</u></b></div>",
+          "css": ".sp-mood-dots{display:flex;align-items:center;gap:13px;flex-wrap:wrap;}\n.sp-mood-dots span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8a8378;font-weight:700;}\n.sp-mood-dots .ds{display:flex;gap:6px;}\n.sp-mood-dots .ds i{width:12px;height:12px;border-radius:50%;border:1.5px solid #c05b3f;box-sizing:border-box;}\n.sp-mood-dots .ds i.on{background:#c05b3f;}\n.sp-mood-dots b{font-family:Georgia,serif;font-size:21px;color:#c05b3f;line-height:1;}\n.sp-mood-dots b u{text-decoration:none;font-size:12px;color:#8a8378;font-weight:400;}"
+        },
+        {
+          "id": "bar",
+          "name": "条形",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "score",
+              "type": "range",
+              "label": "分数",
+              "def": 8,
+              "min": 1,
+              "max": 10,
+              "step": 1
+            }
+          ],
+          "html": "<div class=\"sp-mood-bar\"><div class=\"hd\"><span>今日心情</span><b>8<u>/10</u></b></div><div class=\"track\"><div class=\"fill\" style=\"width:80%\"></div></div></div>",
+          "css": ".sp-mood-bar .hd{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:7px;}\n.sp-mood-bar .hd span{font-size:12px;color:#8a8378;letter-spacing:.06em;}\n.sp-mood-bar .hd b{font-family:Georgia,serif;font-size:19px;color:#c05b3f;line-height:1;}\n.sp-mood-bar .hd b u{text-decoration:none;font-size:11.5px;color:#8a8378;font-weight:400;}\n.sp-mood-bar .track{height:6px;border-radius:6px;background:#e2d9c8;overflow:hidden;}\n.sp-mood-bar .fill{height:100%;border-radius:6px;background:#c05b3f;}"
+        },
+        {
+          "id": "emoji",
+          "name": "表情",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            }
+          ],
+          "html": "<div class=\"sp-mood-emoji\"><i class=\"on\">&#128516;</i><i>&#128578;</i><i>&#128528;</i><i>&#128532;</i><i>&#128547;</i></div>",
+          "css": ".sp-mood-emoji{display:flex;gap:10px;font-size:26px;line-height:1;}\n.sp-mood-emoji i{font-style:normal;opacity:.28;filter:grayscale(1);}\n.sp-mood-emoji i.on{opacity:1;filter:none;transform:scale(1.15);}"
+        }
+      ]
+    },
+    {
+      "key": "tags",
+      "name": "标签",
+      "variants": [
+        {
+          "id": "pill",
+          "name": "胶囊",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            }
+          ],
+          "html": "<div class=\"sp-tags-pill\"><i>雨天</i><i>散步</i><i>读书</i><i>咖啡</i></div>",
+          "css": ".sp-tags-pill{display:flex;flex-wrap:wrap;gap:7px;}\n.sp-tags-pill i{font-style:normal;font-size:12px;padding:4px 11px;border-radius:100px;background:#c05b3f1a;color:#c05b3f;font-weight:600;}"
+        },
+        {
+          "id": "square",
+          "name": "方框",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            }
+          ],
+          "html": "<div class=\"sp-tags-square\"><i>雨天</i><i>散步</i><i>读书</i><i>咖啡</i></div>",
+          "css": ".sp-tags-square{display:flex;flex-wrap:wrap;gap:6px;}\n.sp-tags-square i{font-style:normal;font-size:11.5px;padding:3px 9px;border-radius:4px;border:1px solid #c05b3f55;color:#8a8378;}"
+        },
+        {
+          "id": "hash",
+          "name": "井号",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            }
+          ],
+          "html": "<div class=\"sp-tags-hash\"><i>#雨天</i><i>#散步</i><i>#读书</i><i>#咖啡</i></div>",
+          "css": ".sp-tags-hash{display:flex;flex-wrap:wrap;gap:10px;}\n.sp-tags-hash i{font-style:normal;font-size:13px;color:#c05b3f;opacity:.85;font-weight:600;}"
+        }
+      ]
+    },
+    {
+      "key": "callout",
+      "name": "便签",
+      "variants": [
+        {
+          "id": "note",
+          "name": "便签",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "radius",
+              "type": "range",
+              "label": "圆角",
+              "def": 8,
+              "min": 0,
+              "max": 16,
+              "step": 2
+            }
+          ],
+          "html": "<div class=\"sp-call-note\"><b>&#128161; 记录一下</b><p>今天想到一个点子，先记在这里，回头再细化。</p></div>",
+          "css": ".sp-call-note{padding:14px 16px;border-radius:8px;background:#c05b3f14;border-left:3px solid #c05b3f;}\n.sp-call-note b{display:block;font-size:13px;color:#c05b3f;margin-bottom:5px;}\n.sp-call-note p{margin:0;font-size:14px;line-height:1.7;color:#2b2b2b;}"
+        },
+        {
+          "id": "tip",
+          "name": "提示",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#4a7c59"
+            },
+            {
+              "key": "radius",
+              "type": "range",
+              "label": "圆角",
+              "def": 8,
+              "min": 0,
+              "max": 16,
+              "step": 2
+            }
+          ],
+          "html": "<div class=\"sp-call-tip\"><b>&#10003; 完成</b><p>今天的三件事全部做完，比计划提前了一小时。</p></div>",
+          "css": ".sp-call-tip{padding:14px 16px;border-radius:8px;background:#4a7c5914;border:1px solid #4a7c5933;}\n.sp-call-tip b{display:block;font-size:13px;color:#4a7c59;margin-bottom:5px;}\n.sp-call-tip p{margin:0;font-size:14px;line-height:1.7;color:#2b2b2b;}"
+        },
+        {
+          "id": "warn",
+          "name": "注意",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#b8860b"
+            },
+            {
+              "key": "radius",
+              "type": "range",
+              "label": "圆角",
+              "def": 8,
+              "min": 0,
+              "max": 16,
+              "step": 2
+            }
+          ],
+          "html": "<div class=\"sp-call-warn\"><b>&#9888; 别忘了</b><p>下周三之前把材料交上去，别又拖到最后一天。</p></div>",
+          "css": ".sp-call-warn{padding:14px 16px;border-radius:8px;background:#b8860b14;border:1px dashed #b8860b66;}\n.sp-call-warn b{display:block;font-size:13px;color:#8a6d0b;margin-bottom:5px;}\n.sp-call-warn p{margin:0;font-size:14px;line-height:1.7;color:#2b2b2b;}"
+        }
+      ]
+    },
+    {
+      "key": "fold",
+      "name": "折叠",
+      "variants": [
+        {
+          "id": "simple",
+          "name": "基础",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "radius",
+              "type": "range",
+              "label": "圆角",
+              "def": 8,
+              "min": 0,
+              "max": 16,
+              "step": 2
+            }
+          ],
+          "html": "<details class=\"sp-fold-simple\"><summary>展开看今天的完整记录</summary><div class=\"bd\">早上七点二十起床，窗外还在下雨。本来计划去跑步，临时改成在家做早饭。<br><br>十点开始整理笔记，删掉了很多当时觉得重要、现在看已经没用的东西。</div></details>",
+          "css": ".sp-fold-simple{border:1px solid #e2d9c8;border-radius:8px;background:#fff;overflow:hidden;}\n.sp-fold-simple summary{padding:13px 16px;cursor:pointer;list-style:none;font-size:14px;font-weight:600;color:#2b2b2b;display:flex;align-items:center;justify-content:space-between;}\n.sp-fold-simple summary::-webkit-details-marker{display:none;}\n.sp-fold-simple summary:after{content:\"\\FF0B\";color:#c05b3f;font-weight:400;}\n.sp-fold-simple[open] summary:after{content:\"\\FF0D\";}\n.sp-fold-simple[open] summary{border-bottom:1px solid #e2d9c8;}\n.sp-fold-simple .bd{padding:15px 16px;font-size:14px;line-height:1.8;color:#8a8378;}"
+        },
+        {
+          "id": "accent",
+          "name": "色条",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "radius",
+              "type": "range",
+              "label": "圆角",
+              "def": 8,
+              "min": 0,
+              "max": 16,
+              "step": 2
+            }
+          ],
+          "html": "<details class=\"sp-fold-accent\"><summary>下午的随手记</summary><div class=\"bd\">路过公园时看到有人在放风筝，风不大，线拉得很长。</div></details>",
+          "css": ".sp-fold-accent{border-radius:8px;background:#c05b3f12;border-left:3px solid #c05b3f;overflow:hidden;}\n.sp-fold-accent summary{padding:13px 16px;cursor:pointer;list-style:none;font-size:14px;font-weight:600;color:#c05b3f;}\n.sp-fold-accent summary::-webkit-details-marker{display:none;}\n.sp-fold-accent summary:before{content:\"\\25B8 \" ;}\n.sp-fold-accent[open] summary:before{content:\"\\25BE \";}\n.sp-fold-accent .bd{padding:0 16px 15px;font-size:14px;line-height:1.8;color:#2b2b2b;}"
+        }
+      ]
+    },
+    {
+      "key": "table",
+      "name": "表格",
+      "variants": [
+        {
+          "id": "plain",
+          "name": "简约",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            }
+          ],
+          "html": "<table class=\"sp-tb-plain\"><thead><tr><th>项目</th><th>今天</th><th>昨天</th></tr></thead><tbody><tr><td>步数</td><td>8421</td><td>6102</td></tr><tr><td>睡眠</td><td>7.5h</td><td>6.8h</td></tr><tr><td>读书</td><td>40 页</td><td>18 页</td></tr></tbody></table>",
+          "css": ".sp-tb-plain{width:100%;border-collapse:collapse;font-size:13.5px;}\n.sp-tb-plain th{text-align:left;padding:8px 10px;font-weight:700;font-size:11.5px;letter-spacing:.06em;color:#c05b3f;border-bottom:1.5px solid #c05b3f;}\n.sp-tb-plain td{padding:9px 10px;border-bottom:1px solid #eee8dc;color:#2b2b2b;}"
+        },
+        {
+          "id": "striped",
+          "name": "斑马纹",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            }
+          ],
+          "html": "<table class=\"sp-tb-stripe\"><thead><tr><th>项目</th><th>今天</th><th>昨天</th></tr></thead><tbody><tr><td>步数</td><td>8421</td><td>6102</td></tr><tr><td>睡眠</td><td>7.5h</td><td>6.8h</td></tr><tr><td>读书</td><td>40 页</td><td>18 页</td></tr></tbody></table>",
+          "css": ".sp-tb-stripe{width:100%;border-collapse:collapse;font-size:13.5px;border-radius:8px;overflow:hidden;}\n.sp-tb-stripe th{text-align:left;padding:9px 10px;background:#c05b3f;color:#fff;font-size:11.5px;letter-spacing:.06em;}\n.sp-tb-stripe td{padding:9px 10px;color:#2b2b2b;}\n.sp-tb-stripe tbody tr:nth-child(odd){background:#f6f0e4;}"
+        }
+      ]
+    },
+    {
+      "key": "progress",
+      "name": "进度",
+      "variants": [
+        {
+          "id": "bar",
+          "name": "进度条",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "val",
+              "type": "range",
+              "label": "百分比",
+              "def": 72,
+              "min": 0,
+              "max": 100,
+              "step": 5
+            }
+          ],
+          "html": "<div class=\"sp-pg-bar\"><div class=\"hd\"><span>本月阅读目标</span><b>72%</b></div><div class=\"track\"><div class=\"fill\" style=\"width:72%\"></div></div></div>",
+          "css": ".sp-pg-bar .hd{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:7px;}\n.sp-pg-bar .hd span{font-size:12.5px;color:#8a8378;}\n.sp-pg-bar .hd b{font-family:Georgia,serif;font-size:16px;color:#c05b3f;}\n.sp-pg-bar .track{height:8px;border-radius:8px;background:#e2d9c8;overflow:hidden;}\n.sp-pg-bar .fill{height:100%;border-radius:8px;background:#c05b3f;}"
+        },
+        {
+          "id": "segmented",
+          "name": "分段",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "val",
+              "type": "range",
+              "label": "完成格",
+              "def": 7,
+              "min": 0,
+              "max": 10,
+              "step": 1
+            }
+          ],
+          "html": "<div class=\"sp-pg-seg\"><div class=\"ds\"><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i class=\"\"></i><i class=\"\"></i><i class=\"\"></i></div><b>7<u>/10</u></b></div>",
+          "css": ".sp-pg-seg{display:flex;align-items:center;gap:12px;}\n.sp-pg-seg .ds{display:flex;gap:4px;flex:1 1 auto;}\n.sp-pg-seg .ds i{flex:1 1 auto;height:8px;border-radius:2px;background:#e2d9c8;}\n.sp-pg-seg .ds i.on{background:#c05b3f;}\n.sp-pg-seg b{font-family:Georgia,serif;font-size:15px;color:#c05b3f;line-height:1;}\n.sp-pg-seg b u{text-decoration:none;font-size:11px;color:#8a8378;font-weight:400;}"
+        },
+        {
+          "id": "ring",
+          "name": "圆环",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "val",
+              "type": "range",
+              "label": "百分比",
+              "def": 72,
+              "min": 0,
+              "max": 100,
+              "step": 5
+            }
+          ],
+          "html": "<div class=\"sp-pg-ring\"><div class=\"rg\" style=\"background:conic-gradient(#c05b3f 0 72%, #e2d9c8 72% 100%);\"><div class=\"in\"></div></div><b>72%</b><span>本月目标</span></div>",
+          "css": ".sp-pg-ring{display:flex;flex-direction:column;align-items:center;gap:4px;}\n.sp-pg-ring .rg{width:78px;height:78px;border-radius:50%;position:relative;}\n.sp-pg-ring .in{position:absolute;top:8px;left:8px;right:8px;bottom:8px;background:#fff;border-radius:50%;}\n.sp-pg-ring b{font-family:Georgia,serif;font-size:20px;color:#c05b3f;line-height:1.1;margin-top:2px;}\n.sp-pg-ring span{font-size:11.5px;color:#8a8378;}"
+        }
+      ]
+    },
+    {
+      "key": "rating",
+      "name": "评分",
+      "variants": [
+        {
+          "id": "stars",
+          "name": "星标",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#e0a800"
+            },
+            {
+              "key": "val",
+              "type": "range",
+              "label": "星数",
+              "def": 4,
+              "min": 1,
+              "max": 5,
+              "step": 1
+            }
+          ],
+          "html": "<div class=\"sp-rt-stars\"><i class=\"on\">&#9733;</i><i class=\"on\">&#9733;</i><i class=\"on\">&#9733;</i><i class=\"on\">&#9733;</i><i class=\"\">&#9733;</i><b>4.0</b></div>",
+          "css": ".sp-rt-stars{display:flex;align-items:center;gap:4px;}\n.sp-rt-stars i{font-style:normal;font-size:19px;color:#ddd6c8;line-height:1;}\n.sp-rt-stars i.on{color:#e0a800;}\n.sp-rt-stars b{margin-left:7px;font-family:Georgia,serif;font-size:14px;color:#8a8378;font-weight:400;}"
+        },
+        {
+          "id": "score",
+          "name": "分值",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "val",
+              "type": "range",
+              "label": "分数",
+              "def": 8,
+              "min": 1,
+              "max": 10,
+              "step": 1
+            }
+          ],
+          "html": "<div class=\"sp-rt-score\"><b>8</b><span>/10</span><em>今天的电影</em></div>",
+          "css": ".sp-rt-score{display:flex;align-items:baseline;gap:6px;}\n.sp-rt-score b{font-family:Georgia,serif;font-size:32px;line-height:1;color:#c05b3f;}\n.sp-rt-score span{font-size:13px;color:#8a8378;}\n.sp-rt-score em{margin-left:auto;font-style:normal;font-size:12.5px;color:#8a8378;}"
+        }
+      ]
+    },
+    {
+      "key": "calendar",
+      "name": "日历",
+      "variants": [
+        {
+          "id": "month",
+          "name": "月历",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "day",
+              "type": "range",
+              "label": "高亮日",
+              "def": 17,
+              "min": 1,
+              "max": 31,
+              "step": 1
+            }
+          ],
+          "html": "<div class=\"sp-cal-month\"><div class=\"mh\">2026 年 10 月</div><div class=\"gr\"><i class=\"wd\">一</i><i class=\"wd\">二</i><i class=\"wd\">三</i><i class=\"wd\">四</i><i class=\"wd\">五</i><i class=\"wd\">六</i><i class=\"wd\">日</i><i class=\"d\">1</i><i class=\"d\">2</i><i class=\"d\">3</i><i class=\"d\">4</i><i class=\"d\">5</i><i class=\"d\">6</i><i class=\"d\">7</i><i class=\"d\">8</i><i class=\"d\">9</i><i class=\"d\">10</i><i class=\"d\">11</i><i class=\"d\">12</i><i class=\"d\">13</i><i class=\"d\">14</i><i class=\"d\">15</i><i class=\"d\">16</i><i class=\"d on\">17</i><i class=\"d\">18</i><i class=\"d\">19</i><i class=\"d\">20</i><i class=\"d\">21</i><i class=\"d\">22</i><i class=\"d\">23</i><i class=\"d\">24</i><i class=\"d\">25</i><i class=\"d\">26</i><i class=\"d\">27</i><i class=\"d\">28</i><i class=\"d\">29</i><i class=\"d\">30</i><i class=\"d\">31</i></div></div>",
+          "css": ".sp-cal-month{font-family:-apple-system,\"PingFang SC\",sans-serif;}\n.sp-cal-month .mh{font-size:13px;font-weight:700;letter-spacing:.08em;color:#2b2b2b;margin-bottom:8px;}\n.sp-cal-month .gr{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;}\n.sp-cal-month .gr i{font-style:normal;font-size:11px;text-align:center;line-height:22px;height:22px;border-radius:5px;color:#8a8378;}\n.sp-cal-month .gr i.wd{font-size:10px;color:#b5ad9e;font-weight:700;}\n.sp-cal-month .gr i.on{background:#c05b3f;color:#fff;font-weight:700;}"
+        },
+        {
+          "id": "date",
+          "name": "日期大卡",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            }
+          ],
+          "html": "<div class=\"sp-cal-date\"><b>17</b><div class=\"mn\"><span>OCTOBER</span><em>星期六 · 晴</em></div></div>",
+          "css": ".sp-cal-date{display:flex;align-items:center;gap:16px;padding:6px 0;}\n.sp-cal-date b{font-family:Georgia,serif;font-size:52px;line-height:.9;color:#c05b3f;font-weight:400;}\n.sp-cal-date .mn span{display:block;font-size:10.5px;letter-spacing:.24em;color:#8a8378;font-weight:700;}\n.sp-cal-date .mn em{display:block;font-style:normal;font-size:13px;color:#2b2b2b;margin-top:4px;}"
+        }
+      ]
+    },
+    {
+      "key": "link",
+      "name": "链接",
+      "variants": [
+        {
+          "id": "card",
+          "name": "卡片",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "radius",
+              "type": "range",
+              "label": "圆角",
+              "def": 8,
+              "min": 0,
+              "max": 16,
+              "step": 2
+            }
+          ],
+          "html": "<a class=\"sp-link-card\" href=\"https://example.com\"><div class=\"tx\"><b>一篇文章的标题</b><span>example.com</span></div><i>&#8599;</i></a>",
+          "css": ".sp-link-card{display:flex;align-items:center;gap:12px;padding:13px 15px;text-decoration:none;border:1px solid #e2d9c8;border-radius:8px;background:#fff;}\n.sp-link-card .tx{flex:1 1 auto;min-width:0;}\n.sp-link-card b{display:block;font-size:14px;color:#2b2b2b;line-height:1.4;}\n.sp-link-card span{display:block;font-size:11.5px;color:#8a8378;margin-top:3px;}\n.sp-link-card i{font-style:normal;color:#c05b3f;font-size:15px;flex:0 0 auto;}"
+        },
+        {
+          "id": "inline",
+          "name": "行内",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            }
+          ],
+          "html": "<p class=\"sp-link-inline\">今天读到一篇<a href=\"https://example.com\">关于记忆的文章</a>，很有启发。</p>",
+          "css": ".sp-link-inline{font-size:14.5px;line-height:1.85;color:#2b2b2b;margin:0;}\n.sp-link-inline a{color:#c05b3f;text-decoration:none;border-bottom:1px solid #c05b3f55;}"
+        }
+      ]
+    },
+    {
+      "key": "code",
+      "name": "代码",
+      "variants": [
+        {
+          "id": "inline",
+          "name": "行内",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            }
+          ],
+          "html": "<p class=\"sp-code-inline\">用 <code>npm install</code> 装一下就好。</p>",
+          "css": ".sp-code-inline{font-size:14.5px;line-height:1.9;color:#2b2b2b;margin:0;}\n.sp-code-inline code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;background:#c05b3f14;color:#c05b3f;padding:2px 6px;border-radius:4px;}"
+        },
+        {
+          "id": "block",
+          "name": "代码块",
+          "params": [
+            {
+              "key": "radius",
+              "type": "range",
+              "label": "圆角",
+              "def": 8,
+              "min": 0,
+              "max": 16,
+              "step": 2
+            }
+          ],
+          "html": "<pre class=\"sp-code-block\"><code>const entry = {\n  date: \"2026-10-17\",\n  mood: 8,\n  text: \"雨下了\n    一整天\"\n};</code></pre>",
+          "css": ".sp-code-block{margin:0;padding:14px 16px;background:#26231e;border-radius:8px;overflow-x:auto;}\n.sp-code-block code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.7;color:#d8d2c4;white-space:pre;}"
+        }
+      ]
+    },
+    {
+      "key": "signature",
+      "name": "签名",
+      "variants": [
+        {
+          "id": "hand",
+          "name": "手写落款",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "size",
+              "type": "range",
+              "label": "字号",
+              "def": 24,
+              "min": 18,
+              "max": 32,
+              "step": 1
+            }
+          ],
+          "html": "<div class=\"sp-sign-hand\"><span>小樱</span><em>2026.05.16</em></div>",
+          "css": ".sp-sign-hand{text-align:right;padding:10px 0;}\n.sp-sign-hand span{display:block;font-family:\"Kaiti SC\",\"STKaiti\",\"KaiTi\",serif;font-size:24px;color:#c05b3f;line-height:1.3;}\n.sp-sign-hand em{display:block;font-style:normal;font-size:11.5px;color:#8a8378;letter-spacing:.1em;margin-top:4px;}"
+        },
+        {
+          "id": "line",
+          "name": "划线落款",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            }
+          ],
+          "html": "<div class=\"sp-sign-line\"><span>写于 2026 年 10 月 17 日</span><i></i></div>",
+          "css": ".sp-sign-line{display:flex;align-items:center;gap:12px;padding:14px 0;}\n.sp-sign-line span{font-size:12px;color:#8a8378;letter-spacing:.06em;white-space:nowrap;}\n.sp-sign-line i{flex:1 1 auto;height:1px;background:#c05b3f;opacity:.3;}"
+        }
+      ]
+    },
+    {
+      "key": "hero",
+      "name": "封面",
+      "variants": [
+        {
+          "id": "title",
+          "name": "大标题区",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#c05b3f"
+            },
+            {
+              "key": "size",
+              "type": "range",
+              "label": "字号",
+              "def": 32,
+              "min": 26,
+              "max": 42,
+              "step": 1
+            }
+          ],
+          "html": "<div class=\"sp-hero-title\"><span>2026 · 10 · 17</span><h1>雨下了一整天</h1><p>早上起得很早，楼下便利店刚开门。</p></div>",
+          "css": ".sp-hero-title{padding:22px 0 20px;border-bottom:1px solid #e2d9c8;}\n.sp-hero-title span{display:block;font-size:10.5px;letter-spacing:.24em;color:#c05b3f;font-weight:700;margin-bottom:9px;}\n.sp-hero-title h1{margin:0;font-size:32px;line-height:1.28;font-weight:700;color:#2b2b2b;letter-spacing:-.01em;}\n.sp-hero-title p{margin:9px 0 0;font-size:13.5px;line-height:1.7;color:#8a8378;}"
+        },
+        {
+          "id": "cover",
+          "name": "图片封面",
+          "params": [
+            {
+              "key": "color",
+              "type": "color",
+              "label": "颜色",
+              "def": "#ffffff"
+            },
+            {
+              "key": "radius",
+              "type": "range",
+              "label": "圆角",
+              "def": 10,
+              "min": 0,
+              "max": 20,
+              "step": 2
+            }
+          ],
+          "html": "<div class=\"sp-hero-cover\"><img src=\"1.jpg\" alt=\"\"><div class=\"ov\"><span>2026 · 10 · 17</span><h2>雨下了一整天</h2></div></div>",
+          "css": ".sp-hero-cover{position:relative;border-radius:10px;overflow:hidden;}\n.sp-hero-cover img{display:block;width:100%;height:190px;object-fit:cover;background:#ddd;}>\n.sp-hero-cover .ov{position:absolute;left:0;right:0;bottom:0;padding:16px 18px;background:linear-gradient(transparent,rgba(0,0,0,.55));}\n.sp-hero-cover .ov span{display:block;font-size:10px;letter-spacing:.22em;color:#ffffff;font-weight:700;margin-bottom:5px;}\n.sp-hero-cover .ov h2{margin:0;font-size:22px;line-height:1.3;color:#fff;font-weight:700;}"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,850 @@
+import { validatePolishCss } from "./editor.mjs";
+import {
+  addedProtectedFacts,
+  missingProtectedFacts,
+} from "./editorial-quality.mjs";
+
+const MAX_OPERATIONS = 24;
+const BLOCK_TYPES = new Set([
+  "paragraph",
+  "heading1",
+  "heading2",
+  "heading3",
+  "blockquote",
+  "bulletList",
+  "orderedList",
+]);
+const COMPONENT_ROLES = new Set([
+  "",
+  "lead",
+  "highlight",
+  "tip",
+  "steps",
+  "callout",
+  "ornament",
+  "media-slot",
+  "photo-pair",
+  "closing",
+]);
+const INSERTABLE_COMPONENTS = new Set([
+  "lead",
+  "highlight",
+  "tip",
+  "steps",
+  "callout",
+  "ornament",
+  "media-slot",
+  "closing",
+]);
+const GALLERY_LAYOUTS = new Set([
+  "single",
+  "carousel",
+  "grid",
+  "duo",
+  "filmstrip",
+  "polaroid",
+]);
+const MEDIA_KINDS = new Set([
+  "image",
+  "video",
+  "music",
+  "audio",
+  "voice",
+  "file",
+]);
+const POLISH_SCOPES = new Set([
+  "selection",
+  "block",
+  "type",
+  "document",
+]);
+const WHOLE_POST_STYLE_OPS = new Set([
+  "set_theme",
+  "set_style_preset",
+  "run_smart_layout",
+  "apply_page_template",
+  "remove_page_format",
+]);
+const DESIGN_INTENTS = new Set([
+  "balanced",
+  "restrained",
+  "compact",
+  "photo-first",
+  "text-first",
+  "redo",
+]);
+const ALLOWED_KEYS = {
+  set_theme: new Set(["op", "themeId"]),
+  set_style_preset: new Set(["op", "presetId"]),
+  run_smart_layout: new Set(["op"]),
+  apply_page_template: new Set([
+    "op",
+    "templateId",
+    "colorMode",
+    "designIntent",
+  ]),
+  remove_page_format: new Set(["op"]),
+  set_block_type: new Set(["op", "blockId", "type"]),
+  set_component_role: new Set(["op", "blockId", "role"]),
+  insert_component: new Set([
+    "op",
+    "afterBlockId",
+    "component",
+    "text",
+    "items",
+  ]),
+  replace_with_component: new Set([
+    "op",
+    "blockId",
+    "component",
+    "text",
+    "items",
+  ]),
+  set_gallery_layout: new Set(["op", "blockId", "layout"]),
+  apply_gallery_item_polish: new Set([
+    "op",
+    "blockId",
+    "itemIndex",
+    "css",
+  ]),
+  apply_safe_polish: new Set([
+    "op",
+    "scope",
+    "blockId",
+    "blockType",
+    "css",
+  ]),
+  insert_table: new Set([
+    "op",
+    "afterBlockId",
+    "rows",
+    "columns",
+  ]),
+  insert_media: new Set([
+    "op",
+    "afterBlockId",
+    "attachmentId",
+    "kind",
+  ]),
+  move_block: new Set(["op", "blockId", "afterBlockId"]),
+  insert_title: new Set(["op", "text"]),
+  insert_draft: new Set(["op", "text"]),
+  replace_text: new Set([
+    "op",
+    "blockId",
+    "text",
+    "find",
+    "from",
+    "to",
+    "allowFactChanges",
+  ]),
+  suggest_title: new Set(["op", "text"]),
+  suggest_summary: new Set(["op", "text"]),
+  suggest_draft: new Set(["op", "text"]),
+};
+
+function failure(error) {
+  return { ok: false, plan: null, warnings: [], error };
+}
+
+function cleanText(value, limit) {
+  return String(value ?? "").trim().slice(0, limit);
+}
+
+function cleanPatchText(value, limit) {
+  return String(value ?? "")
+    .replace(/\r\n?/g, "\n")
+    .slice(0, limit);
+}
+
+function cleanIndex(value, fallback = null) {
+  if (value === undefined || value === null || value === "") return fallback;
+  const number = Number(value);
+  return Number.isInteger(number) && number >= 0 ? number : null;
+}
+
+function blockMap(snapshot) {
+  return new Map(
+    (Array.isArray(snapshot?.blocks) ? snapshot.blocks : [])
+      .filter((block) => block && block.id)
+      .map((block) => [String(block.id), block]),
+  );
+}
+
+function mediaMap(snapshot) {
+  return new Map(
+    (Array.isArray(snapshot?.availableMedia)
+      ? snapshot.availableMedia
+      : []
+    )
+      .filter((item) => item && item.attachmentId)
+      .map((item) => [String(item.attachmentId), item]),
+  );
+}
+
+function validateAllowedKeys(operation, allowed) {
+  for (const key of Object.keys(operation || {})) {
+    if (!allowed.has(key)) {
+      return `${key} is not allowed in an AI edit operation.`;
+    }
+  }
+  return "";
+}
+
+function requireBlock(blocks, blockId) {
+  const id = cleanText(blockId, 80);
+  if (!id) return { ok: false, error: "A block id is required." };
+  const block = blocks.get(id);
+  if (!block) {
+    return {
+      ok: false,
+      error: `Block ${id} is not part of this post.`,
+    };
+  }
+  return { ok: true, block, id };
+}
+
+function normalizeComponentPayload(operation, allowEmptyText) {
+  const component = cleanText(operation.component, 40);
+  if (!COMPONENT_ROLES.has(component) || component === "") {
+    return failure(
+      `${component || "(empty)"} is not a supported semantic component.`,
+    );
+  }
+
+  if (component === "ornament") {
+    if (operation.text !== undefined || operation.items !== undefined) {
+      return failure("Ornament does not accept text or items.");
+    }
+    return {
+      ok: true,
+      value: { component, items: [], text: "" },
+    };
+  }
+
+  if (component === "media-slot") {
+    if (operation.items !== undefined) {
+      return failure("Media slot does not accept step items.");
+    }
+    return {
+      ok: true,
+      value: {
+        component,
+        items: [],
+        text: cleanText(
+          operation.text || "Photo / video slot",
+          300,
+        ),
+      },
+    };
+  }
+
+  if (component === "photo-pair") {
+    return {
+      ok: true,
+      value: { component, items: [], text: "" },
+    };
+  }
+
+  if (component === "steps") {
+    if (
+      !Array.isArray(operation.items) ||
+      operation.items.length < 1 ||
+      operation.items.length > 20
+    ) {
+      return failure(
+        "Steps require between 1 and 20 text items.",
+      );
+    }
+    const items = operation.items.map((item) =>
+      cleanText(item, 2_000)
+    );
+    if (items.some((item) => !item)) {
+      return failure("Steps cannot contain empty text items.");
+    }
+    return {
+      ok: true,
+      value: { component, items, text: "" },
+    };
+  }
+
+  if (operation.items !== undefined) {
+    return failure(`${component} does not accept step items.`);
+  }
+  const text = cleanText(operation.text, 8_000);
+  if (!text && !allowEmptyText) {
+    return failure(`${component} requires text when inserted.`);
+  }
+  return {
+    ok: true,
+    value: { component, items: [], text },
+  };
+}
+
+function normalizeOperation(operation, snapshot, blocks) {
+  const op = cleanText(operation?.op, 80);
+  const allowed = ALLOWED_KEYS[op];
+  if (!allowed) return failure(`${op || "This operation"} is not supported.`);
+  const keyError = validateAllowedKeys(operation, allowed);
+  if (keyError) return failure(keyError);
+
+  if (op === "set_theme") {
+    const themeId = cleanText(operation.themeId, 80);
+    const available = new Set(snapshot?.availableThemes || []);
+    if (!available.has(themeId)) {
+      return failure(`Theme ${themeId || "(empty)"} is not available.`);
+    }
+    return { ok: true, value: { op, themeId } };
+  }
+
+  if (op === "set_style_preset") {
+    const presetId = cleanText(operation.presetId, 120);
+    const available = new Set(snapshot?.availableStylePresets || []);
+    if (!available.has(presetId)) {
+      return failure(
+        `Style preset ${presetId || "(empty)"} is not available.`,
+      );
+    }
+    return { ok: true, value: { op, presetId } };
+  }
+
+  if (op === "run_smart_layout") {
+    return { ok: true, value: { op } };
+  }
+
+  if (op === "remove_page_format") {
+    return { ok: true, value: { op } };
+  }
+
+  if (op === "apply_page_template") {
+    const templateId = cleanText(operation.templateId, 80);
+    const available = new Set(snapshot?.availablePageTemplates || []);
+    if (!available.has(templateId)) {
+      return failure(
+        `Page template ${templateId || "(empty)"} is not available.`,
+      );
+    }
+    const colorMode = cleanText(
+      operation.colorMode || "light",
+      8,
+    ).toLowerCase();
+    if (!["light", "dark"].includes(colorMode)) {
+      return failure("Page template colorMode must be light or dark.");
+    }
+    const designIntent = cleanText(
+      operation.designIntent || "balanced",
+      20,
+    ).toLowerCase();
+    if (!DESIGN_INTENTS.has(designIntent)) {
+      return failure(
+        "Page template designIntent is not supported.",
+      );
+    }
+    return {
+      ok: true,
+      value: { op, templateId, colorMode, designIntent },
+    };
+  }
+
+  if (op === "set_block_type") {
+    const target = requireBlock(blocks, operation.blockId);
+    if (!target.ok) return failure(target.error);
+    const type = cleanText(operation.type, 40);
+    if (!BLOCK_TYPES.has(type)) {
+      return failure(`${type || "(empty)"} is not a supported block type.`);
+    }
+    return {
+      ok: true,
+      value: { op, blockId: target.id, type },
+    };
+  }
+
+  if (op === "set_component_role") {
+    const target = requireBlock(blocks, operation.blockId);
+    if (!target.ok) return failure(target.error);
+    const role = cleanText(operation.role, 40);
+    if (!COMPONENT_ROLES.has(role)) {
+      return failure(`${role || "(empty)"} is not a supported component.`);
+    }
+    return {
+      ok: true,
+      value: { op, blockId: target.id, role },
+    };
+  }
+
+  if (op === "insert_component") {
+    const target = requireBlock(blocks, operation.afterBlockId);
+    if (!target.ok) return failure(target.error);
+    if (!INSERTABLE_COMPONENTS.has(cleanText(operation.component, 40))) {
+      if (cleanText(operation.component, 40) === "photo-pair") {
+        return failure(
+          "Photo pair can only style an existing two-image group.",
+        );
+      }
+      return failure(
+        `${cleanText(operation.component, 40) || "(empty)"} is not an insertable semantic component.`,
+      );
+    }
+    const payload = normalizeComponentPayload(operation, false);
+    if (!payload.ok) return payload;
+    return {
+      ok: true,
+      value: {
+        op,
+        afterBlockId: target.id,
+        ...payload.value,
+      },
+    };
+  }
+
+  if (op === "replace_with_component") {
+    const target = requireBlock(blocks, operation.blockId);
+    if (!target.ok) return failure(target.error);
+    const payload = normalizeComponentPayload(operation, true);
+    if (!payload.ok) return payload;
+    if (payload.value.component === "photo-pair") {
+      if (
+        target.block.type !== "mediaGallery" ||
+        Number(target.block.mediaCount) !== 2
+      ) {
+        return failure(
+          "Photo pair requires an existing two-image group.",
+        );
+      }
+    }
+    return {
+      ok: true,
+      value: {
+        op,
+        blockId: target.id,
+        ...payload.value,
+      },
+    };
+  }
+
+  if (op === "set_gallery_layout") {
+    const target = requireBlock(blocks, operation.blockId);
+    if (!target.ok) return failure(target.error);
+    if (target.block.type !== "mediaGallery") {
+      return failure("The selected block is not a photo group.");
+    }
+    const layout = cleanText(operation.layout, 40);
+    if (!GALLERY_LAYOUTS.has(layout)) {
+      return failure(`${layout || "(empty)"} is not a gallery layout.`);
+    }
+    return {
+      ok: true,
+      value: { op, blockId: target.id, layout },
+    };
+  }
+
+  if (op === "apply_gallery_item_polish") {
+    const target = requireBlock(blocks, operation.blockId);
+    if (!target.ok) return failure(target.error);
+    if (target.block.type !== "mediaGallery") {
+      return failure("The selected block is not a photo group.");
+    }
+    const itemIndex = Number(operation.itemIndex);
+    const itemCount = Number(target.block.mediaCount) || 0;
+    if (
+      !Number.isInteger(itemIndex) ||
+      itemIndex < 1 ||
+      itemIndex > itemCount
+    ) {
+      return failure(
+        `Gallery image ${operation.itemIndex || "(empty)"} is not available.`,
+      );
+    }
+    const checked = validatePolishCss(operation.css);
+    if (!checked.ok) return failure(checked.error);
+    return {
+      ok: true,
+      value: {
+        op,
+        blockId: target.id,
+        itemIndex,
+        css: checked.value,
+      },
+    };
+  }
+
+  if (op === "apply_safe_polish") {
+    const scope = cleanText(operation.scope || "block", 40);
+    if (!POLISH_SCOPES.has(scope)) {
+      return failure(`${scope} is not a Polish scope.`);
+    }
+    const blockId = cleanText(operation.blockId, 80);
+    if (scope === "block" || scope === "selection") {
+      const target = requireBlock(blocks, blockId);
+      if (!target.ok) return failure(target.error);
+    }
+    const blockType = cleanText(operation.blockType, 40);
+    if (scope === "type" && !BLOCK_TYPES.has(blockType)) {
+      return failure(`${blockType || "(empty)"} is not a block type.`);
+    }
+    const checked = validatePolishCss(operation.css);
+    if (!checked.ok) return failure(checked.error);
+    return {
+      ok: true,
+      value: {
+        op,
+        scope,
+        blockId,
+        blockType,
+        css: checked.value,
+      },
+    };
+  }
+
+  if (op === "insert_table") {
+    const target = requireBlock(blocks, operation.afterBlockId);
+    if (!target.ok) return failure(target.error);
+    const rows = Number(operation.rows);
+    const columns = Number(operation.columns);
+    if (!Number.isInteger(rows) || rows < 1 || rows > 20) {
+      return failure("Table rows must be between 1 and 20.");
+    }
+    if (!Number.isInteger(columns) || columns < 1 || columns > 5) {
+      return failure("Table columns must be between 1 and 5.");
+    }
+    return {
+      ok: true,
+      value: {
+        op,
+        afterBlockId: target.id,
+        rows,
+        columns,
+      },
+    };
+  }
+
+  if (op === "insert_media") {
+    const target = requireBlock(blocks, operation.afterBlockId);
+    if (!target.ok) return failure(target.error);
+    const attachmentId = cleanText(operation.attachmentId, 120);
+    if (!attachmentId) {
+      return failure("insert_media requires an attachment id.");
+    }
+    const media = mediaMap(snapshot).get(attachmentId);
+    if (!media) {
+      return failure(
+        `Attachment ${attachmentId} is not available in this post.`,
+      );
+    }
+    const requestedKind = cleanText(operation.kind, 40);
+    if (requestedKind && !MEDIA_KINDS.has(requestedKind)) {
+      return failure(`${requestedKind} is not a supported media kind.`);
+    }
+    const kind = cleanText(media.kind, 40);
+    if (!MEDIA_KINDS.has(kind)) {
+      return failure(`Attachment ${attachmentId} has an invalid media kind.`);
+    }
+    if (requestedKind && requestedKind !== kind) {
+      return failure(
+        `Attachment ${attachmentId} is ${kind}, not ${requestedKind}.`,
+      );
+    }
+    return {
+      ok: true,
+      value: {
+        op,
+        afterBlockId: target.id,
+        attachmentId,
+        kind,
+      },
+    };
+  }
+
+  if (op === "move_block") {
+    const target = requireBlock(blocks, operation.blockId);
+    if (!target.ok) return failure(target.error);
+    const anchor = requireBlock(blocks, operation.afterBlockId);
+    if (!anchor.ok) return failure(anchor.error);
+    if (target.id === anchor.id) {
+      return failure("A block cannot be moved after itself.");
+    }
+    return {
+      ok: true,
+      value: {
+        op,
+        blockId: target.id,
+        afterBlockId: anchor.id,
+      },
+    };
+  }
+
+  if (op === "insert_title") {
+    const text = cleanText(operation.text, 160);
+    if (!text) return failure("insert_title requires text.");
+    if (
+      Array.from(blocks.values()).some(
+        (block) =>
+          block.type === "heading" &&
+          Number(block.headingLevel) === 1,
+      )
+    ) {
+      return failure(
+        "This post already has a title. Rewrite the existing H1 instead.",
+      );
+    }
+    return { ok: true, value: { op, text } };
+  }
+
+  if (op === "insert_draft") {
+    const text = cleanText(operation.text, 8_000);
+    if (!text) return failure("insert_draft requires text.");
+    const hasContent = Array.from(blocks.values()).some(
+      (block) =>
+        String(block.text || "").trim() ||
+        Number(block.mediaCount) > 0,
+    );
+    if (hasContent) {
+      return failure("An AI draft can replace only an empty post.");
+    }
+    return { ok: true, value: { op, text } };
+  }
+
+  if (op === "replace_text") {
+    const target = requireBlock(blocks, operation.blockId);
+    if (!target.ok) return failure(target.error);
+    let from = cleanIndex(operation.from);
+    let to = cleanIndex(operation.to);
+    if ((from === null) !== (to === null)) {
+      return failure("Both text positions must be supplied together.");
+    }
+    const hasFind =
+      operation.find !== undefined && operation.find !== null;
+    const normalizedFind = hasFind
+      ? cleanPatchText(operation.find, 4_001)
+      : "";
+    const find = normalizedFind.slice(0, 4_000);
+    if (hasFind && !find) {
+      return failure("replace_text find must not be empty.");
+    }
+    if (normalizedFind.length > 4_000) {
+      return failure("replace_text find is too long.");
+    }
+    if (hasFind && from !== null) {
+      return failure(
+        "Use either replace_text find or from/to, not both.",
+      );
+    }
+    if (from !== null && (to < from || to > String(target.block.text || "").length)) {
+      return failure("The selected text range is outside this block.");
+    }
+    const currentText = String(target.block.text || "");
+    if (hasFind) {
+      const first = currentText.indexOf(find);
+      if (first < 0) {
+        return failure(
+          `replace_text find was not found in block ${target.id}.`,
+        );
+      }
+      if (currentText.indexOf(find, first + 1) >= 0) {
+        return failure(
+          `replace_text find matches more than once in block ${target.id}; include more surrounding text.`,
+        );
+      }
+      from = first;
+      to = first + find.length;
+    }
+    const text =
+      hasFind || from !== null
+        ? cleanPatchText(operation.text, 8_000)
+        : cleanText(operation.text, 8_000);
+    const protectedSource =
+      from === null
+        ? currentText
+        : currentText.slice(from, to);
+    const nextText =
+      from === null
+        ? text
+        : currentText.slice(0, from) +
+          text +
+          currentText.slice(to);
+    const allowFactChanges = operation.allowFactChanges === true;
+    if (!allowFactChanges) {
+      const missing = missingProtectedFacts(
+        protectedSource,
+        nextText,
+      );
+      const added = addedProtectedFacts(
+        currentText,
+        nextText,
+      );
+      if (missing.length || added.length) {
+        const messages = [];
+        if (missing.length) {
+          messages.push(
+            `Rewrite would remove protected facts: ${missing.join(", ")}.`,
+          );
+        }
+        if (added.length) {
+          messages.push(
+            `Rewrite would have added unsupported facts: ${added.join(", ")}.`,
+          );
+        }
+        return failure(
+          messages.join(" "),
+        );
+      }
+    }
+    return {
+      ok: true,
+      value: {
+        op,
+        blockId: target.id,
+        text,
+        ...(from === null ? {} : { from, to }),
+        ...(hasFind ? { find } : {}),
+        ...(allowFactChanges ? { allowFactChanges: true } : {}),
+      },
+    };
+  }
+
+  if (op === "suggest_title") {
+    const text = cleanText(operation.text, 160);
+    if (!text) return failure("suggest_title requires text.");
+    return { ok: true, value: { op, text } };
+  }
+
+  if (op === "suggest_summary") {
+    const text = cleanText(operation.text, 600);
+    if (!text) return failure("suggest_summary requires text.");
+    return { ok: true, value: { op, text } };
+  }
+
+  if (op === "suggest_draft") {
+    const text = cleanText(operation.text, 8_000);
+    if (!text) return failure("suggest_draft requires text.");
+    return { ok: true, value: { op, text } };
+  }
+
+  const text = cleanText(operation.text, 8_000);
+  if (!text) return failure(`${op} requires text.`);
+  return { ok: true, value: { op, text } };
+}
+
+export function normalizeCommandPlan(plan, snapshot = {}) {
+  if (!plan || typeof plan !== "object" || Array.isArray(plan)) {
+    return failure("AI did not return an edit plan.");
+  }
+  if (Number(plan.version) !== 1) {
+    return failure("The edit plan version is not supported.");
+  }
+  const scope = cleanText(plan.scope || "document", 40);
+  if (!["document", "block", "selection"].includes(scope)) {
+    return failure("The edit plan scope is invalid.");
+  }
+  const operations = Array.isArray(plan.operations)
+    ? plan.operations
+    : [];
+  if (!operations.length) {
+    return failure("The edit plan contains no operations.");
+  }
+  if (operations.length > MAX_OPERATIONS) {
+    return failure(`An edit plan may contain at most ${MAX_OPERATIONS} operations.`);
+  }
+
+  const blocks = blockMap(snapshot);
+  const normalized = [];
+  for (const operation of operations) {
+    const result = normalizeOperation(operation, snapshot, blocks);
+    if (!result.ok) return result;
+    normalized.push(result.value);
+  }
+  const styleWriters = normalized.filter((operation) =>
+    WHOLE_POST_STYLE_OPS.has(operation.op)
+  );
+  if (styleWriters.length > 1) {
+    return failure(
+      "The plan contains more than one whole-post style operation.",
+    );
+  }
+
+  return {
+    ok: true,
+    plan: {
+      version: 1,
+      scope,
+      summary: cleanText(plan.summary, 300),
+      operations: normalized,
+    },
+    warnings: [],
+    error: "",
+  };
+}
+
+const LOCAL_NUMBERS = {
+  一: 1,
+  二: 2,
+  两: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+  七: 7,
+  八: 8,
+  九: 9,
+  十: 10,
+};
+
+function localNumber(value) {
+  const source = String(value || "").trim();
+  if (/^\d+$/.test(source)) return Number(source);
+  if (LOCAL_NUMBERS[source]) return LOCAL_NUMBERS[source];
+  const ten = source.match(/^十([一二三四五六七八九])$/);
+  if (ten) return 10 + LOCAL_NUMBERS[ten[1]];
+  return 0;
+}
+
+export function localEditorCommandPlan(command, snapshot = {}) {
+  const clean = String(command || "").trim();
+  if (!clean || !/(列表|表格|表|table)/i.test(clean)) {
+    return { ok: false, plan: null, error: "" };
+  }
+  const rowFirst = clean.match(
+    /([一二两三四五六七八九十\d]+)\s*行\s*([一二两三四五六七八九十\d]+)\s*列/,
+  );
+  const columnFirst = clean.match(
+    /([一二两三四五六七八九十\d]+)\s*列\s*([一二两三四五六七八九十\d]+)\s*行/,
+  );
+  if (!rowFirst && !columnFirst) {
+    return { ok: false, plan: null, error: "" };
+  }
+  const rows = localNumber(
+    rowFirst ? rowFirst[1] : columnFirst[2],
+  );
+  const columns = localNumber(
+    rowFirst ? rowFirst[2] : columnFirst[1],
+  );
+  const anchor = String(snapshot?.selection?.blockId || "").trim() ||
+    String(
+      Array.isArray(snapshot?.blocks) && snapshot.blocks.length
+        ? snapshot.blocks[snapshot.blocks.length - 1].id
+        : "",
+    );
+  if (!anchor) {
+    return {
+      ok: false,
+      plan: null,
+      error: "Place the cursor in the post before inserting a table.",
+    };
+  }
+  return normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "block",
+      summary: `Insert a ${rows}-row ${columns}-column table.`,
+      operations: [
+        {
+          op: "insert_table",
+          afterBlockId: anchor,
+          rows,
+          columns,
+        },
+      ],
+    },
+    snapshot,
+  );
+}

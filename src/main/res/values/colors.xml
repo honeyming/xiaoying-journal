@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="journal_widget_text">#FFF8F5</color>
+    <color name="journal_widget_muted">#CFAFB8</color>
+    <color name="journal_widget_accent">#C9788D</color>
+    <color name="journal_widget_accent_deep">#8F4F62</color>
+    <color name="journal_widget_secondary">#2A2225</color>
+    <color name="journal_widget_border">#5B3B46</color>
+    <color name="journal_dialog_bg">#FFF9F7</color>
+    <color name="journal_dialog_surface">#FDEDF1</color>
+    <color name="journal_dialog_accent">#B55F79</color>
+    <color name="journal_dialog_text">#3A2E32</color>
+    <color name="journal_dialog_muted">#806F75</color>
+    <color name="journal_dialog_divider">#E8D6DB</color>
+</resources>

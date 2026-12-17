@@ -1,0 +1,775 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  localEditorCommandPlan,
+  normalizeCommandPlan,
+} from "../src/ai-command.mjs";
+
+const snapshot = {
+  documentId: "draft-1",
+  documentHash: "hash-1",
+  selectedText: "",
+  selection: {
+    blockId: "blk-body",
+    from: 0,
+    to: 0,
+    text: "",
+  },
+  blocks: [
+    {
+      id: "blk-title",
+      type: "heading",
+      headingLevel: 1,
+      text: "Title",
+      galleryLayout: "",
+      mediaCount: 0,
+    },
+    {
+      id: "blk-body",
+      type: "paragraph",
+      text: "Body text",
+      galleryLayout: "",
+      mediaCount: 0,
+    },
+    {
+      id: "blk-gallery",
+      type: "mediaGallery",
+      text: "",
+      galleryLayout: "grid",
+      mediaCount: 3,
+      galleryItems: [
+        { index: 1, attachmentId: "photo-1", alt: "One" },
+        { index: 2, attachmentId: "photo-2", alt: "Two" },
+        { index: 3, attachmentId: "photo-3", alt: "Three" },
+      ],
+    },
+  ],
+  availableMedia: [
+    { attachmentId: "photo-1", kind: "image", title: "One" },
+    { attachmentId: "music-1", kind: "music", title: "Evening.mp3" },
+  ],
+  availableThemes: ["plain", "quiet-rose"],
+  availableStylePresets: ["magazine-ink", "soft-paper"],
+};
+
+test("normalizes a valid multi-operation command plan", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "document",
+      summary: "Use a softer layout.",
+      operations: [
+        { op: "set_theme", themeId: "quiet-rose" },
+        {
+          op: "set_gallery_layout",
+          blockId: "blk-gallery",
+          layout: "carousel",
+        },
+        {
+          op: "set_component_role",
+          blockId: "blk-body",
+          role: "lead",
+        },
+      ],
+    },
+    snapshot,
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.plan.operations.length, 3);
+  assert.deepEqual(result.warnings, []);
+});
+
+test("rejects an unknown operation", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "document",
+      operations: [{ op: "run_javascript", code: "alert(1)" }],
+    },
+    snapshot,
+  );
+
+  assert.equal(result.ok, false);
+  assert.match(result.error, /not supported/i);
+});
+
+test("rejects a block that is not in the current snapshot", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        { op: "set_block_type", blockId: "blk-missing", type: "heading2" },
+      ],
+    },
+    snapshot,
+  );
+
+  assert.equal(result.ok, false);
+  assert.match(result.error, /not part of this post/i);
+});
+
+test("normalizes insertion of media already present in the post", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "insert_media",
+          afterBlockId: "blk-body",
+          attachmentId: "photo-1",
+          kind: "image",
+        },
+      ],
+    },
+    snapshot,
+  );
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.plan.operations, [
+    {
+      op: "insert_media",
+      afterBlockId: "blk-body",
+      attachmentId: "photo-1",
+      kind: "image",
+    },
+  ]);
+});
+
+test("rejects media that is not in the current editor snapshot", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "insert_media",
+          afterBlockId: "blk-body",
+          attachmentId: "https://example.com/untrusted.jpg",
+        },
+      ],
+    },
+    snapshot,
+  );
+
+  assert.equal(result.ok, false);
+  assert.match(result.error, /not available in this post/i);
+});
+
+test("normalizes block movement between existing anchors", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "move_block",
+          blockId: "blk-title",
+          afterBlockId: "blk-body",
+        },
+      ],
+    },
+    snapshot,
+  );
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.plan.operations, [
+    {
+      op: "move_block",
+      blockId: "blk-title",
+      afterBlockId: "blk-body",
+    },
+  ]);
+});
+
+test("rejects moving a block after itself", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "move_block",
+          blockId: "blk-body",
+          afterBlockId: "blk-body",
+        },
+      ],
+    },
+    snapshot,
+  );
+
+  assert.equal(result.ok, false);
+  assert.match(result.error, /cannot be moved after itself/i);
+});
+
+test("rejects invalid block and gallery enums", () => {
+  const badHeading = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        { op: "set_block_type", blockId: "blk-body", type: "h9" },
+      ],
+    },
+    snapshot,
+  );
+  const badGallery = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "set_gallery_layout",
+          blockId: "blk-gallery",
+          layout: "masonry",
+        },
+      ],
+    },
+    snapshot,
+  );
+
+  assert.equal(badHeading.ok, false);
+  assert.equal(badGallery.ok, false);
+});
+
+test("accepts every gallery layout exposed by unified Polish", () => {
+  for (const layout of [
+    "single",
+    "carousel",
+    "grid",
+    "duo",
+    "filmstrip",
+    "polaroid",
+  ]) {
+    const result = normalizeCommandPlan(
+      {
+        version: 1,
+        operations: [
+          {
+            op: "set_gallery_layout",
+            blockId: "blk-gallery",
+            layout,
+          },
+        ],
+      },
+      snapshot,
+    );
+    assert.equal(result.ok, true, layout);
+  }
+});
+
+test("rejects conflicting whole-document style operations", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        { op: "set_theme", themeId: "quiet-rose" },
+        { op: "run_smart_layout" },
+      ],
+    },
+    snapshot,
+  );
+
+  assert.equal(result.ok, false);
+  assert.match(result.error, /more than one whole-post style/i);
+});
+
+test("accepts an available Little H page template as a whole-post operation", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "document",
+      summary: "Use the long journal design",
+      operations: [
+        {
+          op: "apply_page_template",
+          templateId: "long-journal",
+          colorMode: "light",
+          designIntent: "restrained",
+        },
+      ],
+    },
+    {
+      blocks: [{ id: "blk-1", type: "paragraph", text: "Body" }],
+      availablePageTemplates: ["long-journal", "travel-story"],
+    },
+  );
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.plan.operations[0], {
+    op: "apply_page_template",
+    templateId: "long-journal",
+    colorMode: "light",
+    designIntent: "restrained",
+  });
+});
+
+test("accepts a whole-page plain operation", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "document",
+      summary: "Remove page formatting",
+      operations: [{ op: "remove_page_format" }],
+    },
+    {
+      blocks: [{ id: "blk-1", type: "paragraph", text: "Body" }],
+      availablePageTemplates: ["long-journal"],
+    },
+  );
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.plan.operations[0], {
+    op: "remove_page_format",
+  });
+});
+
+test("rejects extra HTML and script fields", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "set_theme",
+          themeId: "quiet-rose",
+          html: "<script>alert(1)</script>",
+        },
+      ],
+    },
+    snapshot,
+  );
+
+  assert.equal(result.ok, false);
+  assert.match(result.error, /html is not allowed/i);
+});
+
+test("rejects unsafe polish declarations", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "apply_safe_polish",
+          scope: "block",
+          blockId: "blk-body",
+          css: "display: none",
+        },
+      ],
+    },
+    snapshot,
+  );
+
+  assert.equal(result.ok, false);
+  assert.match(result.error, /not available/i);
+});
+
+test("normalizes one gallery image polish target", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "apply_gallery_item_polish",
+          blockId: "blk-gallery",
+          itemIndex: 3,
+          css: "border-radius: 18px",
+        },
+      ],
+    },
+    snapshot,
+  );
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.plan.operations, [
+    {
+      op: "apply_gallery_item_polish",
+      blockId: "blk-gallery",
+      itemIndex: 3,
+      css: "border-radius: 18px",
+    },
+  ]);
+});
+
+test("rejects a gallery image index outside the current group", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "apply_gallery_item_polish",
+          blockId: "blk-gallery",
+          itemIndex: 4,
+          css: "border-radius: 18px",
+        },
+      ],
+    },
+    snapshot,
+  );
+
+  assert.equal(result.ok, false);
+  assert.match(result.error, /gallery image/i);
+});
+
+test("normalizes semantic component insertion and replacement", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "insert_component",
+          afterBlockId: "blk-body",
+          component: "tip",
+          text: "Remember this.",
+        },
+        {
+          op: "replace_with_component",
+          blockId: "blk-body",
+          component: "steps",
+          items: ["First", "Second"],
+        },
+      ],
+    },
+    snapshot,
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.plan.operations[0].component, "tip");
+  assert.deepEqual(result.plan.operations[1].items, ["First", "Second"]);
+});
+
+test("rejects inserting a photo pair without existing media", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "insert_component",
+          afterBlockId: "blk-body",
+          component: "photo-pair",
+        },
+      ],
+    },
+    snapshot,
+  );
+
+  assert.equal(result.ok, false);
+  assert.match(result.error, /existing two-image group/i);
+});
+
+test("accepts safe ornamental and media-slot inserts", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "insert_component",
+          afterBlockId: "blk-body",
+          component: "ornament",
+        },
+        {
+          op: "insert_component",
+          afterBlockId: "blk-body",
+          component: "media-slot",
+          text: "Photo / video slot",
+        },
+      ],
+    },
+    snapshot,
+  );
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(
+    result.plan.operations.map((operation) => operation.component),
+    ["ornament", "media-slot"],
+  );
+});
+
+test("normalizes review-only title, summary and draft suggestions", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "document",
+      operations: [
+        { op: "suggest_title", text: "A Better Title" },
+        { op: "suggest_summary", text: "A concise summary." },
+        { op: "suggest_draft", text: "A calm opening paragraph." },
+      ],
+    },
+    snapshot,
+  );
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(
+    result.plan.operations.map((operation) => operation.op),
+    ["suggest_title", "suggest_summary", "suggest_draft"],
+  );
+});
+
+test("normalizes title and draft insertion only as explicit operations", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "document",
+      operations: [
+        { op: "insert_title", text: "A New Title" },
+        { op: "insert_draft", text: "First paragraph.\n\nSecond paragraph." },
+      ],
+    },
+    {
+      ...snapshot,
+      blocks: [],
+    },
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.plan.operations[0].text, "A New Title");
+  assert.equal(
+    result.plan.operations[1].text,
+    "First paragraph.\n\nSecond paragraph.",
+  );
+});
+
+test("blocks a rewrite that silently changes dates or numbers", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "replace_text",
+          blockId: "blk-body",
+          text: "Changed facts.",
+        },
+      ],
+    },
+    {
+      ...snapshot,
+      blocks: [
+        {
+          id: "blk-body",
+          type: "paragraph",
+          text: "Met 2 friends on 2026-11-30 at 10:30.",
+          galleryLayout: "",
+          mediaCount: 0,
+        },
+      ],
+    },
+  );
+
+  assert.equal(result.ok, false);
+  assert.match(result.error, /2026-11-30/);
+  assert.match(result.error, /10:30/);
+});
+
+test("normalizes an exact unique find patch for one block", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "replace_text",
+          blockId: "blk-body",
+          find: "坐了很久",
+          text: "吹了会儿风",
+        },
+      ],
+    },
+    {
+      ...snapshot,
+      blocks: [
+        {
+          id: "blk-body",
+          type: "paragraph",
+          text: "下午在青岚湖边坐了很久。",
+          galleryLayout: "",
+          mediaCount: 0,
+        },
+      ],
+    },
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.plan.operations[0].find, "坐了很久");
+  assert.equal(result.plan.operations[0].from, 7);
+  assert.equal(result.plan.operations[0].to, 11);
+  assert.equal(result.plan.operations[0].text, "吹了会儿风");
+});
+
+test("rejects ambiguous missing or conflicting exact text patches", () => {
+  const blocks = [
+    {
+      id: "blk-body",
+      type: "paragraph",
+      text: "风很轻，风很轻。",
+      galleryLayout: "",
+      mediaCount: 0,
+    },
+  ];
+  const ambiguous = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "replace_text",
+          blockId: "blk-body",
+          find: "风很轻",
+          text: "晚风轻",
+        },
+      ],
+    },
+    { ...snapshot, blocks },
+  );
+  const missing = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "replace_text",
+          blockId: "blk-body",
+          find: "大海",
+          text: "远方",
+        },
+      ],
+    },
+    { ...snapshot, blocks },
+  );
+  const conflicting = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "replace_text",
+          blockId: "blk-body",
+          find: "风很轻",
+          from: 0,
+          to: 3,
+          text: "晚风轻",
+        },
+      ],
+    },
+    { ...snapshot, blocks },
+  );
+
+  assert.equal(ambiguous.ok, false);
+  assert.match(ambiguous.error, /more than once/i);
+  assert.equal(missing.ok, false);
+  assert.match(missing.error, /not found/i);
+  assert.equal(conflicting.ok, false);
+  assert.match(conflicting.error, /not both/i);
+});
+
+test("allows a declared fact-changing rewrite", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "replace_text",
+          blockId: "blk-body",
+          text: "The appointment moved to tomorrow.",
+          allowFactChanges: true,
+        },
+      ],
+    },
+    {
+      ...snapshot,
+      blocks: [
+        {
+          id: "blk-body",
+          type: "paragraph",
+          text: "The appointment is on 2026-11-30.",
+          galleryLayout: "",
+          mediaCount: 0,
+        },
+      ],
+    },
+  );
+
+  assert.equal(result.ok, true);
+});
+
+test("rejects more than twenty-four operations", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: Array.from({ length: 25 }, () => ({
+        op: "run_smart_layout",
+      })),
+    },
+    snapshot,
+  );
+
+  assert.equal(result.ok, false);
+  assert.match(result.error, /at most 24/i);
+});
+
+test("builds a local plan for a three-row two-column table", () => {
+  const plan = localEditorCommandPlan(
+    "在光标后边加入一个三行两列的列表",
+    snapshot,
+  );
+
+  assert.equal(plan.ok, true);
+  assert.deepEqual(plan.plan.operations, [
+    {
+      op: "insert_table",
+      afterBlockId: "blk-body",
+      rows: 3,
+      columns: 2,
+    },
+  ]);
+});
+
+test("accepts column-first local table dimensions", () => {
+  const plan = localEditorCommandPlan(
+    "在光标后加一个三列两行的表",
+    snapshot,
+  );
+
+  assert.equal(plan.ok, true);
+  assert.deepEqual(plan.plan.operations, [
+    {
+      op: "insert_table",
+      afterBlockId: "blk-body",
+      rows: 2,
+      columns: 3,
+    },
+  ]);
+});
+
+test("blocks a rewrite that invents a new date or number", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "replace_text",
+          blockId: "blk-body",
+          text: "2026年12月16日，我们在河边坐了一会儿。",
+        },
+      ],
+    },
+    {
+      ...snapshot,
+      blocks: [
+        {
+          id: "blk-body",
+          type: "paragraph",
+          text: "我们在河边坐了一会儿。",
+          galleryLayout: "",
+          mediaCount: 0,
+        },
+      ],
+    },
+  );
+
+  assert.equal(result.ok, false);
+  assert.match(result.error, /2026年12月16日/);
+  assert.match(result.error, /added/i);
+});
