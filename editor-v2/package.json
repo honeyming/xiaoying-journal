@@ -1,0 +1,23 @@
+{
+  "name": "xiaoying-editor-v2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/editor.mjs --bundle --minify --format=iife --global-name=XiaoyingEditorV2Bundle --outfile=../src/main/assets/editor-v2.js",
+    "quality": "node scripts/evaluate-quality.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@tiptap/core": "^3.0.0",
+    "@tiptap/extension-image": "^3.0.0",
+    "@tiptap/extension-link": "^3.0.0",
+    "@tiptap/extension-placeholder": "^3.35.1",
+    "@tiptap/starter-kit": "^3.0.0",
+    "marked": "^16.0.0",
+    "prosemirror-history": "^1.5.2",
+    "turndown": "^7.2.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

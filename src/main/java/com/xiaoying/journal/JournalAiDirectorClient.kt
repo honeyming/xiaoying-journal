@@ -1,0 +1,317 @@
+package com.xiaoying.journal
+
+import java.io.IOException
+import org.json.JSONArray
+import org.json.JSONObject
+
+class JournalAiDirectorClient(
+    private val providerName: String = "online-ai",
+    private val deepSeekRequest: ((JSONObject) -> String)? = null,
+) {
+    fun plan(snapshot: JSONObject, command: String): JSONObject {
+        require(command.trim().isNotEmpty()) { "Edit command is required" }
+        val request = buildPlanRequest(snapshot, command)
+        var directFailure: Throwable? = null
+        if (deepSeekRequest != null) {
+            try {
+                return JSONObject()
+                    .put("provider", providerName)
+                    .put("plan", parsePlan(deepSeekRequest(request)))
+            } catch (error: Throwable) {
+                directFailure = error
+            }
+        }
+        val reasons = listOfNotNull(
+            directFailure?.message?.take(180),
+        ).filter { it.isNotBlank() }
+        throw IOException(
+            if (reasons.isEmpty()) {
+                "AI editor planning is unavailable: no provider is configured"
+            } else {
+                "AI editor planning is unavailable: " +
+                    reasons.joinToString(" | ")
+            },
+        )
+    }
+
+    fun planLayout(structure: JSONObject): JSONObject {
+        val request = requireNotNull(deepSeekRequest) {
+            "Online AI is not configured"
+        }
+        return JSONObject()
+            .put("provider", providerName)
+            .put(
+                "plan",
+                parseLayoutPlan(
+                    request(buildLayoutRequest(structure)),
+                ),
+            )
+    }
+
+    companion object {
+        const val DEFAULT_BASE_URL = "https://api.minimaxi.com/v1"
+        const val DEFAULT_MODEL = "MiniMax-M3"
+
+        fun buildPlanRequest(
+            snapshot: JSONObject,
+            command: String,
+        ): JSONObject {
+            val system = """
+                You are Xiaoying's journal editor director.
+                Convert Ma Ge's instruction into a safe edit plan for the
+                current post snapshot. Return JSON only. Never return HTML,
+                CSS selectors, JavaScript, DOM changes or prose outside JSON.
+
+                Supported operations:
+                - set_theme {themeId}
+                - set_style_preset {presetId}
+                - run_smart_layout {}
+                - set_block_type {blockId,type=paragraph|heading1|heading2|heading3|blockquote|bulletList|orderedList}
+                - set_component_role {blockId,role=lead|highlight|tip|steps|photo-pair|closing|empty}
+                - insert_component {afterBlockId,component=lead|highlight|tip|steps|callout|ornament|media-slot|closing,text?,items?}
+                - replace_with_component {blockId,component=lead|highlight|tip|steps|photo-pair|closing,text?,items?}
+                - set_gallery_layout {blockId,layout=single|carousel|grid}
+                - apply_gallery_item_polish {blockId,itemIndex,css}
+                - apply_safe_polish {scope=selection|block|type|document,blockId,blockType,css}
+                - insert_table {afterBlockId,rows,columns}
+                - insert_title {text}
+                - insert_draft {text}
+                - replace_text {blockId,text,from?,to?,allowFactChanges?}
+                - suggest_title {text}
+                - suggest_summary {text}
+                - suggest_draft {text}
+
+                Rules:
+                - Use only block ids present in the snapshot.
+                - A plan may contain at most 24 operations.
+                - Do not combine more than one whole-post style operation.
+                - Preserve all facts, names, dates and numbers unless Ma Ge
+                  explicitly asks to rewrite them.
+                - Use replace_text only for explicit wording changes.
+                - Default rewrites to the current selection. Use one or more
+                  replace_text operations for the whole post only when the
+                  instruction explicitly says 全文改写, 全文润色, polish the
+                  whole post, or rewrite the whole post. A polish request must
+                  materially change wording rather than return identical text.
+                - Keep names, dates, times, numbers, locations and quoted
+                  speech unchanged. Set allowFactChanges true only when the
+                  user explicitly asks to change those facts.
+                - Title, summary and draft requests must use suggest_* and
+                  never mutate the post. Insert title or draft only after a
+                  separate explicit user action.
+                - If the post already has an H1, rewrite that H1 instead of
+                  inserting another title. AI drafts replace only empty posts.
+                - Steps require 1-20 short items. Photo Pair can only apply
+                  to an existing two-image gallery; never invent media.
+                - Lead, Highlight, Tip and Closing are editable paragraphs.
+                  Inserting one requires text; replacing one may keep its text.
+                - If the target is ambiguous, return an error field asking
+                  one short clarification question.
+                - Reply in the JSON schema:
+                  {"version":1,"scope":"document|block|selection",
+                  "summary":"...","operations":[...]}
+            """.trimIndent()
+            val user = """
+                Current post snapshot:
+                ${snapshot.toString()}
+
+                Instruction:
+                ${command.trim()}
+            """.trimIndent()
+            return JSONObject()
+                .put("model", "deepseek-chat")
+                .put("stream", false)
+                .put("temperature", 0.15)
+                .put("max_tokens", 1_600)
+                .put(
+                    "messages",
+                    JSONArray()
+                        .put(
+                            JSONObject()
+                                .put("role", "system")
+                                .put("content", system),
+                        )
+                        .put(
+                            JSONObject()
+                                .put("role", "user")
+                                .put("content", user),
+                        ),
+                )
+        }
+
+        fun buildLayoutRequest(structure: JSONObject): JSONObject {
+            val system = """
+                You are Xiaoying's journal art director.
+                Choose one safe layout from the provided finite options.
+                Return JSON only. Never return HTML, CSS, Markdown, prose or
+                instructions. Do not alter or request note text.
+
+                Return exactly:
+                {
+                  "packId":"white-tea|morning-mist|rose-paper|ink-garden|photo-story|quiet-night",
+                  "density":"airy|balanced|compact",
+                  "emphasis":"balanced|heading-led|quote-led|image-led",
+                  "imageEmphasis":"balanced|contained|immersive"
+                }
+            """.trimIndent()
+            val user = """
+                Structural statistics:
+                ${structure.toString()}
+            """.trimIndent()
+            return JSONObject()
+                .put("model", "deepseek-chat")
+                .put("stream", false)
+                .put("temperature", 0)
+                .put("max_tokens", 300)
+                .put(
+                    "messages",
+                    JSONArray()
+                        .put(
+                            JSONObject()
+                                .put("role", "system")
+                                .put("content", system),
+                        )
+                        .put(
+                            JSONObject()
+                                .put("role", "user")
+                                .put("content", user),
+                        ),
+                )
+        }
+
+        fun parseLayoutPlan(content: String): JSONObject {
+            val clean = content.trim()
+                .removePrefix("```json")
+                .removePrefix("```")
+                .removeSuffix("```")
+                .trim()
+            val start = clean.indexOf('{')
+            val end = clean.lastIndexOf('}')
+            require(start >= 0 && end > start) {
+                "AI returned no layout plan"
+            }
+            val plan = runCatching {
+                JSONObject(clean.substring(start, end + 1))
+            }.getOrElse {
+                throw IllegalArgumentException(
+                    "AI returned invalid layout JSON",
+                )
+            }
+            require(plan.length() == 4) {
+                "AI returned unexpected layout fields"
+            }
+            require(LAYOUT_PACKS.contains(plan.optString("packId"))) {
+                "AI returned an unknown pack"
+            }
+            require(
+                plan.optString("density") in LAYOUT_DENSITIES,
+            ) {
+                "AI returned an invalid density"
+            }
+            require(
+                plan.optString("emphasis") in LAYOUT_EMPHASES,
+            ) {
+                "AI returned an invalid emphasis"
+            }
+            require(
+                plan.optString("imageEmphasis") in
+                    LAYOUT_IMAGE_EMPHASES,
+            ) {
+                "AI returned an invalid image emphasis"
+            }
+            return plan
+        }
+
+        fun parsePlan(content: String): JSONObject {
+            var clean = content.trim()
+                .removePrefix("```json")
+                .removePrefix("```")
+                .removeSuffix("```")
+                .trim()
+            val start = clean.indexOf('{')
+            val end = clean.lastIndexOf('}')
+            require(start >= 0 && end > start) {
+                "AI returned no edit plan"
+            }
+            clean = clean.substring(start, end + 1)
+            val plan = runCatching { JSONObject(clean) }.getOrElse {
+                throw IllegalArgumentException(
+                    "AI returned invalid edit-plan JSON",
+                )
+            }
+            require(plan.optInt("version") == 1) {
+                "AI returned an unsupported edit-plan version"
+            }
+            val operations = plan.optJSONArray("operations")
+            require(operations != null && operations.length() > 0) {
+                "AI returned no edit operations"
+            }
+            require(operations.length() <= 24) {
+                "AI returned too many edit operations"
+            }
+            return plan
+        }
+
+        fun directRequester(
+            apiKey: String,
+            baseUrl: String = DEFAULT_BASE_URL,
+            model: String = DEFAULT_MODEL,
+            protocol: JournalModelProtocol =
+                JournalModelProtocol.OPENAI_CHAT,
+            capabilities: Set<JournalModelCapability> = setOf(
+                JournalModelCapability.STRUCTURED_OUTPUT,
+                JournalModelCapability.TOOL_CALLING,
+            ),
+            maxOutput: Int = 4_096,
+        ): (JSONObject) -> String {
+            val endpoint = OnlineAiEndpoint(
+                profileId = "direct",
+                provider = "direct",
+                label = model,
+                apiKey = apiKey,
+                baseUrl = baseUrl,
+                model = model,
+                capabilities = capabilities,
+                protocol = protocol,
+                contextLength = 32_768,
+                maxOutput = maxOutput,
+            )
+            val client = YingModelApiClient()
+            return { payload ->
+                val messages = payload.optJSONArray("messages")
+                    ?: throw IOException("AI request messages are missing.")
+                client.request(
+                    endpoint = endpoint,
+                    messages = messages,
+                    maxTokens = payload.optInt("max_tokens", maxOutput),
+                    temperature = payload.optDouble("temperature", 0.15),
+                ).content
+            }
+        }
+
+        private val LAYOUT_PACKS = setOf(
+            "white-tea",
+            "morning-mist",
+            "rose-paper",
+            "ink-garden",
+            "photo-story",
+            "quiet-night",
+        )
+        private val LAYOUT_DENSITIES = setOf(
+            "airy",
+            "balanced",
+            "compact",
+        )
+        private val LAYOUT_EMPHASES = setOf(
+            "balanced",
+            "heading-led",
+            "quote-led",
+            "image-led",
+        )
+        private val LAYOUT_IMAGE_EMPHASES = setOf(
+            "balanced",
+            "contained",
+            "immersive",
+        )
+    }
+}

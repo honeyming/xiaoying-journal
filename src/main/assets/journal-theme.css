@@ -1,0 +1,51 @@
+/* Xiaoying Theme CSS protocol v1 */
+.journal-document[data-theme="plain"]{
+  --paper:transparent;
+  --paper-raised:transparent;
+  --ink:inherit;
+  --ink-secondary:inherit;
+  --accent:inherit;
+  --accent-soft:transparent;
+  --line:transparent;
+  --media-radius:8px
+}
+.journal-document[data-theme="sakura-paper"]{
+  --paper:#fffaf8;
+  --paper-raised:#faf2f1;
+  --ink:#342f30;
+  --ink-secondary:#685e61;
+  --accent:#a34a63;
+  --accent-soft:#f4e7e9;
+  --line:#eadfe1;
+  --media-radius:8px
+}
+.journal-document[data-theme="journal-cream"]{
+  --paper:#fbf7ef;
+  --paper-raised:#f4ede2;
+  --ink:#342f2b;
+  --ink-secondary:#6b6159;
+  --accent:#8f5948;
+  --accent-soft:#f2e8df;
+  --line:#e5dccf;
+  --media-radius:8px
+}
+.journal-document[data-theme="quiet-rose"]{
+  --paper:#fbf2f3;
+  --paper-raised:#f5e8ea;
+  --ink:#352f31;
+  --ink-secondary:#6d5f63;
+  --accent:#9f4861;
+  --accent-soft:#f0dfe3;
+  --line:#e6d7da;
+  --media-radius:8px
+}
+.journal-document[data-theme="graphite-night"]{
+  --paper:#161415;
+  --paper-raised:#211d1f;
+  --ink:#f3ecee;
+  --ink-secondary:#c8bdc0;
+  --accent:#e394aa;
+  --accent-soft:#30252a;
+  --line:#392f32;
+  --media-radius:8px
+}

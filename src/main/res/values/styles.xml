@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Xiaoying.Dialog"
+        parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowBackground">@color/journal_dialog_bg</item>
+        <item name="android:colorAccent">@color/journal_dialog_accent</item>
+        <item name="android:colorControlActivated">@color/journal_dialog_accent</item>
+        <item name="android:colorControlHighlight">@color/journal_dialog_surface</item>
+        <item name="android:textColorPrimary">@color/journal_dialog_text</item>
+        <item name="android:textColorSecondary">@color/journal_dialog_muted</item>
+        <item name="android:navigationBarColor">@color/journal_dialog_bg</item>
+    </style>
+</resources>

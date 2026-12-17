@@ -1,0 +1,44 @@
+# Changelog
+
+## 0.1.0 - 2026-12-18
+
+- Create the sanitized public Android baseline from the private 0.35.0 feature
+  set, with a separate public application ID and matching
+  `com.xiaoying.journal` namespace, and no private release history.
+- Include phone-local journal entries, media, drafts, search, mood check-ins,
+  rich editing, templates, accessories, local backup and portable export.
+- Include the offline-first Ying workspace, optional provider, MCP, Telegram
+  and self-hosted sync surfaces without bundled credentials or server
+  defaults.
+- Add the public/private edition boundary, security policy, Chinese-first
+  project README and public release audit script.
+- Replace the private identity avatar with a neutral built-in sakura mark and
+  disable fixed-location weather requests in the public baseline.
+- Replace personal writing fixtures with synthetic examples and remove private
+  roadmap, device, path and release records from the public snapshot.
+- Add an optional user-supplied weather location (place name, latitude and
+  longitude). Nothing is requested until the user saves a valid location, and
+  the fixed private location is absent from the public baseline.
+- Add first-run local-first onboarding and a persisted language preference:
+  follow system, Simplified Chinese or English. Public chrome, main navigation
+  and settings are translated without transforming user-written journal text.
+- Add public user guide and privacy documentation covering local storage,
+  backups, optional weather, AI, sync and network boundaries.
+- Add one-time desktop pairing: paste or open an invite, review it in Windows
+  sync settings, claim a per-device token, and store it encrypted on the phone.
+  Device names now default to the phone model instead of a fixed model name.
+- Preserve the complete generic SVG, accessory, template, dictionary and local
+  model catalog in the public edition. Add a Device compatibility panel with
+  OEM background guidance, WebView diagnostics, and a color-mix fallback for
+  older Android WebViews; remove :has() selectors from runtime styling.
+- Keep mood petal notes limited to eight characters for Chinese while allowing
+  complete English phrases up to the existing 160-character storage limit;
+  IME composition is no longer interrupted by truncation.
+- Switch mood history to natural days from 00:00 to 24:00 and show the last
+  three days as separate top, middle and bottom curves, with tap-to-open detail
+  for each day.
+- Point public quick shortcuts, update checks and release assets at the public
+  package and repository, including a stable verified APK asset name.
+- Finish the public-edition sanitization: neutral example agents and profiles,
+  configured bot mentions, synthetic template stories and fixtures, and no
+  maintainer likeness assets.

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Phone sync and local model endpoints use dynamic private LAN, Tailscale, or
+  loopback addresses. Android's static domain-config cannot express CIDR
+  ranges, so cleartext remains available at the platform layer and app-level
+  endpoint validation restricts it to private/local hosts.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

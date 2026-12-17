@@ -1,0 +1,883 @@
+{
+  "meta": {
+    "version": "1.0",
+    "type": "inline",
+    "totalCategories": 26,
+    "totalSnippets": 107
+  },
+  "categories": [
+    {
+      "key": "分隔线",
+      "name": "分隔线",
+      "snippets": [
+        {
+          "cat": "分隔线",
+          "name": "三点",
+          "id": "divider/dot",
+          "html": "<div style=\"text-align:center;color:rgba(192,91,63,.6);letter-spacing:8px;padding:16px 0;font-size:10px\">● ● ●</div>"
+        },
+        {
+          "cat": "分隔线",
+          "name": "虚线",
+          "id": "divider/dashed",
+          "html": "<div style=\"border-top:1px dashed rgba(192,91,63,.65);margin:18px 0\"></div>"
+        },
+        {
+          "cat": "分隔线",
+          "name": "双线",
+          "id": "divider/double",
+          "html": "<div style=\"height:4px;border-top:1px solid rgba(192,91,63,.75);border-bottom:1px solid rgba(192,91,63,.75);margin:18px 0\"></div>"
+        },
+        {
+          "cat": "分隔线",
+          "name": "星号",
+          "id": "divider/asterisk",
+          "html": "<div style=\"text-align:center;color:rgba(192,91,63,.4);letter-spacing:.5em;text-indent:.5em;padding:16px 0\">✳ ✳ ✳</div>"
+        },
+        {
+          "cat": "分隔线",
+          "name": "波浪",
+          "id": "divider/wave",
+          "html": "<div style=\"padding:16px 0\"><svg viewBox=\"0 0 200 12\" preserveAspectRatio=\"none\" style=\"display:block;width:100%;height:12px\"><path d=\"M0 6 Q12.5 0 25 6 T50 6 T75 6 T100 6 T125 6 T150 6 T175 6 T200 6\" fill=\"none\" stroke=\"#c05b3f\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></svg></div>"
+        }
+      ]
+    },
+    {
+      "key": "高亮",
+      "name": "高亮",
+      "snippets": [
+        {
+          "cat": "高亮",
+          "name": "荧光笔",
+          "id": "highlight/mark",
+          "html": "今天的<span style=\"background:linear-gradient(transparent 52%,rgba(245,215,110,.6) 52%);padding:0 2px\">雨下得很大</span>，我哪儿也没去。"
+        },
+        {
+          "cat": "高亮",
+          "name": "下划线",
+          "id": "highlight/underline",
+          "html": "今天的<span style=\"border-bottom:2px solid #c05b3f;padding-bottom:1px\">雨下得很大</span>，我哪儿也没去。"
+        },
+        {
+          "cat": "高亮",
+          "name": "框选",
+          "id": "highlight/box",
+          "html": "今天的<span style=\"border:1.5px solid #c05b3f;border-radius:4px;padding:0 5px\">雨下得很大</span>，我哪儿也没去。"
+        },
+        {
+          "cat": "高亮",
+          "name": "变色",
+          "id": "highlight/color",
+          "html": "今天的<span style=\"color:#c05b3f;font-weight:600\">雨下得很大</span>，我哪儿也没去。"
+        },
+        {
+          "cat": "高亮",
+          "name": "加粗",
+          "id": "highlight/bold",
+          "html": "今天的<b style=\"font-weight:700\">雨下得很大</b>，我哪儿也没去。"
+        }
+      ]
+    },
+    {
+      "key": "标签",
+      "name": "标签",
+      "snippets": [
+        {
+          "cat": "标签",
+          "name": "胶囊",
+          "id": "tags/pill",
+          "html": "<span style=\"display:inline-block;font-size:12px;padding:4px 11px;border-radius:100px;background:rgba(192,91,63,.1);color:#c05b3f;font-weight:600;margin:0 5px 5px 0\">雨天</span><span style=\"display:inline-block;font-size:12px;padding:4px 11px;border-radius:100px;background:rgba(192,91,63,.1);color:#c05b3f;font-weight:600;margin:0 5px 5px 0\">散步</span><span style=\"display:inline-block;font-size:12px;padding:4px 11px;border-radius:100px;background:rgba(192,91,63,.1);color:#c05b3f;font-weight:600;margin:0 5px 5px 0\">读书</span>"
+        },
+        {
+          "cat": "标签",
+          "name": "方框",
+          "id": "tags/square",
+          "html": "<span style=\"display:inline-block;font-size:11.5px;padding:3px 9px;border-radius:4px;border:1px solid rgba(192,91,63,.35);color:#8a8378;margin:0 5px 5px 0\">雨天</span><span style=\"display:inline-block;font-size:11.5px;padding:3px 9px;border-radius:4px;border:1px solid rgba(192,91,63,.35);color:#8a8378;margin:0 5px 5px 0\">散步</span>"
+        },
+        {
+          "cat": "标签",
+          "name": "井号",
+          "id": "tags/hash",
+          "html": "<span style=\"color:#c05b3f;opacity:.85;font-weight:600;margin-right:10px\">#雨天</span><span style=\"color:#c05b3f;opacity:.85;font-weight:600;margin-right:10px\">#散步</span><span style=\"color:#c05b3f;opacity:.85;font-weight:600\">#读书</span>"
+        }
+      ]
+    },
+    {
+      "key": "引用",
+      "name": "引用",
+      "snippets": [
+        {
+          "cat": "引用",
+          "name": "左边条",
+          "id": "quote/bar",
+          "html": "<blockquote style=\"margin:0;padding:4px 0 4px 16px;border-left:3px solid #c05b3f;font-size:16px;line-height:1.75;color:#2b2b2b\">我们不是活了多少天，而是记住了多少天。<span style=\"display:block;margin-top:7px;font-size:12px;color:#8a8378\">—— 《小王子》</span></blockquote>"
+        },
+        {
+          "cat": "引用",
+          "name": "方框",
+          "id": "quote/box",
+          "html": "<blockquote style=\"margin:0;padding:18px 20px;border-radius:10px;background:rgba(192,91,63,.08);border:1px solid rgba(192,91,63,.24);font-size:16px;line-height:1.75;color:#2b2b2b\">我们不是活了多少天，而是记住了多少天。<span style=\"display:block;margin-top:8px;font-size:12px;color:#8a8378\">—— 《小王子》</span></blockquote>"
+        },
+        {
+          "cat": "引用",
+          "name": "手写",
+          "id": "quote/hand",
+          "html": "<blockquote style=\"margin:0;padding:8px 4px 12px;display:inline-block;font-family:'Kaiti SC',STKaiti,KaiTi,serif;font-size:19px;line-height:1.9;color:#c05b3f;background:linear-gradient(transparent 92%,rgba(192,91,63,.2) 92%)\">我们不是活了多少天，而是记住了多少天。</blockquote>"
+        }
+      ]
+    },
+    {
+      "key": "标题",
+      "name": "标题",
+      "snippets": [
+        {
+          "cat": "标题",
+          "name": "大标题",
+          "id": "heading/big",
+          "html": "<h2 style=\"margin:0;font-size:26px;font-weight:700;line-height:1.3;color:#2b2b2b;letter-spacing:-.01em\">早上的雨</h2>"
+        },
+        {
+          "cat": "标题",
+          "name": "中英双行",
+          "id": "heading/bilingual",
+          "html": "<div><span style=\"display:block;font-size:10.5px;letter-spacing:.24em;text-transform:uppercase;color:#c05b3f;font-weight:700;margin-bottom:4px\">Morning Rain</span><h3 style=\"margin:0;font-size:22px;font-weight:700;line-height:1.3;color:#2b2b2b\">早上的雨</h3></div>"
+        },
+        {
+          "cat": "标题",
+          "name": "编号",
+          "id": "heading/numbered",
+          "html": "<div style=\"display:flex;align-items:baseline;gap:12px;padding-bottom:8px;border-bottom:1px solid #e2d9c8\"><span style=\"font-family:Georgia,serif;font-size:26px;color:rgba(192,91,63,.55);line-height:1\">01</span><h3 style=\"margin:0;font-size:21px;font-weight:700;line-height:1.3;color:#2b2b2b\">早上的雨</h3></div>"
+        }
+      ]
+    },
+    {
+      "key": "便签",
+      "name": "便签",
+      "snippets": [
+        {
+          "cat": "便签",
+          "name": "便签",
+          "id": "callout/note",
+          "html": "<div style=\"padding:14px 16px;border-radius:8px;background:rgba(192,91,63,.08);border-left:3px solid #c05b3f\"><b style=\"display:block;font-size:13px;color:#c05b3f;margin-bottom:5px\">💡 记录一下</b><p style=\"margin:0;font-size:14px;line-height:1.7;color:#2b2b2b\">今天想到一个点子，先记在这里，回头再细化。</p></div>"
+        },
+        {
+          "cat": "便签",
+          "name": "提示",
+          "id": "callout/tip",
+          "html": "<div style=\"padding:14px 16px;border-radius:8px;background:rgba(124,143,119,.1);border:1px solid rgba(124,143,119,.22)\"><b style=\"display:block;font-size:13px;color:#4a7c59;margin-bottom:5px\">✓ 完成</b><p style=\"margin:0;font-size:14px;line-height:1.7;color:#2b2b2b\">今天的三件事全部做完，比计划提前了一小时。</p></div>"
+        },
+        {
+          "cat": "便签",
+          "name": "注意",
+          "id": "callout/warn",
+          "html": "<div style=\"padding:14px 16px;border-radius:8px;background:rgba(184,134,11,.08);border:1px dashed rgba(184,134,11,.4)\"><b style=\"display:block;font-size:13px;color:#8a6d0b;margin-bottom:5px\">⚠ 别忘了</b><p style=\"margin:0;font-size:14px;line-height:1.7;color:#2b2b2b\">下周三之前把材料交上去，别又拖到最后一天。</p></div>"
+        }
+      ]
+    },
+    {
+      "key": "评分",
+      "name": "评分",
+      "snippets": [
+        {
+          "cat": "评分",
+          "name": "星标",
+          "id": "rating/stars",
+          "html": "<div style=\"font-size:19px;line-height:1;color:rgba(224,168,0,1);letter-spacing:3px\">★★★★<span style=\"color:#ddd6c8\">★</span><span style=\"font-family:Georgia,serif;font-size:14px;color:#8a8378;letter-spacing:0;margin-left:8px\">4.0</span></div>"
+        },
+        {
+          "cat": "评分",
+          "name": "分值",
+          "id": "rating/score",
+          "html": "<div style=\"display:flex;align-items:baseline;gap:6px\"><b style=\"font-family:Georgia,serif;font-size:32px;line-height:1;color:#c05b3f;font-weight:400\">8</b><span style=\"font-size:13px;color:#8a8378\">/10</span><em style=\"margin-left:auto;font-style:normal;font-size:12.5px;color:#8a8378\">今天的电影</em></div>"
+        }
+      ]
+    },
+    {
+      "key": "进度",
+      "name": "进度",
+      "snippets": [
+        {
+          "cat": "进度",
+          "name": "进度条",
+          "id": "progress/bar",
+          "html": "<div><div style=\"display:flex;align-items:baseline;justify-content:space-between;margin-bottom:7px\"><span style=\"font-size:12.5px;color:#8a8378\">本月阅读目标</span><b style=\"font-family:Georgia,serif;font-size:16px;color:#c05b3f\">72%</b></div><div style=\"height:8px;border-radius:8px;background:#e2d9c8;overflow:hidden\"><div style=\"width:72%;height:100%;border-radius:8px;background:#c05b3f\"></div></div></div>"
+        }
+      ]
+    },
+    {
+      "key": "签名",
+      "name": "签名",
+      "snippets": [
+        {
+          "cat": "签名",
+          "name": "手写落款",
+          "id": "signature/hand",
+          "html": "<div style=\"text-align:right;padding:10px 0\"><span style=\"display:block;font-family:'Kaiti SC',STKaiti,KaiTi,serif;font-size:24px;color:#c05b3f;line-height:1.3\">小樱</span><em style=\"display:block;font-style:normal;font-size:11.5px;color:#8a8378;letter-spacing:.1em;margin-top:4px\">2026.05.16</em></div>"
+        },
+        {
+          "cat": "签名",
+          "name": "划线落款",
+          "id": "signature/line",
+          "html": "<div style=\"display:flex;align-items:center;gap:12px;padding:14px 0\"><span style=\"font-size:12px;color:#8a8378;letter-spacing:.06em;white-space:nowrap\">写于 2026 年 10 月 17 日</span><i style=\"flex:1 1 auto;height:1px;background:rgba(192,91,63,.3)\"></i></div>"
+        }
+      ]
+    },
+    {
+      "key": "折叠",
+      "name": "折叠",
+      "snippets": [
+        {
+          "cat": "折叠",
+          "name": "基础",
+          "id": "fold/simple",
+          "html": "<details style=\"border:1px solid #e2d9c8;border-radius:8px;background:#fff;padding:13px 16px\"><summary style=\"cursor:pointer;font-size:14px;font-weight:600;color:#2b2b2b\">展开看今天的完整记录</summary><div style=\"padding-top:12px;font-size:14px;line-height:1.8;color:#8a8378\">早上七点二十起床，窗外还在下雨。本来计划去跑步，临时改成在家做早饭。</div></details>"
+        }
+      ]
+    },
+    {
+      "key": "清单",
+      "name": "清单",
+      "snippets": [
+        {
+          "cat": "清单",
+          "name": "符号清单",
+          "id": "checklist/symbol",
+          "html": "<div style=\"font-size:14.5px;line-height:1.9;color:#2b2b2b\"><div><span style=\"color:#7c8f77;margin-right:8px\">☑</span><span style=\"text-decoration:line-through;color:#8a8378\">整理上个月的读书笔记</span></div><div><span style=\"color:#c05b3f;margin-right:8px\">☐</span>把搁置两周的文章写完</div><div><span style=\"color:#c05b3f;margin-right:8px\">☐</span>晚上公园散步半小时</div></div>"
+        },
+        {
+          "cat": "清单",
+          "name": "圆点清单",
+          "id": "checklist/dots",
+          "html": "<div style=\"font-size:14.5px;line-height:1.9;color:#2b2b2b\"><div><span style=\"color:#c05b3f;margin-right:8px\">●</span>整理上个月的读书笔记</div><div><span style=\"color:#c05b3f;margin-right:8px\">●</span>把搁置两周的文章写完</div><div><span style=\"color:#c05b3f;margin-right:8px\">●</span>晚上公园散步半小时</div></div>"
+        }
+      ]
+    },
+    {
+      "key": "表格",
+      "name": "表格",
+      "snippets": [
+        {
+          "cat": "表格",
+          "name": "简约",
+          "id": "table/plain",
+          "html": "<table style=\"width:100%;border-collapse:collapse;font-size:13.5px\"><thead><tr><th style=\"text-align:left;padding:8px 10px;font-size:11.5px;letter-spacing:.06em;color:#c05b3f;border-bottom:1.5px solid #c05b3f\">项目</th><th style=\"text-align:left;padding:8px 10px;font-size:11.5px;letter-spacing:.06em;color:#c05b3f;border-bottom:1.5px solid #c05b3f\">今天</th><th style=\"text-align:left;padding:8px 10px;font-size:11.5px;letter-spacing:.06em;color:#c05b3f;border-bottom:1.5px solid #c05b3f\">昨天</th></tr></thead><tbody><tr><td style=\"padding:9px 10px;border-bottom:1px solid #eee8dc\">步数</td><td style=\"padding:9px 10px;border-bottom:1px solid #eee8dc\">8421</td><td style=\"padding:9px 10px;border-bottom:1px solid #eee8dc\">6102</td></tr><tr><td style=\"padding:9px 10px;border-bottom:1px solid #eee8dc\">睡眠</td><td style=\"padding:9px 10px;border-bottom:1px solid #eee8dc\">7.5h</td><td style=\"padding:9px 10px;border-bottom:1px solid #eee8dc\">6.8h</td></tr></tbody></table>"
+        }
+      ]
+    },
+    {
+      "key": "心情",
+      "name": "心情",
+      "snippets": [
+        {
+          "cat": "心情",
+          "name": "表情行",
+          "id": "mood/emoji",
+          "html": "<div style=\"font-size:26px;line-height:1\"><span>😄</span><span style=\"opacity:.28;filter:grayscale(1)\">🙂</span><span style=\"opacity:.28;filter:grayscale(1)\">😐</span><span style=\"opacity:.28;filter:grayscale(1)\">😔</span><span style=\"opacity:.28;filter:grayscale(1)\">😣</span></div>"
+        }
+      ]
+    },
+    {
+      "key": "樱花",
+      "name": "樱花",
+      "snippets": [
+        {
+          "cat": "樱花",
+          "name": "樱枝 · 左",
+          "id": "sakura/branch-left",
+          "html": "<div style=\"padding:10px 0 6px\"><svg viewBox=\"0 0 140 36\" style=\"display:block;width:140px;height:36px\"><path d=\"M 6 26 C 40 24, 74 13, 112 11\" fill=\"none\" stroke=\"var(--muted,#6f6460)\" stroke-width=\"1.4\" stroke-linecap=\"round\"/><path d=\"M 52 20 C 58 13, 66 10, 74 9\" fill=\"none\" stroke=\"var(--muted,#6f6460)\" stroke-width=\"1\" stroke-linecap=\"round\"/><path d=\"M 112 11 C 106.39 7.97 105.8 3.79 111.05 2.33 L 113.38 4.52 L 116.4 3.47 C 120.59 6.94 118.36 10.51 112 11 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 112 11 C 113.15 4.73 116.94 2.88 119.95 7.41 L 118.59 10.31 L 120.52 12.86 C 118.52 17.92 114.43 16.9 112 11 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 112 11 C 118.32 10.16 121.25 13.19 117.87 17.45 L 114.69 17.05 L 112.87 19.68 C 107.44 19.34 107.14 15.13 112 11 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 112 11 C 114.76 16.75 112.78 20.47 107.68 18.57 L 107.08 15.43 L 104.02 14.51 C 102.66 9.24 106.57 7.66 112 11 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 112 11 C 107.38 15.4 103.23 14.67 103.46 9.23 L 106.26 7.69 L 106.2 4.49 C 110.79 1.57 113.5 4.8 112 11 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 74 9 C 75.82 4.58 78.89 3.81 80.39 7.61 L 78.94 9.52 L 79.96 11.69 C 77.7 15.09 74.86 13.71 74 9 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.85\"/><path d=\"M 74 9 C 78.77 9.37 80.44 12.05 77.3 14.65 L 75.03 13.86 L 73.28 15.5 C 69.35 14.4 69.79 11.27 74 9 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.85\"/><path d=\"M 74 9 C 75.13 13.65 73.09 16.07 69.65 13.88 L 69.7 11.48 L 67.6 10.33 C 67.42 6.25 70.54 5.7 74 9 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.85\"/><path d=\"M 74 9 C 69.93 11.51 67 10.32 68.01 6.37 L 70.31 5.68 L 70.76 3.32 C 74.58 1.9 76.07 4.69 74 9 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.85\"/><path d=\"M 74 9 C 70.36 5.9 70.58 2.75 74.65 2.49 L 76.02 4.46 L 78.4 4.16 C 80.94 7.36 78.74 9.63 74 9 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.85\"/><path d=\"M 52 20 C 55.14 22.31 55.14 24.89 51.84 25.33 L 50.62 23.8 L 48.7 24.18 C 46.45 21.73 48.11 19.75 52 20 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.7\"/><path d=\"M 52 20 C 50.77 23.7 48.32 24.49 46.88 21.49 L 47.95 19.86 L 47 18.15 C 48.64 15.26 51.03 16.22 52 20 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.7\"/><path d=\"M 52 20 C 48.1 19.97 46.59 17.89 49 15.6 L 50.88 16.11 L 52.21 14.68 C 55.47 15.34 55.29 17.91 52 20 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.7\"/><path d=\"M 52 20 C 50.82 16.28 52.33 14.2 55.26 15.78 L 55.36 17.74 L 57.13 18.56 C 57.5 21.86 55 22.49 52 20 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.7\"/><path d=\"M 52 20 C 55.17 17.73 57.62 18.53 57.02 21.8 L 55.19 22.49 L 54.96 24.43 C 51.93 25.81 50.56 23.62 52 20 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.7\"/></svg></div>",
+          "note": "标题上方或段落之间"
+        },
+        {
+          "cat": "樱花",
+          "name": "樱枝 · 居中",
+          "id": "sakura/branch-center",
+          "html": "<div style=\"padding:14px 0;text-align:center\"><svg viewBox=\"0 0 180 40\" style=\"display:inline-block;width:180px;height:40px\"><path d=\"M 20 24 C 70 22, 110 14, 160 12\" fill=\"none\" stroke=\"var(--muted,#6f6460)\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><path d=\"M 160 12 C 154.29 7.79 154.3 3.11 160.29 2.32 L 162.52 5.08 L 166 4.39 C 170.08 8.86 167.07 12.45 160 12 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 160 12 C 162.24 5.27 166.69 3.83 169.3 9.28 L 167.36 12.26 L 169.09 15.36 C 166.1 20.62 161.76 18.87 160 12 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 160 12 C 167.09 12.05 169.84 15.84 165.46 20.01 L 162.03 19.07 L 159.61 21.68 C 153.69 20.47 154.01 15.8 160 12 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 160 12 C 162.14 18.76 159.39 22.54 154.07 19.66 L 153.9 16.12 L 150.67 14.62 C 150 8.61 154.54 7.48 160 12 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 160 12 C 154.24 16.13 149.79 14.68 150.88 8.73 L 154.2 7.47 L 154.62 3.94 C 160.13 1.44 162.61 5.41 160 12 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 112 15 C 114.94 11.01 118.22 11.01 118.78 15.2 L 116.84 16.76 L 117.32 19.2 C 114.2 22.06 111.69 19.95 112 15 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.8\"/><path d=\"M 112 15 C 116.71 16.57 117.72 19.68 113.9 21.51 L 111.82 20.15 L 109.65 21.36 C 105.97 19.27 107.19 16.23 112 15 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.8\"/><path d=\"M 112 15 C 111.97 19.96 109.31 21.89 106.4 18.82 L 107.05 16.42 L 105.22 14.73 C 106.07 10.58 109.34 10.81 112 15 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.8\"/><path d=\"M 112 15 C 107.27 16.5 104.62 14.57 106.63 10.85 L 109.12 10.73 L 110.16 8.47 C 114.37 8 115.16 11.18 112 15 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.8\"/><path d=\"M 112 15 C 109.11 10.97 110.12 7.85 114.29 8.62 L 115.17 10.94 L 117.64 11.24 C 119.39 15.09 116.61 16.83 112 15 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.8\"/><path d=\"M 64 19 C 65.63 22.73 64.29 25.07 61.07 23.74 L 60.76 21.72 L 58.82 21.06 C 58.08 17.67 60.61 16.74 64 19 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.65\"/><path d=\"M 64 19 C 60.95 21.71 58.32 21.15 58.59 17.68 L 60.41 16.76 L 60.44 14.71 C 63.44 12.95 65.1 15.07 64 19 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.65\"/><path d=\"M 64 19 C 60.48 16.94 60.2 14.26 63.58 13.44 L 65.02 14.89 L 66.98 14.29 C 69.58 16.6 68.07 18.83 64 19 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.65\"/><path d=\"M 64 19 C 64.87 15.02 67.33 13.93 69.16 16.89 L 68.22 18.7 L 69.4 20.37 C 68.01 23.56 65.42 22.82 64 19 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.65\"/><path d=\"M 64 19 C 68.06 18.6 69.86 20.6 67.6 23.25 L 65.59 22.92 L 64.36 24.56 C 60.9 24.22 60.81 21.53 64 19 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.65\"/><path d=\"M 96 30 C 99.62 29.12 101.5 30.7 99.8 33.38 L 97.93 33.35 L 97.03 34.98 C 93.86 35.11 93.43 32.69 96 30 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.5\"/></svg></div>",
+          "note": "替代普通分隔线"
+        },
+        {
+          "cat": "樱花",
+          "name": "落樱",
+          "id": "sakura/petals-scatter",
+          "html": "<div style=\"padding:8px 0;text-align:center\"><svg viewBox=\"0 0 144 44\" style=\"display:inline-block;width:144px;height:44px\"><path d=\"M 26 30 C 21.35 25.9 21.71 21.82 26.99 21.58 L 28.72 24.16 L 31.81 23.83 C 35.03 28.03 32.13 30.93 26 30 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.9\"/><path d=\"M 58 22 C 61.98 19.35 64.95 20.43 64.08 24.42 L 61.81 25.19 L 61.44 27.56 C 57.66 29.12 56.08 26.38 58 22 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.65\"/><path d=\"M 88 32 C 88.35 37.48 85.57 39.81 82.11 36.65 L 82.64 33.95 L 80.49 32.22 C 81.11 27.58 84.74 27.58 88 32 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.45\"/><path d=\"M 118 20 C 117.04 16.04 118.77 13.98 121.71 15.84 L 121.67 17.88 L 123.46 18.87 C 123.6 22.34 120.95 22.81 118 20 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.3\"/></svg></div>",
+          "note": "段落收尾的轻盈装饰"
+        },
+        {
+          "cat": "樱花",
+          "name": "花行分隔",
+          "id": "sakura/blossom-row",
+          "html": "<div style=\"padding:16px 0;text-align:center\"><svg viewBox=\"0 0 160 28\" style=\"display:inline-block;width:160px;height:28px\"><path d=\"M 20 14 C 14.56 12.4 13.28 8.88 17.57 6.64 L 20 8.11 L 22.43 6.64 C 26.72 8.88 25.44 12.4 20 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 20 14 C 19.84 8.33 22.79 6.03 26.25 9.41 L 25.6 12.18 L 27.75 14.04 C 26.95 18.81 23.2 18.68 20 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 20 14 C 25.34 12.1 28.45 14.19 26.29 18.52 L 23.46 18.76 L 22.36 21.38 C 17.57 22.09 16.54 18.49 20 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 20 14 C 23.46 18.49 22.43 22.09 17.64 21.38 L 16.54 18.76 L 13.71 18.52 C 11.55 14.19 14.66 12.1 20 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 20 14 C 16.8 18.68 13.05 18.81 12.25 14.04 L 14.4 12.18 L 13.75 9.41 C 17.21 6.03 20.16 8.33 20 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 50 14 C 44.56 12.4 43.28 8.88 47.57 6.64 L 50 8.11 L 52.43 6.64 C 56.72 8.88 55.44 12.4 50 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 50 14 C 49.84 8.33 52.79 6.03 56.25 9.41 L 55.6 12.18 L 57.75 14.04 C 56.95 18.81 53.2 18.68 50 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 50 14 C 55.34 12.1 58.45 14.19 56.29 18.52 L 53.46 18.76 L 52.36 21.38 C 47.57 22.09 46.54 18.49 50 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 50 14 C 53.46 18.49 52.43 22.09 47.64 21.38 L 46.54 18.76 L 43.71 18.52 C 41.55 14.19 44.66 12.1 50 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 50 14 C 46.8 18.68 43.05 18.81 42.25 14.04 L 44.4 12.18 L 43.75 9.41 C 47.21 6.03 50.16 8.33 50 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 80 14 C 74.56 12.4 73.28 8.88 77.57 6.64 L 80 8.11 L 82.43 6.64 C 86.72 8.88 85.44 12.4 80 14 Z\" fill=\"var(--pink-field,#f8e4eb)\"/><path d=\"M 80 14 C 79.84 8.33 82.79 6.03 86.25 9.41 L 85.6 12.18 L 87.75 14.04 C 86.95 18.81 83.2 18.68 80 14 Z\" fill=\"var(--pink-field,#f8e4eb)\"/><path d=\"M 80 14 C 85.34 12.1 88.45 14.19 86.29 18.52 L 83.46 18.76 L 82.36 21.38 C 77.57 22.09 76.54 18.49 80 14 Z\" fill=\"var(--pink-field,#f8e4eb)\"/><path d=\"M 80 14 C 83.46 18.49 82.43 22.09 77.64 21.38 L 76.54 18.76 L 73.71 18.52 C 71.55 14.19 74.66 12.1 80 14 Z\" fill=\"var(--pink-field,#f8e4eb)\"/><path d=\"M 80 14 C 76.8 18.68 73.05 18.81 72.25 14.04 L 74.4 12.18 L 73.75 9.41 C 77.21 6.03 80.16 8.33 80 14 Z\" fill=\"var(--pink-field,#f8e4eb)\"/><path d=\"M 110 14 C 104.56 12.4 103.28 8.88 107.57 6.64 L 110 8.11 L 112.43 6.64 C 116.72 8.88 115.44 12.4 110 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 110 14 C 109.84 8.33 112.79 6.03 116.25 9.41 L 115.6 12.18 L 117.75 14.04 C 116.95 18.81 113.2 18.68 110 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 110 14 C 115.34 12.1 118.45 14.19 116.29 18.52 L 113.46 18.76 L 112.36 21.38 C 107.57 22.09 106.54 18.49 110 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 110 14 C 113.46 18.49 112.43 22.09 107.64 21.38 L 106.54 18.76 L 103.71 18.52 C 101.55 14.19 104.66 12.1 110 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 110 14 C 106.8 18.68 103.05 18.81 102.25 14.04 L 104.4 12.18 L 103.75 9.41 C 107.21 6.03 110.16 8.33 110 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 140 14 C 134.56 12.4 133.28 8.88 137.57 6.64 L 140 8.11 L 142.43 6.64 C 146.72 8.88 145.44 12.4 140 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 140 14 C 139.84 8.33 142.79 6.03 146.25 9.41 L 145.6 12.18 L 147.75 14.04 C 146.95 18.81 143.2 18.68 140 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 140 14 C 145.34 12.1 148.45 14.19 146.29 18.52 L 143.46 18.76 L 142.36 21.38 C 137.57 22.09 136.54 18.49 140 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 140 14 C 143.46 18.49 142.43 22.09 137.64 21.38 L 136.54 18.76 L 133.71 18.52 C 131.55 14.19 134.66 12.1 140 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 140 14 C 136.8 18.68 133.05 18.81 132.25 14.04 L 134.4 12.18 L 133.75 9.41 C 137.21 6.03 140.16 8.33 140 14 Z\" fill=\"var(--pink,#a94464)\"/></svg></div>",
+          "note": "五朵一排，比三个点更柔"
+        },
+        {
+          "cat": "樱花",
+          "name": "角饰",
+          "id": "sakura/corner",
+          "html": "<div style=\"text-align:right;line-height:0;padding:0 0 4px\"><svg viewBox=\"0 0 68 24\" style=\"display:inline-block;width:68px;height:24px\"><path d=\"M 30 8 C 24.92 5.48 24.27 1.79 28.88 0.33 L 31.02 2.2 L 33.67 1.17 C 37.51 4.12 35.64 7.37 30 8 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 30 8 C 30.83 2.39 34.13 0.63 36.95 4.57 L 35.83 7.18 L 37.63 9.38 C 36.01 13.94 32.34 13.16 30 8 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 30 8 C 35.59 7.05 38.28 9.66 35.41 13.55 L 32.58 13.29 L 31.04 15.68 C 26.2 15.55 25.81 11.82 30 8 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 30 8 C 32.63 13.02 30.99 16.39 26.4 14.86 L 25.76 12.09 L 23.02 11.36 C 21.65 6.72 25.07 5.2 30 8 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 30 8 C 26.03 12.05 22.32 11.53 22.36 6.69 L 24.8 5.24 L 24.64 2.4 C 28.63 -0.34 31.14 2.45 30 8 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 56 16 C 60.2 14.59 62.59 16.27 60.85 19.62 L 58.64 19.77 L 57.74 21.8 C 53.99 22.29 53.24 19.46 56 16 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.6\"/></svg></div>",
+          "note": "放帖子右上角"
+        },
+        {
+          "cat": "樱花",
+          "name": "花环日期",
+          "id": "sakura/wreath",
+          "html": "<div style=\"text-align:center;padding:6px 0\"><div style=\"position:relative;display:inline-block;width:112px;height:64px\"><svg viewBox=\"0 0 112 64\" style=\"display:block;width:112px;height:64px\"><path d=\"M 46 8 C 41.58 6.7 40.54 3.84 44.02 2.02 L 46 3.22 L 47.98 2.02 C 51.46 3.84 50.42 6.7 46 8 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 46 8 C 45.87 3.39 48.27 1.52 51.08 4.27 L 50.55 6.52 L 52.3 8.03 C 51.64 11.91 48.6 11.8 46 8 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 46 8 C 50.34 6.45 52.86 8.16 51.11 11.68 L 48.81 11.87 L 47.92 14 C 44.03 14.57 43.19 11.65 46 8 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 46 8 C 48.81 11.65 47.97 14.57 44.08 14 L 43.19 11.87 L 40.89 11.68 C 39.14 8.16 41.66 6.45 46 8 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 46 8 C 43.4 11.8 40.36 11.91 39.7 8.03 L 41.45 6.52 L 40.92 4.27 C 43.73 1.52 46.13 3.39 46 8 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 76 12 C 73.74 8.61 74.67 6.08 78.06 6.82 L 78.72 8.76 L 80.74 9.07 C 82.07 12.29 79.73 13.63 76 12 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 76 12 C 78.53 8.81 81.22 8.9 81.56 12.36 L 79.92 13.59 L 80.25 15.6 C 77.6 17.86 75.6 16.06 76 12 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 76 12 C 79.82 13.42 80.56 16.01 77.37 17.4 L 75.7 16.22 L 73.89 17.16 C 70.93 15.33 72.02 12.87 76 12 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 76 12 C 75.83 16.07 73.6 17.58 71.29 14.98 L 71.89 13.02 L 70.44 11.58 C 71.26 8.2 73.94 8.48 76 12 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 76 12 C 72.07 13.1 69.95 11.44 71.71 8.44 L 73.76 8.41 L 74.68 6.59 C 78.15 6.32 78.71 8.95 76 12 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 92 34 C 92.41 30.3 94.54 29.07 96.48 31.59 L 95.81 33.33 L 97.03 34.73 C 96.07 37.76 93.65 37.33 92 34 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 92 34 C 95.65 33.25 97.47 34.9 95.68 37.52 L 93.81 37.41 L 92.86 39.01 C 89.68 39.04 89.34 36.6 92 34 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 92 34 C 93.84 37.24 92.84 39.48 89.79 38.58 L 89.32 36.78 L 87.5 36.37 C 86.49 33.35 88.7 32.28 92 34 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 92 34 C 89.49 36.75 87.05 36.49 86.96 33.32 L 88.53 32.31 L 88.36 30.45 C 90.91 28.56 92.62 30.33 92 34 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 92 34 C 88.61 32.46 88.1 30.06 91.09 28.99 L 92.54 30.17 L 94.25 29.44 C 96.83 31.29 95.68 33.46 92 34 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 80 54 C 76.29 51.27 76.29 48.22 80.19 47.7 L 81.64 49.5 L 83.9 49.06 C 86.55 51.96 84.6 54.29 80 54 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 80 54 C 81.45 49.63 84.35 48.69 86.05 52.23 L 84.78 54.17 L 85.91 56.18 C 83.97 59.6 81.14 58.46 80 54 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 80 54 C 84.61 54.03 86.4 56.49 83.55 59.2 L 81.32 58.6 L 79.75 60.29 C 75.9 59.5 76.11 56.47 80 54 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 80 54 C 81.39 58.39 79.6 60.85 76.15 58.98 L 76.03 56.68 L 73.94 55.71 C 73.5 51.8 76.45 51.06 80 54 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 80 54 C 76.25 56.68 73.36 55.74 74.07 51.88 L 76.23 51.05 L 76.5 48.76 C 80.08 47.14 81.7 49.72 80 54 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 48 56 C 47.7 51.23 50.12 49.19 53.13 51.95 L 52.67 54.3 L 54.54 55.8 C 54 59.85 50.84 59.85 48 56 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 48 56 C 52.45 54.24 55.13 55.91 53.44 59.63 L 51.06 59.91 L 50.21 62.16 C 46.19 62.9 45.21 59.89 48 56 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 48 56 C 51.05 59.69 50.28 62.75 46.23 62.3 L 45.22 60.12 L 42.83 60 C 40.88 56.41 43.44 54.55 48 56 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 48 56 C 45.44 60.04 42.28 60.26 41.46 56.26 L 43.22 54.63 L 42.6 52.32 C 45.41 49.36 47.97 51.22 48 56 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 48 56 C 43.37 54.81 42.18 51.88 45.73 49.87 L 47.83 51.04 L 49.83 49.72 C 53.52 51.48 52.54 54.49 48 56 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 22 40 C 19.31 37.18 19.76 34.64 23.08 34.78 L 24.02 36.49 L 25.98 36.45 C 27.76 39.26 25.79 40.92 22 40 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 22 40 C 23.85 36.57 26.4 36.21 27.3 39.42 L 25.96 40.84 L 26.6 42.69 C 24.48 45.25 22.3 43.89 22 40 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 22 40 C 25.83 40.7 26.96 43.02 24.19 44.86 L 22.42 44.03 L 20.87 45.21 C 17.77 43.98 18.4 41.48 22 40 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 22 40 C 22.52 43.86 20.66 45.65 18.06 43.59 L 18.3 41.65 L 16.7 40.53 C 16.91 37.21 19.47 37.03 22 40 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 22 40 C 18.48 41.69 16.21 40.48 17.37 37.36 L 19.29 36.99 L 19.86 35.12 C 23.08 34.29 24.04 36.68 22 40 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 20 18 C 22.52 14.58 25.33 14.58 25.81 18.17 L 24.15 19.51 L 24.56 21.6 C 21.88 24.05 19.73 22.24 20 18 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 20 18 C 24.04 19.34 24.9 22.01 21.63 23.58 L 19.85 22.41 L 17.98 23.45 C 14.83 21.66 15.88 19.06 20 18 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 20 18 C 19.97 22.25 17.7 23.9 15.2 21.27 L 15.76 19.22 L 14.19 17.77 C 14.92 14.21 17.72 14.41 20 18 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 20 18 C 15.95 19.29 13.67 17.63 15.4 14.44 L 17.53 14.34 L 18.43 12.4 C 22.03 12 22.71 14.72 20 18 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 20 18 C 17.52 14.54 18.39 11.87 21.96 12.53 L 22.72 14.52 L 24.84 14.77 C 26.34 18.08 23.95 19.57 20 18 Z\" fill=\"var(--pink,#a94464)\"/></svg><span style=\"position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);font-family:Georgia,serif;font-size:17px;color:var(--pink,#a94464)\">10.17</span></div></div>",
+          "note": "日期放中间，花环绕一圈"
+        }
+      ]
+    },
+    {
+      "key": "和纸",
+      "name": "和纸",
+      "snippets": [
+        {
+          "cat": "和纸",
+          "name": "纸胶带",
+          "id": "washi/tape",
+          "html": "<div style=\"padding:6px 0\"><div style=\"display:inline-block;padding:5px 22px;background:var(--pink-field,#f8e4eb);border-left:1px dashed var(--line,#e5d7d1);border-right:1px dashed var(--line,#e5d7d1);transform:rotate(-1.5deg);font-size:12px;letter-spacing:.1em;color:var(--pink,#a94464)\">2026 · 10 · 17</div></div>",
+          "note": "像贴了一段和纸胶带"
+        },
+        {
+          "cat": "和纸",
+          "name": "角贴胶带",
+          "id": "washi/tape-corner",
+          "html": "<div style=\"position:relative;padding:14px 0 0\"><div style=\"display:inline-block;padding:4px 18px;background:var(--pink-field,#f8e4eb);border-left:1px dashed var(--line,#e5d7d1);border-right:1px dashed var(--line,#e5d7d1);transform:rotate(-32deg);font-size:11px;color:var(--pink,#a94464);opacity:.9\">✿</div></div>",
+          "note": "照片或卡片左上角"
+        },
+        {
+          "cat": "和纸",
+          "name": "信封封口",
+          "id": "washi/envelope",
+          "html": "<div style=\"border:1px solid var(--line,#e5d7d1);border-radius:4px;overflow:hidden;background:var(--panel,#fffaf7)\"><div style=\"height:0;border-left:60px solid transparent;border-right:60px solid transparent;border-top:34px solid var(--pink-field,#f8e4eb);margin:0 auto\"></div><div style=\"text-align:center;padding:0 0 14px;font-size:11.5px;letter-spacing:.18em;color:var(--muted,#6f6460)\">SEALED · 2026</div></div>",
+          "note": "给一段话加个封套感"
+        },
+        {
+          "cat": "和纸",
+          "name": "邮票边",
+          "id": "washi/stamp",
+          "html": "<div style=\"padding:10px 0\"><div style=\"display:inline-block;padding:10px 14px;background:var(--panel,#fffaf7);border:1px dashed var(--pink,#a94464);box-shadow:0 0 0 3px var(--panel,#fffaf7),0 0 0 4px var(--line,#e5d7d1);font-size:11px;letter-spacing:.14em;color:var(--pink,#a94464)\">小樱随记 · 收到</div></div>",
+          "note": "虚线齿孔，像盖了邮戳"
+        }
+      ]
+    },
+    {
+      "key": "印记",
+      "name": "印记",
+      "snippets": [
+        {
+          "cat": "印记",
+          "name": "日期圆章",
+          "id": "seal/date",
+          "html": "<div style=\"text-align:center;padding:8px 0\"><div style=\"display:inline-block;width:74px;height:74px;border:1.5px solid var(--pink,#a94464);border-radius:50%;transform:rotate(-8deg);padding-top:17px;box-sizing:border-box\"><div style=\"font-family:Georgia,serif;font-size:19px;line-height:1;color:var(--pink,#a94464)\">17</div><div style=\"font-size:9px;letter-spacing:.16em;color:var(--pink,#a94464);margin-top:4px\">OCT · SAT</div></div></div>",
+          "note": "手账感的日期印章"
+        },
+        {
+          "cat": "印记",
+          "name": "编号",
+          "id": "seal/number",
+          "html": "<div style=\"padding:8px 0\"><div style=\"display:inline-block;border-bottom:1.5px solid var(--pink,#a94464);padding-bottom:3px\"><span style=\"font-size:10px;letter-spacing:.28em;color:var(--pink,#a94464)\">NO.</span><span style=\"font-family:Georgia,serif;font-size:22px;color:var(--pink,#a94464);margin-left:6px\">001</span></div></div>",
+          "note": "给帖子或章节编号"
+        },
+        {
+          "cat": "印记",
+          "name": "天气小章",
+          "id": "seal/weather",
+          "html": "<div style=\"display:inline-block;padding:5px 13px;border:1px solid var(--line,#e5d7d1);border-radius:100px;background:var(--panel,#fffaf7);font-size:12px;color:var(--muted,#6f6460)\"><span style=\"color:var(--pink,#a94464)\">☂</span> 小雨 · 18°C</div>",
+          "note": "行内小章，放开头"
+        }
+      ]
+    },
+    {
+      "key": "分节",
+      "name": "分节",
+      "snippets": [
+        {
+          "cat": "分节",
+          "name": "花线",
+          "id": "div2/blossom-line",
+          "html": "<div style=\"padding:14px 0\"><svg viewBox=\"0 0 160 20\" style=\"display:block;width:100%;height:20px\"><path d=\"M 0 10 L 56 10\" stroke=\"var(--line,#e5d7d1)\" stroke-width=\"1\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 104 10 L 160 10\" stroke=\"var(--line,#e5d7d1)\" stroke-width=\"1\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 80 10 C 74.15 6 73.99 1.32 79.95 0.31 L 82.27 3 L 85.73 2.19 C 89.97 6.51 87.09 10.2 80 10 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 80 10 C 82 3.2 86.4 1.6 89.2 6.96 L 87.36 10 L 89.2 13.04 C 86.4 18.4 82 16.8 80 10 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 80 10 C 87.09 9.8 89.97 13.49 85.73 17.81 L 82.27 17 L 79.95 19.69 C 73.99 18.68 74.15 14 80 10 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 80 10 C 82.38 16.68 79.76 20.56 74.34 17.87 L 74.05 14.33 L 70.77 12.95 C 69.88 6.97 74.39 5.67 80 10 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 80 10 C 74.39 14.33 69.88 13.03 70.77 7.05 L 74.05 5.67 L 74.34 2.13 C 79.76 -0.56 82.38 3.32 80 10 Z\" fill=\"var(--pink,#a94464)\"/></svg></div>",
+          "note": "满宽花线，最常用的分隔"
+        },
+        {
+          "cat": "分节",
+          "name": "波浪花边",
+          "id": "div2/wave",
+          "html": "<div style=\"padding:12px 0\"><svg viewBox=\"0 0 200 12\" style=\"display:block;width:100%;height:12px\"><path d=\"M0 6 Q12.5 0 25 6 T50 6 T75 6 T100 6 T125 6 T150 6 T175 6 T200 6\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.3\" stroke-linecap=\"round\" opacity=\"0.55\"/></svg></div>",
+          "note": "柔和的波浪线"
+        },
+        {
+          "cat": "分节",
+          "name": "花瓣点",
+          "id": "div2/dots-petal",
+          "html": "<div style=\"text-align:center;padding:14px 0;letter-spacing:14px\"><span style=\"color:var(--pink,#a94464);opacity:.8\">✿</span><span style=\"color:var(--pink,#a94464);opacity:.55\">✿</span><span style=\"color:var(--pink,#a94464);opacity:.32\">✿</span></div>",
+          "note": "轻量分隔，纯字符"
+        },
+        {
+          "cat": "分节",
+          "name": "渐隐线",
+          "id": "div2/fade",
+          "html": "<div style=\"height:1px;margin:20px 0;background:linear-gradient(90deg,transparent,var(--pink,#a94464),transparent);opacity:.5\"></div>",
+          "note": "两端淡出，最不打扰"
+        },
+        {
+          "cat": "分节",
+          "name": "星点线",
+          "id": "div2/sparkle",
+          "html": "<div style=\"text-align:center;padding:14px 0;color:var(--pink,#a94464);letter-spacing:16px;font-size:10px\">✦ ✦ ✦</div>",
+          "note": "小星点，比花瓣更中性"
+        },
+        {
+          "cat": "分节",
+          "name": "双斜线",
+          "id": "div2/slash",
+          "html": "<div style=\"padding:16px 0\"><svg viewBox=\"0 0 60 20\" style=\"display:block;width:60px;height:20px;margin:0 auto;opacity:.6\"><path d=\"M 14 4 L 22 16\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.4\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 32 4 L 40 16\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.4\" stroke-linecap=\"round\" fill=\"none\"/></svg></div>",
+          "note": "两笔斜线，很有手工感"
+        }
+      ]
+    },
+    {
+      "key": "签名",
+      "name": "签名",
+      "snippets": [
+        {
+          "cat": "签名",
+          "name": "手写 小樱",
+          "id": "sign/hand",
+          "html": "<div style=\"text-align:right;padding:8px 0\"><div style=\"font-family:'Kaiti SC',STKaiti,KaiTi,serif;font-size:28px;line-height:1.2;color:var(--pink,#a94464)\">小樱</div><div style=\"font-size:11px;letter-spacing:.14em;color:var(--muted,#6f6460);margin-top:2px\">2026 · 05 · 16</div></div>",
+          "note": "最常用的落款"
+        },
+        {
+          "cat": "签名",
+          "name": "波浪签名",
+          "id": "sign/wave",
+          "html": "<div style=\"text-align:right;padding:6px 0\"><div style=\"font-family:'Kaiti SC',STKaiti,KaiTi,serif;font-size:26px;line-height:1.1;color:var(--pink,#a94464)\">小樱</div><svg viewBox=\"0 0 120 8\" style=\"display:block;width:120px;height:8px;margin-left:auto\"><path d=\"M0 4 Q10 0 20 4 T40 4 T60 4 T80 4 T100 4 T120 4\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.3\" stroke-linecap=\"round\" opacity=\"0.55\"/></svg></div>",
+          "note": "签名下带一道波纹"
+        },
+        {
+          "cat": "签名",
+          "name": "方框签名",
+          "id": "sign/box",
+          "html": "<div style=\"text-align:right;padding:10px 0\"><div style=\"display:inline-block;padding:7px 16px;border:1px solid var(--line,#e5d7d1);border-radius:4px\"><span style=\"font-family:'Kaiti SC',STKaiti,KaiTi,serif;font-size:22px;color:var(--pink,#a94464)\">小樱</span><span style=\"font-size:10.5px;letter-spacing:.12em;color:var(--muted,#6f6460);margin-left:10px\">05.16</span></div></div>",
+          "note": "签名 + 日期装在一个框里"
+        },
+        {
+          "cat": "签名",
+          "name": "印章签名",
+          "id": "sign/seal",
+          "html": "<div style=\"text-align:right;padding:8px 0\"><div style=\"display:inline-block;width:62px;height:62px;border:1.5px solid var(--pink,#a94464);border-radius:50%;transform:rotate(-9deg);text-align:center;padding-top:16px;box-sizing:border-box\"><div style=\"font-family:'Kaiti SC',STKaiti,KaiTi,serif;font-size:19px;line-height:1;color:var(--pink,#a94464)\">小樱</div><div style=\"font-size:8px;letter-spacing:.1em;color:var(--pink,#a94464);margin-top:4px\">MAY 16</div></div></div>",
+          "note": "圆形红章效果"
+        },
+        {
+          "cat": "签名",
+          "name": "双线签名",
+          "id": "sign/rule",
+          "html": "<div style=\"padding:10px 0\"><div style=\"height:1px;background:var(--line,#e5d7d1);margin-bottom:6px\"></div><div style=\"display:flex;align-items:baseline;justify-content:space-between\"><span style=\"font-size:11.5px;letter-spacing:.16em;color:var(--muted,#6f6460)\">WRITTEN BY</span><span style=\"font-family:'Kaiti SC',STKaiti,KaiTi,serif;font-size:22px;color:var(--pink,#a94464)\">小樱</span></div></div>",
+          "note": "上下双线，像书籍署名"
+        },
+        {
+          "cat": "签名",
+          "name": "小字落款",
+          "id": "sign/small",
+          "html": "<div style=\"text-align:right;padding:6px 0\"><span style=\"font-size:11.5px;letter-spacing:.08em;color:var(--muted,#6f6460)\">— 写于 5 月 16 日，<span style=\"color:var(--pink,#a94464)\">小樱</span></span></div>",
+          "note": "最轻的一种收尾"
+        },
+        {
+          "cat": "签名",
+          "name": "斜体 · 细线",
+          "id": "sig2/italic-line",
+          "html": "<div style=\"padding:6px 0\"><div style=\"text-align:right;padding:2px 0\"><span style=\"font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:26px;letter-spacing:.02em;color:var(--pink,#a94464)\">小樱</span></div><div style=\"height:1px;background:var(--line,#e5d7d1);margin-top:4px\"></div></div>",
+          "note": "斜体签名 + 一道细线"
+        },
+        {
+          "cat": "签名",
+          "name": "斜体 · 日期",
+          "id": "sig2/italic-date",
+          "html": "<div style=\"text-align:right;padding:8px 0\"><span style=\"font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:25px;color:var(--pink,#a94464)\">小樱</span><span style=\"font-size:10.5px;letter-spacing:.14em;color:var(--muted,#6f6460);margin-left:10px\">2026.05.16</span></div>",
+          "note": "签名后面跟日期"
+        },
+        {
+          "cat": "签名",
+          "name": "斜体 · 圆点",
+          "id": "sig2/italic-dot",
+          "html": "<div style=\"text-align:center;padding:12px 0\"><span style=\"font-family:Georgia,'Times New Roman',serif;font-size:11px;color:var(--pink,#a94464);opacity:.6;margin-right:9px\">●</span><span style=\"font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:24px;color:var(--pink,#a94464)\">小樱</span><span style=\"font-family:Georgia,'Times New Roman',serif;font-size:11px;color:var(--pink,#a94464);opacity:.6;margin-left:9px\">●</span></div>",
+          "note": "居中，两侧小圆点"
+        },
+        {
+          "cat": "签名",
+          "name": "斜体 · 双线",
+          "id": "sig2/italic-double",
+          "html": "<div style=\"padding:10px 0\"><div style=\"height:1px;background:var(--line,#e5d7d1);margin-bottom:7px\"></div><div style=\"text-align:right\"><span style=\"font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:24px;color:var(--pink,#a94464)\">小樱</span></div><div style=\"height:1px;background:var(--line,#e5d7d1);margin-top:7px\"></div></div>",
+          "note": "上下双线夹住签名"
+        },
+        {
+          "cat": "签名",
+          "name": "斜体 · 印章",
+          "id": "sig2/italic-seal",
+          "html": "<div style=\"text-align:right;padding:8px 0\"><div style=\"display:inline-block;padding:6px 18px;border:1px solid var(--pink,#a94464);border-radius:3px;transform:rotate(-2deg)\"><span style=\"font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:22px;color:var(--pink,#a94464)\">小樱</span></div></div>",
+          "note": "方框印章，微微倾斜"
+        }
+      ]
+    },
+    {
+      "key": "列表",
+      "name": "列表",
+      "snippets": [
+        {
+          "cat": "列表",
+          "name": "符号清单",
+          "id": "list/check",
+          "html": "<div style=\"padding:4px 0\"><div style=\"display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:14.5px;line-height:1.65;color:var(--text,#2b2523)\"><span style=\"flex:0 0 auto;color:var(--pink,#a94464);font-size:14px\">☑</span><span style=\"flex:1 1 auto\">整理上个月的读书笔记</span></div><div style=\"display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:14.5px;line-height:1.65;color:var(--text,#2b2523)\"><span style=\"flex:0 0 auto;color:var(--pink,#a94464);font-size:14px\">☐</span><span style=\"flex:1 1 auto\">把搁置两周的文章写完</span></div><div style=\"display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:14.5px;line-height:1.65;color:var(--text,#2b2523)\"><span style=\"flex:0 0 auto;color:var(--pink,#a94464);font-size:14px\">☐</span><span style=\"flex:1 1 auto\">晚上公园散步半小时</span></div></div>",
+          "note": "勾选符号，纯字符"
+        },
+        {
+          "cat": "列表",
+          "name": "编号圆",
+          "id": "list/number",
+          "html": "<div style=\"padding:4px 0\"><div style=\"display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:14.5px;line-height:1.65;color:var(--text,#2b2523)\"><span style=\"flex:0 0 auto;width:20px;height:20px;border-radius:50%;background:var(--pink-field,#f8e4eb);color:var(--pink,#a94464);font-size:11px;font-weight:700;text-align:center;line-height:20px;margin-top:1px\">1</span><span style=\"flex:1 1 auto\">整理上个月的读书笔记</span></div><div style=\"display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:14.5px;line-height:1.65;color:var(--text,#2b2523)\"><span style=\"flex:0 0 auto;width:20px;height:20px;border-radius:50%;background:var(--pink-field,#f8e4eb);color:var(--pink,#a94464);font-size:11px;font-weight:700;text-align:center;line-height:20px;margin-top:1px\">2</span><span style=\"flex:1 1 auto\">把搁置两周的文章写完</span></div><div style=\"display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:14.5px;line-height:1.65;color:var(--text,#2b2523)\"><span style=\"flex:0 0 auto;width:20px;height:20px;border-radius:50%;background:var(--pink-field,#f8e4eb);color:var(--pink,#a94464);font-size:11px;font-weight:700;text-align:center;line-height:20px;margin-top:1px\">3</span><span style=\"flex:1 1 auto\">晚上公园散步半小时</span></div></div>",
+          "note": "数字装在圆里"
+        },
+        {
+          "cat": "列表",
+          "name": "箭头列表",
+          "id": "list/arrow",
+          "html": "<div style=\"padding:4px 0\"><div style=\"display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:14.5px;line-height:1.65;color:var(--text,#2b2523)\"><span style=\"flex:0 0 auto;color:var(--pink,#a94464);font-size:13px;opacity:.75\">→</span><span style=\"flex:1 1 auto\">雨下了一整天</span></div><div style=\"display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:14.5px;line-height:1.65;color:var(--text,#2b2523)\"><span style=\"flex:0 0 auto;color:var(--pink,#a94464);font-size:13px;opacity:.75\">→</span><span style=\"flex:1 1 auto\">楼下的便利店刚开门</span></div><div style=\"display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:14.5px;line-height:1.65;color:var(--text,#2b2523)\"><span style=\"flex:0 0 auto;color:var(--pink,#a94464);font-size:13px;opacity:.75\">→</span><span style=\"flex:1 1 auto\">买了杯豆浆</span></div><div style=\"display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:14.5px;line-height:1.65;color:var(--text,#2b2523)\"><span style=\"flex:0 0 auto;color:var(--pink,#a94464);font-size:13px;opacity:.75\">→</span><span style=\"flex:1 1 auto\">站在屋檐下看雨</span></div></div>",
+          "note": "箭头引导，适合要点"
+        },
+        {
+          "cat": "列表",
+          "name": "字母列表",
+          "id": "list/letter",
+          "html": "<div style=\"padding:4px 0\"><div style=\"display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:14.5px;line-height:1.65;color:var(--text,#2b2523)\"><span style=\"flex:0 0 auto;width:18px;font-family:Georgia,serif;font-size:13px;color:var(--pink,#a94464);font-weight:700\">A.</span><span style=\"flex:1 1 auto\">整理上个月的读书笔记</span></div><div style=\"display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:14.5px;line-height:1.65;color:var(--text,#2b2523)\"><span style=\"flex:0 0 auto;width:18px;font-family:Georgia,serif;font-size:13px;color:var(--pink,#a94464);font-weight:700\">B.</span><span style=\"flex:1 1 auto\">把搁置两周的文章写完</span></div><div style=\"display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:14.5px;line-height:1.65;color:var(--text,#2b2523)\"><span style=\"flex:0 0 auto;width:18px;font-family:Georgia,serif;font-size:13px;color:var(--pink,#a94464);font-weight:700\">C.</span><span style=\"flex:1 1 auto\">晚上公园散步半小时</span></div></div>",
+          "note": "A / B / C 编号"
+        },
+        {
+          "cat": "列表",
+          "name": "花瓣列表",
+          "id": "list/petal",
+          "html": "<div style=\"padding:4px 0\"><div style=\"display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:14.5px;line-height:1.65;color:var(--text,#2b2523)\"><span style=\"flex:0 0 auto;color:var(--pink,#a94464);font-size:12px;opacity:.8;line-height:1.7\">✿</span><span style=\"flex:1 1 auto\">整理上个月的读书笔记</span></div><div style=\"display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:14.5px;line-height:1.65;color:var(--text,#2b2523)\"><span style=\"flex:0 0 auto;color:var(--pink,#a94464);font-size:12px;opacity:.8;line-height:1.7\">✿</span><span style=\"flex:1 1 auto\">把搁置两周的文章写完</span></div><div style=\"display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:14.5px;line-height:1.65;color:var(--text,#2b2523)\"><span style=\"flex:0 0 auto;color:var(--pink,#a94464);font-size:12px;opacity:.8;line-height:1.7\">✿</span><span style=\"flex:1 1 auto\">晚上公园散步半小时</span></div></div>",
+          "note": "花瓣做项目符号"
+        },
+        {
+          "cat": "列表",
+          "name": "括号编号",
+          "id": "list/paren",
+          "html": "<div style=\"padding:4px 0\"><div style=\"display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:14.5px;line-height:1.65;color:var(--text,#2b2523)\"><span style=\"flex:0 0 auto;font-size:12.5px;color:var(--pink,#a94464);font-family:Georgia,serif\">(1)</span><span style=\"flex:1 1 auto\">整理上个月的读书笔记</span></div><div style=\"display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:14.5px;line-height:1.65;color:var(--text,#2b2523)\"><span style=\"flex:0 0 auto;font-size:12.5px;color:var(--pink,#a94464);font-family:Georgia,serif\">(2)</span><span style=\"flex:1 1 auto\">把搁置两周的文章写完</span></div><div style=\"display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:14.5px;line-height:1.65;color:var(--text,#2b2523)\"><span style=\"flex:0 0 auto;font-size:12.5px;color:var(--pink,#a94464);font-family:Georgia,serif\">(3)</span><span style=\"flex:1 1 auto\">晚上公园散步半小时</span></div></div>",
+          "note": "（1）（2）（3）"
+        }
+      ]
+    },
+    {
+      "key": "强调",
+      "name": "强调",
+      "snippets": [
+        {
+          "cat": "强调",
+          "name": "荧光笔",
+          "id": "em/mark",
+          "html": "<p style=\"margin:0;font-size:15px;line-height:1.9;color:var(--text,#2b2523)\">今天的<span style=\"background:linear-gradient(transparent 52%,var(--pink-field,#f8e4eb) 52%);padding:0 2px\">雨下得很大</span>，我哪儿也没去。</p>",
+          "note": "半高填充，最像手账"
+        },
+        {
+          "cat": "强调",
+          "name": "下划线",
+          "id": "em/underline",
+          "html": "<p style=\"margin:0;font-size:15px;line-height:1.9;color:var(--text,#2b2523)\">今天的<span style=\"border-bottom:2px solid var(--pink,#a94464);padding-bottom:1px\">雨下得很大</span>，我哪儿也没去。</p>",
+          "note": "实线强调"
+        },
+        {
+          "cat": "强调",
+          "name": "波浪下划线",
+          "id": "em/wavy",
+          "html": "<p style=\"margin:0;font-size:15px;line-height:1.9;color:var(--text,#2b2523)\">今天的<span style=\"text-decoration:underline wavy var(--pink,#a94464)\">雨下得很大</span>，我哪儿也没去。</p>",
+          "note": "手写感的波浪线"
+        },
+        {
+          "cat": "强调",
+          "name": "框选",
+          "id": "em/box",
+          "html": "<p style=\"margin:0;font-size:15px;line-height:1.9;color:var(--text,#2b2523)\">今天的<span style=\"border:1.5px solid var(--pink,#a94464);border-radius:4px;padding:0 5px\">雨下得很大</span>，我哪儿也没去。</p>",
+          "note": "方框圈住关键词"
+        },
+        {
+          "cat": "强调",
+          "name": "色块",
+          "id": "em/block",
+          "html": "<p style=\"margin:0;font-size:15px;line-height:1.9;color:var(--text,#2b2523)\">今天的<span style=\"background:var(--pink-field,#f8e4eb);color:var(--pink,#a94464);padding:1px 6px;border-radius:3px\">雨下得很大</span>，我哪儿也没去。</p>",
+          "note": "整块上色，对比最强"
+        },
+        {
+          "cat": "强调",
+          "name": "变色加粗",
+          "id": "em/color",
+          "html": "<p style=\"margin:0;font-size:15px;line-height:1.9;color:var(--text,#2b2523)\">今天的<span style=\"color:var(--pink,#a94464);font-weight:700\">雨下得很大</span>，我哪儿也没去。</p>",
+          "note": "只换颜色和字重，最克制"
+        }
+      ]
+    },
+    {
+      "key": "引用",
+      "name": "引用",
+      "snippets": [
+        {
+          "cat": "引用",
+          "name": "左边条",
+          "id": "quote2/bar",
+          "html": "<blockquote style=\"margin:0;padding:4px 0 4px 16px;border-left:3px solid var(--pink,#a94464);font-size:16px;line-height:1.75;color:var(--text,#2b2523)\">我们不是活了多少天，而是记住了多少天。<span style=\"display:block;margin-top:7px;font-size:12px;color:var(--muted,#6f6460)\">—— 《小王子》</span></blockquote>",
+          "note": "最稳的引用样式"
+        },
+        {
+          "cat": "引用",
+          "name": "大引号",
+          "id": "quote2/bigmark",
+          "html": "<div style=\"padding:6px 0\"><div style=\"font-family:Georgia,serif;font-size:44px;line-height:.7;color:var(--pink,#a94464);opacity:.35\">“</div><div style=\"margin-top:6px;font-size:17px;line-height:1.7;font-style:italic;color:var(--text,#2b2523)\">我们不是活了多少天，而是记住了多少天。</div><div style=\"margin-top:8px;font-size:12px;color:var(--muted,#6f6460)\">—— 《小王子》</div></div>",
+          "note": "大引号单独占一行"
+        },
+        {
+          "cat": "引用",
+          "name": "居中引号",
+          "id": "quote2/center",
+          "html": "<div style=\"text-align:center;padding:14px 8px\"><div style=\"font-size:16.5px;line-height:1.75;font-style:italic;color:var(--text,#2b2523)\">我们不是活了多少天，<br>而是记住了多少天。</div><div style=\"margin-top:10px;font-size:11.5px;letter-spacing:.16em;color:var(--muted,#6f6460)\">— 小王子 —</div></div>",
+          "note": "居中排版，像题记"
+        },
+        {
+          "cat": "引用",
+          "name": "方框引用",
+          "id": "quote2/box",
+          "html": "<blockquote style=\"margin:0;padding:16px 18px;border:1px solid var(--line,#e5d7d1);border-radius:10px;background:var(--pink-field,#f8e4eb);font-size:15.5px;line-height:1.75;color:var(--text,#2b2523)\">我们不是活了多少天，而是记住了多少天。<span style=\"display:block;margin-top:8px;font-size:12px;color:var(--muted,#6f6460)\">—— 《小王子》</span></blockquote>",
+          "note": "带底色的完整方框"
+        },
+        {
+          "cat": "引用",
+          "name": "旁注引用",
+          "id": "quote2/aside",
+          "html": "<div style=\"padding:2px 0 2px 16px;border-left:1px solid var(--line,#e5d7d1)\"><div style=\"font-size:13.5px;line-height:1.8;color:var(--muted,#6f6460)\">我们不是活了多少天，而是记住了多少天。<span style=\"display:block;margin-top:6px;font-size:11.5px;letter-spacing:.08em\">—— 《小王子》</span></div></div>",
+          "note": "细线旁注，最轻的引用"
+        }
+      ]
+    },
+    {
+      "key": "心情",
+      "name": "心情",
+      "snippets": [
+        {
+          "cat": "心情",
+          "name": "心情花",
+          "id": "mood2/flower",
+          "html": "<div style=\"display:flex;align-items:center;gap:12px;padding:6px 0\"><svg viewBox=\"0 0 80 80\" style=\"display:block;width:52px;height:52px;flex:0 0 auto\"><path d=\"M 40 40 C 14.5 32.5 8.5 16 28.6 5.5 L 40 12.4 L 51.4 5.5 C 71.5 16 65.5 32.5 40 40 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 40 40 C 39.25 13.43 53.09 2.63 69.29 18.5 L 66.25 31.47 L 76.33 40.18 C 72.56 62.54 55.01 61.93 40 40 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 40 40 C 65.04 31.08 79.59 40.9 69.5 61.21 L 56.22 62.33 L 51.06 74.61 C 28.62 77.93 23.78 61.06 40 40 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 40 40 C 56.22 61.06 51.38 77.93 28.94 74.61 L 23.78 62.33 L 10.5 61.21 C 0.41 40.9 14.96 31.08 40 40 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 40 40 C 24.99 61.93 7.44 62.54 3.67 40.18 L 13.75 31.47 L 10.71 18.5 C 26.91 2.63 40.75 13.43 40 40 Z\" fill=\"var(--line,#e5d7d1)\"/></svg><div><div style=\"font-size:11px;letter-spacing:.16em;color:var(--muted,#6f6460)\">MOOD</div><div style=\"font-family:Georgia,serif;font-size:19px;color:var(--pink,#a94464)\">4 / 5</div></div></div>",
+          "note": "花瓣填充 = 心情分"
+        },
+        {
+          "cat": "心情",
+          "name": "月相",
+          "id": "mood2/moon",
+          "html": "<div style=\"display:flex;align-items:center;gap:10px;padding:6px 0\"><svg viewBox=\"0 0 40 40\" style=\"display:block;width:30px;height:30px;flex:0 0 auto\"><path d=\"M 6 20 a 14 14 0 1 0 28 0 a 14 14 0 1 0 -28 0 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.22\"/><path d=\"M 20 6 A 14 14 0 1 1 20 34 A 9 14 0 1 0 20 6 Z\" fill=\"var(--pink,#a94464)\"/></svg><span style=\"font-size:12.5px;color:var(--muted,#6f6460)\">今天的心情，留一点暗</span></div>",
+          "note": "适合安静的夜晚记录"
+        },
+        {
+          "cat": "心情",
+          "name": "樱枝进度",
+          "id": "mood2/branch-progress",
+          "html": "<div style=\"padding:6px 0\"><svg viewBox=\"0 0 140 42\" style=\"display:block;width:100%;height:42px\"><path d=\"M 8 30 C 46 28, 84 18, 128 12\" fill=\"none\" stroke=\"var(--line,#e5d7d1)\" stroke-width=\"1.4\" stroke-linecap=\"round\"/><path d=\"M 128 12 C 123.16 9.05 122.83 5.32 127.56 4.26 L 129.52 6.31 L 132.25 5.52 C 135.82 8.79 133.67 11.86 128 12 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 128 12 C 129.31 6.48 132.76 5.02 135.22 9.19 L 133.88 11.69 L 135.48 14.04 C 133.46 18.44 129.88 17.35 128 12 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 128 12 C 133.65 11.54 136.11 14.37 132.91 18 L 130.11 17.5 L 128.37 19.74 C 123.56 19.19 123.49 15.44 128 12 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 128 12 C 130.18 17.23 128.25 20.44 123.81 18.52 L 123.42 15.71 L 120.75 14.74 C 119.79 10 123.33 8.78 128 12 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 128 12 C 123.7 15.69 120.05 14.85 120.5 10.03 L 123.06 8.79 L 123.15 5.95 C 127.37 3.58 129.62 6.57 128 12 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 96 17 C 97.35 12.41 100.32 11.33 102.21 14.95 L 100.97 17 L 102.21 19.05 C 100.32 22.67 97.35 21.59 96 17 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.9\"/><path d=\"M 96 17 C 100.78 16.87 102.73 19.36 99.87 22.27 L 97.54 21.72 L 95.97 23.54 C 91.94 22.86 92.05 19.7 96 17 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.9\"/><path d=\"M 96 17 C 97.61 21.51 95.84 24.13 92.18 22.31 L 91.98 19.92 L 89.77 18.99 C 89.17 14.95 92.21 14.08 96 17 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.9\"/><path d=\"M 96 17 C 92.21 19.92 89.17 19.05 89.77 15.01 L 91.98 14.08 L 92.18 11.69 C 95.84 9.87 97.61 12.49 96 17 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.9\"/><path d=\"M 96 17 C 92.05 14.3 91.94 11.14 95.97 10.46 L 97.54 12.28 L 99.87 11.73 C 102.73 14.64 100.78 17.13 96 17 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.9\"/><path d=\"M 64 22 C 67.28 24.42 67.28 27.11 63.83 27.57 L 62.55 25.98 L 60.55 26.37 C 58.2 23.81 59.93 21.74 64 22 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.75\"/><path d=\"M 64 22 C 62.71 25.87 60.15 26.7 58.65 23.56 L 59.77 21.85 L 58.77 20.07 C 60.49 17.04 62.99 18.05 64 22 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.75\"/><path d=\"M 64 22 C 59.92 21.97 58.34 19.79 60.86 17.4 L 62.83 17.93 L 64.22 16.43 C 67.63 17.13 67.44 19.82 64 22 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.75\"/><path d=\"M 64 22 C 62.77 18.12 64.35 15.94 67.41 17.59 L 67.51 19.63 L 69.36 20.49 C 69.75 23.95 67.14 24.6 64 22 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.75\"/><path d=\"M 64 22 C 67.31 19.63 69.87 20.46 69.24 23.88 L 67.33 24.61 L 67.09 26.63 C 63.93 28.07 62.5 25.79 64 22 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.75\"/><path d=\"M 30.4 27 a 3.6 3.6 0 1 0 7.2 0 a 3.6 3.6 0 1 0 -7.2 0 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.2\"/></svg><div style=\"font-size:11px;letter-spacing:.14em;color:var(--muted,#6f6460);margin-top:2px\">本周 · 开了 3 朵</div></div>",
+          "note": "花朵数量 = 完成度"
+        },
+        {
+          "cat": "心情",
+          "name": "心情花环",
+          "id": "mood2/wreath",
+          "html": "<div style=\"display:flex;align-items:center;gap:12px;padding:6px 0\"><svg viewBox=\"0 0 140 28\" style=\"display:block;width:130px;height:26px;flex:0 0 auto\"><path d=\"M 14 14 C 7.03 11.95 5.39 7.44 10.88 4.57 L 14 6.46 L 17.12 4.57 C 22.61 7.44 20.97 11.95 14 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 14 14 C 13.8 6.74 17.58 3.78 22.01 8.12 L 21.17 11.67 L 23.93 14.05 C 22.9 20.16 18.1 20 14 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 14 14 C 20.84 11.56 24.82 14.25 22.06 19.8 L 18.43 20.1 L 17.02 23.46 C 10.89 24.37 9.57 19.76 14 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 14 14 C 18.43 19.76 17.11 24.37 10.98 23.46 L 9.57 20.1 L 5.94 19.8 C 3.18 14.25 7.16 11.56 14 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 14 14 C 9.9 20 5.1 20.16 4.07 14.05 L 6.83 11.67 L 5.99 8.12 C 10.42 3.78 14.2 6.74 14 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 40 14 C 33.03 11.95 31.39 7.44 36.88 4.57 L 40 6.46 L 43.12 4.57 C 48.61 7.44 46.97 11.95 40 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 40 14 C 39.8 6.74 43.58 3.78 48.01 8.12 L 47.17 11.67 L 49.93 14.05 C 48.9 20.16 44.1 20 40 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 40 14 C 46.84 11.56 50.82 14.25 48.06 19.8 L 44.43 20.1 L 43.02 23.46 C 36.89 24.37 35.57 19.76 40 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 40 14 C 44.43 19.76 43.11 24.37 36.98 23.46 L 35.57 20.1 L 31.94 19.8 C 29.18 14.25 33.16 11.56 40 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 40 14 C 35.9 20 31.1 20.16 30.07 14.05 L 32.83 11.67 L 31.99 8.12 C 36.42 3.78 40.2 6.74 40 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 66 14 C 59.03 11.95 57.39 7.44 62.88 4.57 L 66 6.46 L 69.12 4.57 C 74.61 7.44 72.97 11.95 66 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 66 14 C 65.8 6.74 69.58 3.78 74.01 8.12 L 73.17 11.67 L 75.93 14.05 C 74.9 20.16 70.1 20 66 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 66 14 C 72.84 11.56 76.82 14.25 74.06 19.8 L 70.43 20.1 L 69.02 23.46 C 62.89 24.37 61.57 19.76 66 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 66 14 C 70.43 19.76 69.11 24.37 62.98 23.46 L 61.57 20.1 L 57.94 19.8 C 55.18 14.25 59.16 11.56 66 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 66 14 C 61.9 20 57.1 20.16 56.07 14.05 L 58.83 11.67 L 57.99 8.12 C 62.42 3.78 66.2 6.74 66 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 92 14 C 85.03 11.95 83.39 7.44 88.88 4.57 L 92 6.46 L 95.12 4.57 C 100.61 7.44 98.97 11.95 92 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 92 14 C 91.8 6.74 95.58 3.78 100.01 8.12 L 99.17 11.67 L 101.93 14.05 C 100.9 20.16 96.1 20 92 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 92 14 C 98.84 11.56 102.82 14.25 100.06 19.8 L 96.43 20.1 L 95.02 23.46 C 88.89 24.37 87.57 19.76 92 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 92 14 C 96.43 19.76 95.11 24.37 88.98 23.46 L 87.57 20.1 L 83.94 19.8 C 81.18 14.25 85.16 11.56 92 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 92 14 C 87.9 20 83.1 20.16 82.07 14.05 L 84.83 11.67 L 83.99 8.12 C 88.42 3.78 92.2 6.74 92 14 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 118 14 C 111.03 11.95 109.39 7.44 114.88 4.57 L 118 6.46 L 121.12 4.57 C 126.61 7.44 124.97 11.95 118 14 Z\" fill=\"var(--line,#e5d7d1)\"/><path d=\"M 118 14 C 117.8 6.74 121.58 3.78 126.01 8.12 L 125.17 11.67 L 127.93 14.05 C 126.9 20.16 122.1 20 118 14 Z\" fill=\"var(--line,#e5d7d1)\"/><path d=\"M 118 14 C 124.84 11.56 128.82 14.25 126.06 19.8 L 122.43 20.1 L 121.02 23.46 C 114.89 24.37 113.57 19.76 118 14 Z\" fill=\"var(--line,#e5d7d1)\"/><path d=\"M 118 14 C 122.43 19.76 121.11 24.37 114.98 23.46 L 113.57 20.1 L 109.94 19.8 C 107.18 14.25 111.16 11.56 118 14 Z\" fill=\"var(--line,#e5d7d1)\"/><path d=\"M 118 14 C 113.9 20 109.1 20.16 108.07 14.05 L 110.83 11.67 L 109.99 8.12 C 114.42 3.78 118.2 6.74 118 14 Z\" fill=\"var(--line,#e5d7d1)\"/></svg><div><div style=\"font-size:11px;letter-spacing:.16em;color:var(--muted,#6f6460)\">MOOD</div><div style=\"font-family:Georgia,serif;font-size:17px;color:var(--pink,#a94464)\">4 / 5</div></div></div>",
+          "note": "五朵花，亮几朵就是几分"
+        },
+        {
+          "cat": "心情",
+          "name": "心情刻度",
+          "id": "mood2/scale",
+          "html": "<div style=\"padding:6px 0\"><div style=\"font-size:11px;letter-spacing:.16em;color:var(--muted,#6f6460);margin-bottom:7px\">今日心情</div><div><i style=\"display:inline-block;width:11px;height:18px;border-radius:2px;margin-right:4px;background:var(--pink,#a94464)\"></i><i style=\"display:inline-block;width:11px;height:18px;border-radius:2px;margin-right:4px;background:var(--pink,#a94464)\"></i><i style=\"display:inline-block;width:11px;height:18px;border-radius:2px;margin-right:4px;background:var(--pink,#a94464)\"></i><i style=\"display:inline-block;width:11px;height:18px;border-radius:2px;margin-right:4px;background:var(--pink,#a94464)\"></i><i style=\"display:inline-block;width:11px;height:18px;border-radius:2px;margin-right:4px;background:var(--pink,#a94464)\"></i><i style=\"display:inline-block;width:11px;height:18px;border-radius:2px;margin-right:4px;background:var(--pink,#a94464)\"></i><i style=\"display:inline-block;width:11px;height:18px;border-radius:2px;margin-right:4px;background:var(--pink,#a94464)\"></i><i style=\"display:inline-block;width:11px;height:18px;border-radius:2px;margin-right:4px;background:var(--line,#e5d7d1)\"></i><i style=\"display:inline-block;width:11px;height:18px;border-radius:2px;margin-right:4px;background:var(--line,#e5d7d1)\"></i><i style=\"display:inline-block;width:11px;height:18px;border-radius:2px;margin-right:4px;background:var(--line,#e5d7d1)\"></i></div><div style=\"font-size:11.5px;color:var(--muted,#6f6460);margin-top:6px\">7 / 10 · 还不错</div></div>",
+          "note": "十格刻度，比圆点更直观"
+        },
+        {
+          "cat": "心情",
+          "name": "心情天气",
+          "id": "mood2/weather",
+          "html": "<div style=\"display:flex;align-items:center;gap:14px;padding:6px 0\"><span style=\"font-size:20px;color:var(--pink,#a94464)\">☀</span><span style=\"font-size:20px;color:var(--muted,#6f6460);opacity:.3\">⛅</span><span style=\"font-size:20px;color:var(--muted,#6f6460);opacity:.3\">☂</span><span style=\"font-size:12px;color:var(--muted,#6f6460);margin-left:4px\">今天心里是晴天</span></div>",
+          "note": "用天气说心情"
+        },
+        {
+          "cat": "心情",
+          "name": "心情曲线",
+          "id": "mood2/curve",
+          "html": "<div style=\"padding:6px 0\"><div style=\"font-size:11px;letter-spacing:.16em;color:var(--muted,#6f6460);margin-bottom:4px\">本周心情</div><svg viewBox=\"0 0 160 42\" style=\"display:block;width:100%;height:42px\"><path d=\"M 8 30 L 32 18 L 56 24 L 80 10 L 104 16 L 128 6 L 152 12\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.75\"/><path d=\"M 5.4 30 a 2.6 2.6 0 1 0 5.2 0 a 2.6 2.6 0 1 0 -5.2 0 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 29.4 18 a 2.6 2.6 0 1 0 5.2 0 a 2.6 2.6 0 1 0 -5.2 0 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 53.4 24 a 2.6 2.6 0 1 0 5.2 0 a 2.6 2.6 0 1 0 -5.2 0 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 77.4 10 a 2.6 2.6 0 1 0 5.2 0 a 2.6 2.6 0 1 0 -5.2 0 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 101.4 16 a 2.6 2.6 0 1 0 5.2 0 a 2.6 2.6 0 1 0 -5.2 0 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 125.4 6 a 2.6 2.6 0 1 0 5.2 0 a 2.6 2.6 0 1 0 -5.2 0 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 149.4 12 a 2.6 2.6 0 1 0 5.2 0 a 2.6 2.6 0 1 0 -5.2 0 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 8 38 L 152 38\" stroke=\"var(--line,#e5d7d1)\" stroke-width=\"1\" fill=\"none\"/></svg><div style=\"display:flex;justify-content:space-between;font-size:10px;color:var(--muted,#6f6460);letter-spacing:.06em\"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div></div>",
+          "note": "七天折线，一眼看出走势"
+        },
+        {
+          "cat": "心情",
+          "name": "心情打卡",
+          "id": "mood2/month",
+          "html": "<div style=\"padding:6px 0\"><div style=\"font-size:11px;letter-spacing:.16em;color:var(--muted,#6f6460);margin-bottom:8px\">本月 · 记了 26 天</div><div style=\"line-height:0\"><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--pink,#a94464);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--pink-field,#f8e4eb);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--line,#e5d7d1);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--line,#e5d7d1);opacity:.55\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--pink-field,#f8e4eb);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--line,#e5d7d1);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--pink,#a94464);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--pink-field,#f8e4eb);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--line,#e5d7d1);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--pink,#a94464);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--line,#e5d7d1);opacity:.55\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--line,#e5d7d1);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--pink,#a94464);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--pink-field,#f8e4eb);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--line,#e5d7d1);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--pink,#a94464);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--pink-field,#f8e4eb);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--line,#e5d7d1);opacity:.55\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--pink,#a94464);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--pink-field,#f8e4eb);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--line,#e5d7d1);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--pink,#a94464);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--pink-field,#f8e4eb);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--line,#e5d7d1);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--line,#e5d7d1);opacity:.55\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--pink-field,#f8e4eb);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--line,#e5d7d1);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--pink,#a94464);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--pink-field,#f8e4eb);opacity:1\"></i><i style=\"display:inline-block;width:15px;height:15px;border-radius:3px;margin:0 3px 3px 0;background:var(--line,#e5d7d1);opacity:1\"></i></div></div>",
+          "note": "一个月的心情色块"
+        }
+      ]
+    },
+    {
+      "key": "骑行",
+      "name": "骑行",
+      "snippets": [
+        {
+          "cat": "骑行",
+          "name": "单车",
+          "id": "ride/bike",
+          "html": "<div style=\"display:flex;align-items:center;gap:14px;padding:8px 0\"><svg viewBox=\"0 0 80 50\" style=\"display:block;width:78px;height:48px;flex:0 0 auto\"><path d=\"M 6 34 a 11 11 0 1 0 22 0 a 11 11 0 1 0 -22 0 Z\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.4\"/><path d=\"M 52 34 a 11 11 0 1 0 22 0 a 11 11 0 1 0 -22 0 Z\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.4\"/><path d=\"M 17 34 L 36 34\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.4\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 36 34 L 31 17\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.4\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 17 34 L 31 17\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.4\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 36 34 L 56 17\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.4\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 31 17 L 56 17\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.4\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 56 17 L 58 23\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.4\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 58 23 L 63 34\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.4\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 25 15.5 L 37 15.5\" stroke=\"var(--pink,#a94464)\" stroke-width=\"2.6\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 56 17 L 58 11\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.4\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 53 11 L 64 11\" stroke=\"var(--pink,#a94464)\" stroke-width=\"2.4\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 15.1 34 a 1.9 1.9 0 1 0 3.8 0 a 1.9 1.9 0 1 0 -3.8 0 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 61.1 34 a 1.9 1.9 0 1 0 3.8 0 a 1.9 1.9 0 1 0 -3.8 0 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 32.8 34 a 3.2 3.2 0 1 0 6.4 0 a 3.2 3.2 0 1 0 -6.4 0 Z\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.2\"/></svg><div><div style=\"font-size:11px;letter-spacing:.16em;color:var(--muted,#6f6460)\">TODAY</div><div style=\"font-family:Georgia,serif;font-size:20px;color:var(--pink,#a94464)\">24.6<u style=\"text-decoration:none;font-size:11px;color:var(--muted,#6f6460);margin-left:2px\">km</u></div></div></div>",
+          "note": "单车图标 + 今日里程"
+        },
+        {
+          "cat": "骑行",
+          "name": "骑行路线",
+          "id": "ride/route",
+          "html": "<div style=\"padding:6px 0\"><div style=\"font-size:11px;letter-spacing:.16em;color:var(--muted,#6f6460);margin-bottom:4px\">ROUTE</div><svg viewBox=\"0 0 160 38\" style=\"display:block;width:100%;height:38px\"><path d=\"M 8 32 Q 40 32 52 20 T 96 12 T 150 8\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-dasharray=\"5 5\" opacity=\"0.7\"/><path d=\"M 4.6 32 a 3.4 3.4 0 1 0 6.8 0 a 3.4 3.4 0 1 0 -6.8 0 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 146 8 a 4 4 0 1 0 8 0 a 4 4 0 1 0 -8 0 Z\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.6\"/><path d=\"M 150 8 L 150 0.5\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.4\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 150 0.5 L 158 3 L 150 5.5 Z\" fill=\"var(--pink,#a94464)\"/></svg></div>",
+          "note": "虚线路线 + 终点小旗"
+        },
+        {
+          "cat": "骑行",
+          "name": "里程徽章",
+          "id": "ride/badge",
+          "html": "<div style=\"text-align:center;padding:12px 0\"><div style=\"display:inline-block;width:88px;height:88px;border:1.5px solid var(--pink,#a94464);border-radius:50%;padding-top:20px;box-sizing:border-box;background:var(--pink-field,#f8e4eb)\"><div style=\"font-family:Georgia,serif;font-size:24px;line-height:1;color:var(--pink,#a94464)\">128</div><div style=\"font-size:9px;letter-spacing:.2em;color:var(--muted,#6f6460);margin-top:5px\">KM · WEEK</div></div></div>",
+          "note": "本周里程圆章"
+        },
+        {
+          "cat": "骑行",
+          "name": "骑行打卡",
+          "id": "ride/checkin",
+          "html": "<div style=\"border:1px solid var(--line,#e5d7d1);border-radius:10px;padding:12px 14px\"><div style=\"font-size:10.5px;letter-spacing:.2em;color:var(--pink,#a94464);margin-bottom:9px\">RIDE LOG</div><div style=\"display:flex;justify-content:space-between;font-size:12px;color:var(--muted,#6f6460)\"><span>时间 <b style=\"color:var(--text,#2b2523);font-weight:700\">06:40</b></span><span>距离 <b style=\"color:var(--text,#2b2523);font-weight:700\">24.6</b></span><span>均速 <b style=\"color:var(--text,#2b2523);font-weight:700\">21.3</b></span></div></div>",
+          "note": "三栏骑行数据卡"
+        },
+        {
+          "cat": "骑行",
+          "name": "车轮分隔",
+          "id": "ride/wheel",
+          "html": "<div style=\"text-align:center;padding:14px 0\"><svg viewBox=\"0 0 88 26\" style=\"display:inline-block;width:88px;height:26px\"><path d=\"M 5 13 a 9 9 0 1 0 18 0 a 9 9 0 1 0 -18 0 Z\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.3\" opacity=\"0.6\"/><path d=\"M 65 13 a 9 9 0 1 0 18 0 a 9 9 0 1 0 -18 0 Z\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.3\" opacity=\"0.6\"/><path d=\"M 26 13 L 62 13\" stroke=\"var(--line,#e5d7d1)\" stroke-width=\"1\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 41.6 13 a 2.4 2.4 0 1 0 4.8 0 a 2.4 2.4 0 1 0 -4.8 0 Z\" fill=\"var(--pink,#a94464)\"/></svg></div>",
+          "note": "两个轮子 + 一条连线"
+        }
+      ]
+    },
+    {
+      "key": "摩旅",
+      "name": "摩旅",
+      "snippets": [
+        {
+          "cat": "摩旅",
+          "name": "摩托",
+          "id": "motor/bike",
+          "html": "<div style=\"display:flex;align-items:center;gap:14px;padding:8px 0\"><svg viewBox=\"0 0 92 50\" style=\"display:block;width:90px;height:49px;flex:0 0 auto\"><path d=\"M 8 36 a 10 10 0 1 0 20 0 a 10 10 0 1 0 -20 0 Z\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.6\"/><path d=\"M 12.4 36 a 5.6 5.6 0 1 0 11.2 0 a 5.6 5.6 0 1 0 -11.2 0 Z\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1\" opacity=\"0.5\"/><path d=\"M 64 36 a 10 10 0 1 0 20 0 a 10 10 0 1 0 -20 0 Z\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.6\"/><path d=\"M 68.4 36 a 5.6 5.6 0 1 0 11.2 0 a 5.6 5.6 0 1 0 -11.2 0 Z\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1\" opacity=\"0.5\"/><path d=\"M 18 36 L 30 26 L 54 24 L 64 22\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"/><path d=\"M 49 17.5 h 11 a 4 4 0 0 1 4 4 v 0.5 a 4 4 0 0 1 -4 4 h -11 a 4 4 0 0 1 -4 4 v -0.5 a 4 4 0 0 1 4 -4 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.28\"/><path d=\"M 28 24 L 46 24\" stroke=\"var(--pink,#a94464)\" stroke-width=\"4\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 74 36 L 64 22\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.5\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 64 22 L 70 15\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.5\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 66 15 L 79 15\" stroke=\"var(--pink,#a94464)\" stroke-width=\"2.6\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 64.4 20 a 4.6 4.6 0 1 0 9.2 0 a 4.6 4.6 0 1 0 -9.2 0 Z\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.6\"/><path d=\"M 67.2 20 a 1.8 1.8 0 1 0 3.6 0 a 1.8 1.8 0 1 0 -3.6 0 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 24 42 L 60 42\" stroke=\"var(--pink,#a94464)\" stroke-width=\"2.6\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.7\"/></svg><div><div style=\"font-size:11px;letter-spacing:.16em;color:var(--muted,#6f6460)\">ON THE ROAD</div><div style=\"font-size:14px;color:var(--text,#2b2523);margin-top:1px\">下一站 · 大理</div></div></div>",
+          "note": "摩托图标 + 目的地"
+        },
+        {
+          "cat": "摩旅",
+          "name": "公路",
+          "id": "motor/road",
+          "html": "<div style=\"padding:6px 0\"><svg viewBox=\"0 0 170 50\" style=\"display:block;width:100%;height:50px\"><path d=\"M 20 46 Q 54 20 70 4\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.8\" opacity=\"0.28\"/><path d=\"M 150 46 Q 96 20 100 4\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.8\" opacity=\"0.28\"/><path d=\"M 81 44 L 89 44\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.4\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.65\"/><path d=\"M 82 34 L 88 34\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.4\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.65\"/><path d=\"M 82.5 25 L 87.5 25\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.4\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.65\"/><path d=\"M 83 17 L 87 17\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.3\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.65\"/><path d=\"M 83.5 10 L 86.5 10\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.2\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.65\"/></svg></div>",
+          "note": "向远处收窄的公路"
+        },
+        {
+          "cat": "摩旅",
+          "name": "路标",
+          "id": "motor/sign",
+          "html": "<div style=\"display:flex;align-items:center;gap:14px;padding:8px 0\"><svg viewBox=\"0 0 64 64\" style=\"display:block;width:56px;height:56px;flex:0 0 auto\"><path d=\"M 32 26 L 32 58\" stroke=\"var(--muted,#6f6460)\" stroke-width=\"1.6\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 10 8 h 44 a 4 4 0 0 1 4 4 v 12 a 4 4 0 0 1 -4 4 h -44 a 4 4 0 0 1 -4 4 v -12 a 4 4 0 0 1 4 -4 Z\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.6\"/><path d=\"M 15 18 L 30 18\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.4\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 25 13.5 L 30 18\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.4\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 25 22.5 L 30 18\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.4\" stroke-linecap=\"round\" fill=\"none\"/></svg><div><div style=\"font-size:10.5px;letter-spacing:.2em;color:var(--muted,#6f6460)\">NEXT</div><div style=\"font-size:15px;color:var(--text,#2b2523)\">丽江 · 128 km</div></div></div>",
+          "note": "路标 + 下一站"
+        },
+        {
+          "cat": "摩旅",
+          "name": "里程表",
+          "id": "motor/odometer",
+          "html": "<div style=\"display:flex;align-items:center;gap:12px;padding:8px 0\"><svg viewBox=\"0 0 48 48\" style=\"display:block;width:44px;height:44px;flex:0 0 auto\"><path d=\"M 5 24 a 19 19 0 1 0 38 0 a 19 19 0 1 0 -38 0 Z\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.6\"/><path d=\"M 38 24 L 41 24\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.5\"/><path d=\"M 36.12 31 L 38.72 32.5\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.5\"/><path d=\"M 31 36.12 L 32.5 38.72\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.5\"/><path d=\"M 24 38 L 24 41\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.5\"/><path d=\"M 17 36.12 L 15.5 38.72\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.5\"/><path d=\"M 11.88 31 L 9.28 32.5\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.5\"/><path d=\"M 10 24 L 7 24\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.5\"/><path d=\"M 11.88 17 L 9.28 15.5\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.5\"/><path d=\"M 17 11.88 L 15.5 9.28\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.5\"/><path d=\"M 24 10 L 24 7\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.5\"/><path d=\"M 31 11.88 L 32.5 9.28\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.5\"/><path d=\"M 36.12 17 L 38.72 15.5\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.5\"/><path d=\"M 24 24 L 33 16\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.8\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 21.8 24 a 2.2 2.2 0 1 0 4.4 0 a 2.2 2.2 0 1 0 -4.4 0 Z\" fill=\"var(--pink,#a94464)\"/></svg><div><div style=\"font-size:10.5px;letter-spacing:.2em;color:var(--muted,#6f6460)\">ODOMETER</div><div style=\"font-family:Georgia,serif;font-size:19px;color:var(--pink,#a94464)\">12,480<u style=\"text-decoration:none;font-size:10.5px;color:var(--muted,#6f6460);margin-left:2px\">km</u></div></div></div>",
+          "note": "里程表 + 总里程"
+        },
+        {
+          "cat": "摩旅",
+          "name": "车牌",
+          "id": "motor/plate",
+          "html": "<div style=\"text-align:center;padding:12px 0\"><div style=\"display:inline-block;padding:7px 22px;border:1.5px solid var(--pink,#a94464);border-radius:5px;background:var(--pink-field,#f8e4eb);font-family:Georgia,serif;font-size:15px;letter-spacing:.22em;color:var(--pink,#a94464)\">云 A · M7</div></div>",
+          "note": "车牌样式的小牌子"
+        }
+      ]
+    },
+    {
+      "key": "外科",
+      "name": "外科",
+      "snippets": [
+        {
+          "cat": "外科",
+          "name": "心电图",
+          "id": "surg/ecg",
+          "html": "<div style=\"padding:8px 0\"><div style=\"font-size:10.5px;letter-spacing:.2em;color:var(--muted,#6f6460);margin-bottom:3px\">VITALS</div><svg viewBox=\"0 0 170 40\" style=\"display:block;width:100%;height:40px\"><path d=\"M 0 20 L 34 20 L 42 20 L 48 7 L 55 33 L 61 20 L 102 20 L 109 13 L 115 27 L 121 20 L 170 20\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"/><path d=\"M 0 20 L 170 20\" stroke=\"var(--line,#e5d7d1)\" stroke-width=\"0.8\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.4\"/></svg><div style=\"display:flex;justify-content:space-between;font-size:11px;color:var(--muted,#6f6460);margin-top:2px\"><span>HR <b style=\"color:var(--text,#2b2523);font-weight:700\">68</b> bpm</span><span>BP <b style=\"color:var(--text,#2b2523);font-weight:700\">118/76</b></span><span>SpO₂ <b style=\"color:var(--text,#2b2523);font-weight:700\">99%</b></span></div></div>",
+          "note": "查房式生命体征卡"
+        },
+        {
+          "cat": "外科",
+          "name": "器械",
+          "id": "surg/scissors",
+          "html": "<div style=\"display:flex;align-items:center;gap:14px;padding:8px 0\"><svg viewBox=\"0 0 48 48\" style=\"display:block;width:40px;height:40px;flex:0 0 auto\"><path d=\"M 15 11 L 33 33\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.6\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 33 11 L 15 33\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.6\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 8 37 a 4 4 0 1 0 8 0 a 4 4 0 1 0 -8 0 Z\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.5\"/><path d=\"M 32 37 a 4 4 0 1 0 8 0 a 4 4 0 1 0 -8 0 Z\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.5\"/><path d=\"M 22.2 22 a 1.8 1.8 0 1 0 3.6 0 a 1.8 1.8 0 1 0 -3.6 0 Z\" fill=\"var(--pink,#a94464)\"/></svg><div><div style=\"font-size:10.5px;letter-spacing:.2em;color:var(--muted,#6f6460)\">OR · TODAY</div><div style=\"font-size:14px;color:var(--text,#2b2523);margin-top:1px\">第 2 台 · 8:30 开台</div></div></div>",
+          "note": "手术器械 + 排台"
+        },
+        {
+          "cat": "外科",
+          "name": "手术灯",
+          "id": "surg/light",
+          "html": "<div style=\"display:flex;align-items:center;gap:14px;padding:8px 0\"><svg viewBox=\"0 0 52 52\" style=\"display:block;width:48px;height:48px;flex:0 0 auto\"><path d=\"M 17 20 a 9 9 0 1 0 18 0 a 9 9 0 1 0 -18 0 Z\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.6\"/><path d=\"M 22 20 a 4 4 0 1 0 8 0 a 4 4 0 1 0 -8 0 Z\" fill=\"var(--pink,#a94464)\" opacity=\"0.25\"/><path d=\"M 39 20 L 43 20\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.55\"/><path d=\"M 35.19 29.19 L 38.02 32.02\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.55\"/><path d=\"M 26 33 L 26 37\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.55\"/><path d=\"M 16.81 29.19 L 13.98 32.02\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.55\"/><path d=\"M 13 20 L 9 20\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.55\"/><path d=\"M 16.81 10.81 L 13.98 7.98\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.55\"/><path d=\"M 26 7 L 26 3\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.55\"/><path d=\"M 35.19 10.81 L 38.02 7.98\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.55\"/><path d=\"M 26 29 L 26 44\" stroke=\"var(--muted,#6f6460)\" stroke-width=\"1.4\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 18 45 L 34 45\" stroke=\"var(--muted,#6f6460)\" stroke-width=\"1.6\" stroke-linecap=\"round\" fill=\"none\"/></svg><div><div style=\"font-size:10.5px;letter-spacing:.2em;color:var(--muted,#6f6460)\">ON CALL</div><div style=\"font-size:14px;color:var(--text,#2b2523);margin-top:1px\">今晚值班 · 到明早 8 点</div></div></div>",
+          "note": "手术灯 + 值班状态"
+        },
+        {
+          "cat": "外科",
+          "name": "缝合线",
+          "id": "surg/suture",
+          "html": "<div style=\"padding:14px 0\"><svg viewBox=\"0 0 150 24\" style=\"display:block;width:100%;height:24px\"><path d=\"M 6 14 Q 16 3 26 14 T 46 14 T 66 14 T 86 14 T 106 14\" fill=\"none\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.4\" stroke-linecap=\"round\" opacity=\"0.7\"/><path d=\"M 112 11 L 132 6\" stroke=\"var(--pink,#a94464)\" stroke-width=\"1.5\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M 131.7 5.6 a 1.8 1.8 0 1 0 3.6 0 a 1.8 1.8 0 1 0 -3.6 0 Z\" fill=\"var(--pink,#a94464)\"/></svg></div>",
+          "note": "缝合线做分隔，收尾一颗针"
+        },
+        {
+          "cat": "外科",
+          "name": "医嘱卡",
+          "id": "surg/rx",
+          "html": "<div style=\"border:1px solid var(--line,#e5d7d1);border-radius:8px;padding:12px 14px;background:var(--pink-field,#f8e4eb)\"><div style=\"display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px\"><span style=\"font-family:Georgia,serif;font-size:15px;letter-spacing:.16em;color:var(--pink,#a94464)\">Rx</span><span style=\"font-size:10.5px;letter-spacing:.12em;color:var(--muted,#6f6460)\">2026.05.16</span></div><div style=\"font-size:12.5px;line-height:1.9;color:var(--text,#2b2523)\">记录今天的作息与身体状态。<br>保持规律休息，按计划复查。</div></div>",
+          "note": "健康记录 / 复查备忘"
+        }
+      ]
+    },
+    {
+      "key": "纸张",
+      "name": "纸张",
+      "snippets": [
+        {
+          "cat": "纸张",
+          "name": "横线信纸",
+          "id": "paper/lines",
+          "html": "<div style=\"padding:6px 14px;border-radius:6px;background:repeating-linear-gradient(180deg,transparent 0,transparent 27px,var(--line,#e5d7d1) 27px,var(--line,#e5d7d1) 28px)\"><div style=\"font-size:14px;line-height:28px;color:var(--text,#2b2523)\">雨下了一整天。<br>楼下的便利店刚开门，灯是偏黄的暖色。<br>买了杯豆浆，站在屋檐下看雨。</div></div>",
+          "note": "横线本的感觉，行距已对齐"
+        },
+        {
+          "cat": "纸张",
+          "name": "便签纸",
+          "id": "paper/note",
+          "html": "<div style=\"position:relative;padding:20px 16px 16px;background:var(--panel,#fffaf7);border:1px solid var(--line,#e5d7d1);border-radius:3px;box-shadow:0 3px 12px rgba(0,0,0,.12)\"><div style=\"position:absolute;top:-7px;left:50%;transform:translateX(-50%) rotate(-2deg);width:54px;height:14px;background:var(--pink-field,#f8e4eb);border-left:1px dashed var(--line,#e5d7d1);border-right:1px dashed var(--line,#e5d7d1)\"></div><div style=\"font-size:13.5px;line-height:1.8;color:var(--muted,#6f6460)\">今天想到一个点子，先记在这里。</div></div>",
+          "note": "顶部一段胶带，像贴上去的"
+        },
+        {
+          "cat": "纸张",
+          "name": "四角花框",
+          "id": "paper/corner-frame",
+          "html": "<div style=\"position:relative;padding:26px 20px;border:1px solid var(--line,#e5d7d1);border-radius:10px\"><div style=\"position:absolute;top:-7px;left:-7px;line-height:0\"><svg viewBox=\"0 0 26 26\" style=\"display:block;width:26px;height:26px\"><path d=\"M 13 13 C 7.73 11.45 6.49 8.04 10.64 5.87 L 13 7.3 L 15.36 5.87 C 19.51 8.04 18.27 11.45 13 13 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 13 13 C 12.85 7.51 15.71 5.28 19.05 8.56 L 18.42 11.24 L 20.51 13.04 C 19.73 17.66 16.1 17.53 13 13 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 13 13 C 18.17 11.16 21.18 13.19 19.1 17.38 L 16.35 17.61 L 15.28 20.15 C 10.65 20.84 9.65 17.35 13 13 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 13 13 C 16.35 17.35 15.35 20.84 10.72 20.15 L 9.65 17.61 L 6.9 17.38 C 4.82 13.19 7.83 11.16 13 13 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 13 13 C 9.9 17.53 6.27 17.66 5.49 13.04 L 7.58 11.24 L 6.95 8.56 C 10.29 5.28 13.15 7.51 13 13 Z\" fill=\"var(--pink,#a94464)\"/></svg></div><div style=\"position:absolute;top:-7px;right:-7px;line-height:0\"><svg viewBox=\"0 0 26 26\" style=\"display:block;width:26px;height:26px\"><path d=\"M 13 13 C 12.85 7.51 15.71 5.28 19.05 8.56 L 18.42 11.24 L 20.51 13.04 C 19.73 17.66 16.1 17.53 13 13 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 13 13 C 18.17 11.16 21.18 13.19 19.1 17.38 L 16.35 17.61 L 15.28 20.15 C 10.65 20.84 9.65 17.35 13 13 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 13 13 C 16.35 17.35 15.35 20.84 10.72 20.15 L 9.65 17.61 L 6.9 17.38 C 4.82 13.19 7.83 11.16 13 13 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 13 13 C 9.9 17.53 6.27 17.66 5.49 13.04 L 7.58 11.24 L 6.95 8.56 C 10.29 5.28 13.15 7.51 13 13 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 13 13 C 7.73 11.45 6.49 8.04 10.64 5.87 L 13 7.3 L 15.36 5.87 C 19.51 8.04 18.27 11.45 13 13 Z\" fill=\"var(--pink,#a94464)\"/></svg></div><div style=\"position:absolute;top:100%;margin-top:-7px;left:-7px;line-height:0\"><svg viewBox=\"0 0 26 26\" style=\"display:block;width:26px;height:26px\"><path d=\"M 13 13 C 18.17 11.16 21.18 13.19 19.1 17.38 L 16.35 17.61 L 15.28 20.15 C 10.65 20.84 9.65 17.35 13 13 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 13 13 C 16.35 17.35 15.35 20.84 10.72 20.15 L 9.65 17.61 L 6.9 17.38 C 4.82 13.19 7.83 11.16 13 13 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 13 13 C 9.9 17.53 6.27 17.66 5.49 13.04 L 7.58 11.24 L 6.95 8.56 C 10.29 5.28 13.15 7.51 13 13 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 13 13 C 7.73 11.45 6.49 8.04 10.64 5.87 L 13 7.3 L 15.36 5.87 C 19.51 8.04 18.27 11.45 13 13 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 13 13 C 12.85 7.51 15.71 5.28 19.05 8.56 L 18.42 11.24 L 20.51 13.04 C 19.73 17.66 16.1 17.53 13 13 Z\" fill=\"var(--pink,#a94464)\"/></svg></div><div style=\"position:absolute;top:100%;margin-top:-7px;right:-7px;line-height:0\"><svg viewBox=\"0 0 26 26\" style=\"display:block;width:26px;height:26px\"><path d=\"M 13 13 C 16.35 17.35 15.35 20.84 10.72 20.15 L 9.65 17.61 L 6.9 17.38 C 4.82 13.19 7.83 11.16 13 13 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 13 13 C 9.9 17.53 6.27 17.66 5.49 13.04 L 7.58 11.24 L 6.95 8.56 C 10.29 5.28 13.15 7.51 13 13 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 13 13 C 7.73 11.45 6.49 8.04 10.64 5.87 L 13 7.3 L 15.36 5.87 C 19.51 8.04 18.27 11.45 13 13 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 13 13 C 12.85 7.51 15.71 5.28 19.05 8.56 L 18.42 11.24 L 20.51 13.04 C 19.73 17.66 16.1 17.53 13 13 Z\" fill=\"var(--pink,#a94464)\"/><path d=\"M 13 13 C 18.17 11.16 21.18 13.19 19.1 17.38 L 16.35 17.61 L 15.28 20.15 C 10.65 20.84 9.65 17.35 13 13 Z\" fill=\"var(--pink,#a94464)\"/></svg></div><div style=\"font-size:13.5px;line-height:1.85;color:var(--muted,#6f6460)\">这段话被一圈樱花框住了。</div></div>",
+          "note": "给一整段话加框"
+        },
+        {
+          "cat": "纸张",
+          "name": "明信片",
+          "id": "paper/postcard",
+          "html": "<div style=\"border:1px solid var(--line,#e5d7d1);border-radius:4px;padding:14px;background:var(--panel,#fffaf7)\"><div style=\"display:flex;gap:14px\"><div style=\"flex:1 1 auto\"><div style=\"font-size:10px;letter-spacing:.2em;color:var(--pink,#a94464)\">POSTCARD</div><div style=\"height:1px;background:var(--line,#e5d7d1);margin:8px 0\"></div><div style=\"font-size:13px;line-height:1.75;color:var(--muted,#6f6460)\">见字如面。<br>今天很好。</div></div><div style=\"flex:0 0 62px;border-left:1px dashed var(--line,#e5d7d1);padding-left:10px\"><div style=\"width:34px;height:42px;border:1px dashed var(--pink,#a94464);border-radius:2px;font-size:9px;color:var(--pink,#a94464);text-align:center;line-height:42px\">✿</div></div></div></div>",
+          "note": "像寄出去的一张卡"
+        },
+        {
+          "cat": "纸张",
+          "name": "书签带",
+          "id": "paper/ribbon",
+          "html": "<div style=\"padding:4px 0 0\"><div style=\"display:inline-block;padding:6px 16px 8px;background:var(--pink,#a94464);color:var(--on-accent,#fffaf7);font-size:11.5px;letter-spacing:.16em;transform:rotate(-1deg)\">CHAPTER 01</div></div>",
+          "note": "章节起始的缎带标签"
+        }
+      ]
+    }
+  ]
+}

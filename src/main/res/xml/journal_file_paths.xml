@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path
+        name="journal_drafts"
+        path="journal-drafts/" />
+    <cache-path
+        name="journal_open"
+        path="journal-open/" />
+    <cache-path
+        name="journal_share"
+        path="journal-share/" />
+    <cache-path
+        name="journal_export"
+        path="journal-export/" />
+    <files-path
+        name="journal_audio"
+        path="journal-audio/" />
+    <files-path
+        name="journal_outbox"
+        path="journal-outbox/" />
+    <files-path
+        name="journal_media"
+        path="journal-media/" />
+    <files-path
+        name="journal_updates"
+        path="release-updates/" />
+    <files-path
+        name="journal_albums"
+        path="journal-albums/" />
+    <files-path
+        name="ying_workspace"
+        path="ying-runtime/workspace/" />
+</paths>

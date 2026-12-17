@@ -1,0 +1,33 @@
+# Android/Gradle
+.gradle/
+build/
+local.properties
+keystore.properties
+signing.properties
+.env
+.env.*
+.kotlin/
+.externalNativeBuild/
+.cxx/
+node_modules/
+
+# Generated packages and signing material
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# IDE and operating-system files
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local captures and logs
+captures/
+release-backups/
+*.log
+
+# Python worker caches
+__pycache__/
+*.py[cod]

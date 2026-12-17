@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">小樱随记</string>
+    <string name="shortcut_text_short">Write</string>
+    <string name="shortcut_text_long">Write a note</string>
+    <string name="shortcut_voice_short">Voice</string>
+    <string name="shortcut_voice_long">Record a voice note</string>
+    <string name="shortcut_photo_short">Photo</string>
+    <string name="shortcut_photo_long">Capture a photo note</string>
+    <string name="shortcut_mood_short">Mood</string>
+    <string name="shortcut_mood_long">Record a mood</string>
+    <string name="journal_widget_name">小樱随记</string>
+    <string name="journal_widget_description">写下此刻，或直接录一段语音。</string>
+    <string name="journal_widget_title">小樱随记</string>
+    <string name="journal_widget_subtitle">留下此刻，也会被好好收藏</string>
+    <string name="journal_widget_write">写一写</string>
+    <string name="journal_widget_voice">说一句</string>
+    <string name="journal_widget_photo">照片</string>
+    <string name="journal_widget_mood">心情</string>
+</resources>
