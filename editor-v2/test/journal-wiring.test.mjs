@@ -3338,6 +3338,15 @@ test("opens an English-only Mood time and value chart with compact controls", ()
   assert.match(html, /id="moodZoom"[\s\S]*?data-mood-zoom="1"/);
   assert.match(html, /data-mood-zoom="2"/);
   assert.match(html, /data-mood-zoom="4"/);
+  const moodRangeRow = html.indexOf('<div class="mood-range-row">');
+  const moodZoomAt = html.indexOf('id="moodZoom"', moodRangeRow);
+  const moodToolsAt = html.indexOf('id="moodChartTools"', moodRangeRow);
+  assert.ok(moodRangeRow > 0 && moodZoomAt > moodRangeRow);
+  assert.ok(moodToolsAt > moodZoomAt);
+  assert.match(
+    html,
+    /\.mood-range-row\{[^}]*display:flex[^}]*justify-content:space-between/,
+  );
   assert.doesNotMatch(html, /moodPanTrack|mood-pan-track|mood-pan-thumb/);
   assert.match(html, /id="moodDayBack"/);
   assert.match(html, /\.mood-sheet \[data-tone="forming"\]\{--mood-tone:var\(--muted\)\}/);
@@ -3363,6 +3372,17 @@ test("opens an English-only Mood time and value chart with compact controls", ()
   assert.match(html, /class="mood-pin-hit"/);
   assert.match(html, /class="mood-chart-draft"/);
   assert.match(html, /function moodRenderNoteArea/);
+  assert.match(html, /id="moodTrail"/);
+  assert.match(html, /function moodTrailChip/);
+  assert.match(html, /function moodRenderNoteTrail/);
+  assert.match(html, /function moodSelectTrailItem/);
+  assert.match(html, /data-mood-trail-id/);
+  assert.match(html, /moodRenderNoteTrail\(day,"today"\)/);
+  assert.match(html, /moodRenderNoteTrail\(trend,"trend"\)/);
+  assert.match(html, /\.mood-trail-scroll\{[^}]*overflow-x:auto/);
+  assert.match(html, /\.mood-trail-link\{[^}]*flex:0 0 24px/);
+  assert.match(html, /\.mood-pin-note\.mood-trail-note\{/);
+  assert.match(html, /mood-trail-day-label/);
   assert.match(html, /function moodOpenNoteComposer/);
   assert.match(html, /function moodSaveNoteComposer/);
   assert.match(html, /\.mood-note-trigger\{[^}]*font-size:13px/);
