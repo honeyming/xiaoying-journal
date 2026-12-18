@@ -244,8 +244,25 @@ class YingAgentLoop(
             val decision = try {
                 YingProtocol.parseDecision(turn.content)
             } catch (error: IllegalArgumentException) {
-                if (decisionRetries >= MAX_DECISION_RETRIES) throw error
+                if (decisionRetries >= MAX_DECISION_RETRIES) {
+                    return YingRunResult(
+                        kind = "error",
+                        message = "Ying couldn't get a valid structured " +
+                            "response from the configured models. " +
+                            "Retry or switch model.",
+                        citations = emptyList(),
+                        result = null,
+                        rounds = round,
+                        provider = provider,
+                    )
+                }
                 decisionRetries += 1
+                val reason = error.message.orEmpty().take(120)
+                val reasonSuffix = if (reason.isBlank()) {
+                    ". "
+                } else {
+                    " ($reason). "
+                }
                 messages.put(
                     JSONObject()
                         .put("role", "assistant")
@@ -257,13 +274,18 @@ class YingAgentLoop(
                         .put(
                             "content",
                             "Your previous response was not a valid Ying " +
-                                "decision. Return exactly one JSON object " +
+                                "decision" +
+                                reasonSuffix +
+                                "Return exactly one JSON object " +
                                 "with kind set to one of plan, tool_call, " +
                                 "answer, clarify, final, or error. Use " +
                                 "answer for ordinary prose. Use final for a " +
                                 "completed task. Use tool_call only with a " +
                                 "non-empty calls array. Do not use markdown " +
-                                "fences or any other kind.",
+                                "fences or any other kind. Minimal valid " +
+                                """example: {"kind":"answer","message":"..."}.""" +
+                                " Every answer, clarify, final, or error " +
+                                "decision needs a non-empty message.",
                         ),
                 )
                 continue
@@ -1193,6 +1215,27 @@ class YingAgentLoop(
               rewrite authorizes replace_text across the article, but every
               replacement must materially change the writing. Never return an
               identical sentence as a placeholder.
+            - insert_mind_map {afterBlockId,title,outline}
+              Create a new embedded mind map after an existing editor block.
+              outline is an indented outline: one topic per line, two spaces
+              per deeper level. Use when the user asks to turn the current
+              post or selected content into a mind map and no embedded map
+              exists yet. Keep 3-7 main branches, grounded in this post.
+            - replace_mind_map {blockId,title,outline,allowFactChanges?}
+              Rebuild one existing embedded mind map block from an indented
+              outline while keeping its blockId. Use for "regenerate this
+              map" or when the user explicitly wants the whole map rewritten.
+              Do not use it when only one branch should grow.
+            - expand_mind_map {blockId,nodeId,items}
+              Add 1-7 subtopics under one existing mind-map node. nodeId must
+              come from editorSnapshot.blocks[].mindMap. Prefer this for
+              "expand this topic" or "add subtopics with AI". Keep the
+              existing branches, node IDs and facts intact.
+              Embedded maps in editorSnapshot use type=mindMap with mindMap
+              tree/outline fields. Summarizing a map is read-only: answer in
+              chat from its outline and do not return an edit plan unless the
+              user asks to change it. Workspace mind_map_* tools are only for
+              standalone map files, not for a map inside the current post.
             - suggest_title {text}
             - suggest_summary {text}
             - suggest_draft {text}

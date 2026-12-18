@@ -260,6 +260,7 @@ class JournalMainActivity : FragmentActivity() {
     private var pendingGpxEntryId = ""
     private var pendingGpxRequestId = ""
     private var pendingStyleSheetRequestId = ""
+    private var pendingMindMapImportRequestId = ""
     private var pendingStyleReferenceName = ""
     private var pendingStyleReferenceScope = "template"
     private var pendingStyleReferenceRequestId = ""
@@ -492,6 +493,7 @@ class JournalMainActivity : FragmentActivity() {
         )
         yingPersonalContextStore = YingPersonalContextStore(
             File(filesDir, "ying-runtime"),
+            encoderProvider = PhoneSemanticRag::textEncoder,
         )
         yingMcpStore = YingMcpStore(
             File(filesDir, "ying-runtime"),
@@ -1261,6 +1263,16 @@ class JournalMainActivity : FragmentActivity() {
                         .put("cancelled", true),
                 )
             }
+            if (requestCode == REQUEST_MIND_MAP_IMPORT) {
+                val requestId = pendingMindMapImportRequestId
+                pendingMindMapImportRequestId = ""
+                emit(
+                    "onMindMapImportLoaded",
+                    JSONObject()
+                        .put("requestId", requestId)
+                        .put("cancelled", true),
+                )
+            }
             if (requestCode == REQUEST_STYLE_REFERENCE) {
                 val requestId = pendingStyleReferenceRequestId
                 clearPendingStyleReference()
@@ -1395,6 +1407,21 @@ class JournalMainActivity : FragmentActivity() {
             }
             REQUEST_STYLE_SHEET -> {
                 data?.data?.let(::importJournalStyleSheetFrom)
+            }
+            REQUEST_MIND_MAP_IMPORT -> {
+                val source = data?.data
+                if (source == null) {
+                    val requestId = pendingMindMapImportRequestId
+                    pendingMindMapImportRequestId = ""
+                    emit(
+                        "onMindMapImportLoaded",
+                        JSONObject()
+                            .put("requestId", requestId)
+                            .put("cancelled", true),
+                    )
+                } else {
+                    importMindMapFileFrom(source)
+                }
             }
             REQUEST_STYLE_REFERENCE -> {
                 data?.data?.let(::importJournalStyleReferenceFrom)
@@ -2637,6 +2664,7 @@ class JournalMainActivity : FragmentActivity() {
         requestId: String,
         bodyHtml: String = "",
         themeId: String = "sakura-paper",
+        bodyDocumentJson: String = "",
     ) {
         val requested = runCatching { JSONArray(draftFilesJson) }
             .getOrDefault(JSONArray())
@@ -2661,6 +2689,7 @@ class JournalMainActivity : FragmentActivity() {
             requestId,
             bodyHtml,
             themeId,
+            bodyDocumentJson = bodyDocumentJson,
         )
     }
 
@@ -2671,6 +2700,7 @@ class JournalMainActivity : FragmentActivity() {
         draftFilesJson: String,
         requestId: String,
         themeId: String,
+        bodyDocumentJson: String = "",
     ) {
         submitEditorEntry(
             body,
@@ -2679,6 +2709,7 @@ class JournalMainActivity : FragmentActivity() {
             requestId,
             bodyHtml,
             themeId,
+            bodyDocumentJson,
         )
     }
 
@@ -2689,6 +2720,7 @@ class JournalMainActivity : FragmentActivity() {
         editorRequestId: String,
         bodyHtml: String = "",
         themeId: String = "sakura-paper",
+        bodyDocumentJson: String = "",
         createdAt: String = JournalProtocol.nowIso(),
     ) {
         if (body.isBlank() && files.isEmpty()) {
@@ -2719,20 +2751,36 @@ class JournalMainActivity : FragmentActivity() {
             createdAt = createdAt,
             clientEntryId = clientEntryId,
         )
+        val replacementPaths = files.zip(queued.files)
+            .associate { (source, persisted) ->
+                source.path to persisted.path
+            }
         if (bodyHtml.isNotBlank()) {
             val normalizedHtml = JournalHtmlDraftNormalizer.normalize(
                 bodyHtml,
                 clientEntryId,
-                replacementPaths = files.zip(queued.files)
-                    .associate { (source, persisted) ->
-                        source.path to persisted.path
-                    },
+                replacementPaths = replacementPaths,
             )
             localMetadataStore.setBodyHtml(
                 clientEntryId,
                 clientEntryId,
                 normalizedHtml,
             )
+        }
+        if (bodyDocumentJson.isNotBlank()) {
+            val normalizedDocument =
+                JournalDocumentDraftNormalizer.normalize(
+                    bodyDocumentJson,
+                    clientEntryId,
+                    replacementPaths = replacementPaths,
+                )
+            if (normalizedDocument != null) {
+                localMetadataStore.setBodyDocument(
+                    clientEntryId,
+                    clientEntryId,
+                    normalizedDocument,
+                )
+            }
         }
         localMetadataStore.setThemeId(
             clientEntryId,
@@ -2863,6 +2911,26 @@ class JournalMainActivity : FragmentActivity() {
                 .put("ok", false)
                 .put("error", "This Agent draft is no longer pending.")
         }
+        if (draft.kind == "edit") {
+            val editingEntry = findLocalTimelineEntry(draft.targetEntryId)
+            val editingClientId = editingEntry
+                ?.optString("client_entry_id")
+                .orEmpty()
+            if (
+                JournalEditingSessionRegistry.blocksEntry(
+                    draft.targetEntryId,
+                    editingClientId,
+                )
+            ) {
+                return JSONObject()
+                    .put("ok", false)
+                    .put("conflict", true)
+                    .put(
+                        "error",
+                        "This post is open in the editor. Close that edit before applying an Agent draft.",
+                    )
+            }
+        }
         val appliedBody = materializeAgentDraftBody(draft)
         val undo = JSONObject()
         val resultEntryId: String
@@ -2889,6 +2957,10 @@ class JournalMainActivity : FragmentActivity() {
                     clientEntryId,
                     clientEntryId,
                     bodyHtml,
+                )
+                localMetadataStore.clearBodyDocument(
+                    clientEntryId,
+                    clientEntryId,
                 )
             }
             localMetadataStore.setThemeId(
@@ -2968,6 +3040,10 @@ class JournalMainActivity : FragmentActivity() {
                     bodyHtml,
                 )
             }
+            localMetadataStore.clearBodyDocument(
+                draft.targetEntryId,
+                clientEntryId,
+            )
             resultEntryId = draft.targetEntryId
             resultClientEntryId = clientEntryId
         }
@@ -3058,6 +3134,10 @@ class JournalMainActivity : FragmentActivity() {
                     bodyHtml,
                 )
             }
+            localMetadataStore.clearBodyDocument(
+                current.optString("id"),
+                clientEntryId,
+            )
             localMetadataStore.setThemeId(
                 current.optString("id"),
                 clientEntryId,
@@ -3546,6 +3626,10 @@ class JournalMainActivity : FragmentActivity() {
                     clientEntryId,
                     rewrittenHtml,
                 )
+                localMetadataStore.clearBodyDocument(
+                    entryId,
+                    clientEntryId,
+                )
                 changed = true
             }
             val rewrittenBody =
@@ -3624,6 +3708,7 @@ class JournalMainActivity : FragmentActivity() {
             clientEntryId,
             rewritten,
         )
+        localMetadataStore.clearBodyDocument(entryId, clientEntryId)
         return true
     }
 
@@ -5673,6 +5758,71 @@ class JournalMainActivity : FragmentActivity() {
         )
     }
 
+    private fun createMindMapNodeImageDataUrl(file: File): String {
+        require(file.isFile) { "The selected photo is unavailable." }
+        val bounds = BitmapFactory.Options().apply {
+            inJustDecodeBounds = true
+        }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) {
+            "The selected photo could not be decoded."
+        }
+        var sample = 1
+        while (
+            bounds.outWidth / sample > 384 ||
+            bounds.outHeight / sample > 384
+        ) {
+            sample *= 2
+        }
+        val decoded = BitmapFactory.decodeFile(
+            file.absolutePath,
+            BitmapFactory.Options().apply {
+                inSampleSize = sample
+            },
+        ) ?: error("The selected photo could not be decoded.")
+        val oriented = orientBitmapForAi(file, decoded)
+        val edge = maxOf(oriented.width, oriented.height).coerceAtLeast(1)
+        val ratio = 192f / edge
+        val sized = if (ratio < 1f) {
+            Bitmap.createScaledBitmap(
+                oriented,
+                (oriented.width * ratio).toInt().coerceAtLeast(1),
+                (oriented.height * ratio).toInt().coerceAtLeast(1),
+                true,
+            )
+        } else {
+            oriented
+        }
+        val flattened = Bitmap.createBitmap(
+            sized.width,
+            sized.height,
+            Bitmap.Config.ARGB_8888,
+        )
+        Canvas(flattened).apply {
+            drawColor(Color.WHITE)
+            drawBitmap(sized, 0f, 0f, null)
+        }
+        val output = ByteArrayOutputStream()
+        var quality = 74
+        flattened.compress(Bitmap.CompressFormat.JPEG, quality, output)
+        while (output.size() > 36 * 1024 && quality > 34) {
+            quality -= 6
+            output.reset()
+            flattened.compress(Bitmap.CompressFormat.JPEG, quality, output)
+        }
+        if (sized !== oriented) sized.recycle()
+        if (oriented !== decoded) oriented.recycle()
+        decoded.recycle()
+        flattened.recycle()
+        require(output.size() <= 40 * 1024) {
+            "This photo could not be made compact enough for a topic."
+        }
+        return "data:image/jpeg;base64," + Base64.encodeToString(
+            output.toByteArray(),
+            Base64.NO_WRAP,
+        )
+    }
+
     private fun emitImageAi(
         requestId: String,
         text: String = "",
@@ -5986,6 +6136,47 @@ class JournalMainActivity : FragmentActivity() {
         )
     }
 
+    private fun shareXMindDocument(
+        fileName: String,
+        content: String,
+    ) {
+        val bytes = JournalXMindArchive.create(content)
+        val requested = fileName
+            .ifBlank { "xiaoying-mind-map.xmind" }
+            .let {
+                if (it.endsWith(".xmind", ignoreCase = true)) {
+                    it
+                } else {
+                    "$it.xmind"
+                }
+            }
+        val safeName = JournalShareRules.safeFileName(requested, 0)
+        val folder = File(
+            cacheDir,
+            "journal-export/${UUID.randomUUID()}",
+        ).apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val document = File(folder, safeName)
+        document.writeBytes(bytes)
+        val uri = FileProvider.getUriForFile(
+            this,
+            "$packageName.fileprovider",
+            document,
+        )
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/vnd.xmind.workbook"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, document.nameWithoutExtension)
+            clipData = ClipData.newRawUri(document.name, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(
+            Intent.createChooser(intent, "Export mind map"),
+        )
+    }
+
     private fun downloadTextDocument(
         fileName: String,
         mimeType: String,
@@ -6020,6 +6211,110 @@ class JournalMainActivity : FragmentActivity() {
             safeName,
             normalizedMime,
             Environment.DIRECTORY_DOWNLOADS,
+        )
+    }
+
+    private fun shareRasterDocument(
+        fileName: String,
+        mimeType: String,
+        dataUrl: String,
+    ) {
+        val comma = dataUrl.indexOf(',')
+        require(comma in 1 until dataUrl.length - 1) {
+            "Image export data is invalid."
+        }
+        val bytes = Base64.decode(
+            dataUrl.substring(comma + 1),
+            Base64.DEFAULT,
+        )
+        require(bytes.size in 1..25 * 1024 * 1024) {
+            "Image export is too large."
+        }
+        val normalizedMime = mimeType
+            .ifBlank { "image/png" }
+            .take(100)
+        val extension = when (normalizedMime) {
+            "application/pdf" -> "pdf"
+            "image/jpeg" -> "jpg"
+            else -> "png"
+        }
+        val requested = fileName
+            .ifBlank { "xiaoying-mind-map.$extension" }
+            .let { if (it.contains('.')) it else "$it.$extension" }
+        val safeName = JournalShareRules.safeFileName(requested, 0)
+        val folder = File(
+            cacheDir,
+            "journal-export/${UUID.randomUUID()}",
+        ).apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val document = File(folder, safeName)
+        if (normalizedMime == "application/pdf") {
+            val bitmap = BitmapFactory.decodeByteArray(
+                bytes,
+                0,
+                bytes.size,
+            ) ?: throw IllegalArgumentException(
+                "Image export could not be decoded.",
+            )
+            val pageWidth = 595
+            val pageHeight = (
+                pageWidth.toFloat() * bitmap.height /
+                    bitmap.width.coerceAtLeast(1)
+                ).roundToInt().coerceIn(300, 4_200)
+            val pdf = PdfDocument()
+            val page = pdf.startPage(
+                PdfDocument.PageInfo.Builder(
+                    pageWidth,
+                    pageHeight,
+                    1,
+                ).create(),
+            )
+            page.canvas.drawColor(Color.WHITE)
+            val scale = minOf(
+                pageWidth.toFloat() / bitmap.width.coerceAtLeast(1),
+                pageHeight.toFloat() / bitmap.height.coerceAtLeast(1),
+            )
+            val drawWidth = bitmap.width * scale
+            val drawHeight = bitmap.height * scale
+            val left = (pageWidth - drawWidth) / 2f
+            val top = (pageHeight - drawHeight) / 2f
+            page.canvas.drawBitmap(
+                bitmap,
+                null,
+                RectF(
+                    left,
+                    top,
+                    left + drawWidth,
+                    top + drawHeight,
+                ),
+                Paint(
+                    Paint.ANTI_ALIAS_FLAG or
+                        Paint.FILTER_BITMAP_FLAG,
+                ),
+            )
+            pdf.finishPage(page)
+            FileOutputStream(document).use(pdf::writeTo)
+            pdf.close()
+            bitmap.recycle()
+        } else {
+            document.writeBytes(bytes)
+        }
+        val uri = FileProvider.getUriForFile(
+            this,
+            "$packageName.fileprovider",
+            document,
+        )
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = normalizedMime
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, document.nameWithoutExtension)
+            clipData = ClipData.newRawUri(document.name, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(
+            Intent.createChooser(intent, "Export mind map"),
         )
     }
 
@@ -6646,6 +6941,7 @@ class JournalMainActivity : FragmentActivity() {
                     "sakura-paper",
                 ),
                 html = payload.optString("html"),
+                bodyDocument = payload.optJSONObject("document"),
                 editor = payload.optString("editor", "v2"),
                 clientEntryId = payload.optString("clientEntryId"),
                 localPending = payload.optBoolean("localPending", false),
@@ -6994,6 +7290,46 @@ class JournalMainActivity : FragmentActivity() {
         startActivityForResult(intent, REQUEST_STYLE_SHEET)
     }
 
+    private fun pickMindMapFile(requestId: String) {
+        val normalized = requestId.trim().take(80)
+        if (normalized.isBlank()) return
+        pendingMindMapImportRequestId = normalized
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(
+                Intent.EXTRA_MIME_TYPES,
+                arrayOf(
+                    "text/x-opml",
+                    "text/xml",
+                    "application/xml",
+                    "application/x-freemind",
+                    "text/markdown",
+                    "text/plain",
+                    "application/json",
+                    "application/vnd.xmind.workbook",
+                    "application/x-xmind",
+                    "application/zip",
+                    "application/octet-stream",
+                ),
+            )
+        }
+        runCatching {
+            startActivityForResult(intent, REQUEST_MIND_MAP_IMPORT)
+        }.onFailure {
+            pendingMindMapImportRequestId = ""
+            emit(
+                "onMindMapImportLoaded",
+                JSONObject()
+                    .put("requestId", normalized)
+                    .put(
+                        "error",
+                        "Could not open the mind map file picker.",
+                    ),
+            )
+        }
+    }
+
     private fun pickJournalStyleReference(
         name: String,
         scope: String,
@@ -7149,6 +7485,82 @@ class JournalMainActivity : FragmentActivity() {
             }
             mainHandler.post {
                 emit("onJournalStyleSheetLoaded", result)
+            }
+        }
+    }
+
+    private fun importMindMapFileFrom(uri: Uri) {
+        val requestId = pendingMindMapImportRequestId
+        pendingMindMapImportRequestId = ""
+        if (requestId.isBlank()) return
+        mediaExecutor.execute {
+            val result = runCatching {
+                val name = contentResolver.query(
+                    uri,
+                    arrayOf(OpenableColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else ""
+                }.orEmpty().ifBlank {
+                    uri.lastPathSegment ?: "mind-map"
+                }
+                val isXMind = name.endsWith(
+                    ".xmind",
+                    ignoreCase = true,
+                )
+                val limit = if (isXMind) {
+                    20 * 1024 * 1024
+                } else {
+                    1024 * 1024
+                }
+                val bytes = ByteArrayOutputStream()
+                contentResolver.openInputStream(uri)
+                    ?.use { input ->
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= limit) {
+                                if (isXMind) {
+                                    "XMind file is larger than 20 MB."
+                                } else {
+                                    "Mind map file is larger than 1 MB."
+                                }
+                            }
+                            bytes.write(buffer, 0, count)
+                        }
+                    } ?: error("The mind map file could not be opened.")
+                val raw = bytes.toByteArray()
+                val extracted = if (isXMind) {
+                    JournalXMindArchive.extract(raw)
+                } else {
+                    null
+                }
+                val content = extracted?.content
+                    ?: raw.toString(Charsets.UTF_8)
+                check(content.isNotBlank()) {
+                    "The mind map file is empty."
+                }
+                JSONObject()
+                    .put("requestId", requestId)
+                    .put("name", name)
+                    .put("content", content)
+                    .put("format", extracted?.format.orEmpty())
+                    .put("error", "")
+            }.getOrElse { error ->
+                JSONObject()
+                    .put("requestId", requestId)
+                    .put(
+                        "error",
+                        error.message ?: "Could not read mind map file.",
+                    )
+            }
+            mainHandler.post {
+                emit("onMindMapImportLoaded", result)
             }
         }
     }
@@ -8618,6 +9030,10 @@ class JournalMainActivity : FragmentActivity() {
                                 clientEntryId,
                                 bodyHtml,
                             )
+                            localMetadataStore.clearBodyDocument(
+                                clientEntryId,
+                                clientEntryId,
+                            )
                         }
                         localMetadataStore.setThemeId(
                             clientEntryId,
@@ -9087,6 +9503,10 @@ class JournalMainActivity : FragmentActivity() {
                         clientEntryId,
                         cleaned,
                     )
+                    localMetadataStore.clearBodyDocument(
+                        entryId,
+                        clientEntryId,
+                    )
                 }
                 localMetadataStore.removeAttachments(
                     entryId,
@@ -9292,6 +9712,7 @@ class JournalMainActivity : FragmentActivity() {
         themeId: String = "sakura-paper",
         draftFilesJson: String = "[]",
         removedAttachmentIdsJson: String = "[]",
+        bodyDocumentJson: String = "",
     ) {
         val editRequest = JournalEntryEditRequest.parse(
             body = body,
@@ -9340,6 +9761,7 @@ class JournalMainActivity : FragmentActivity() {
                             draftFilesJson = draftFilesJson,
                             removedAttachmentIdsJson =
                                 removedAttachmentIdsJson,
+                            bodyDocumentJson = bodyDocumentJson,
                         )
                         return@execute
                     }
@@ -9368,6 +9790,17 @@ class JournalMainActivity : FragmentActivity() {
                         existingAttachments.length(),
                         replacementPaths,
                     )
+                val normalizedDocument =
+                    if (bodyDocumentJson.isNotBlank()) {
+                        JournalDocumentDraftNormalizer.normalize(
+                            bodyDocumentJson,
+                            effectiveClientEntryId,
+                            existingAttachments.length(),
+                            replacementPaths,
+                        )
+                    } else {
+                        null
+                    }
                 localMetadataStore.removeAttachments(
                     entryId,
                     effectiveClientEntryId,
@@ -9388,6 +9821,18 @@ class JournalMainActivity : FragmentActivity() {
                         entryId,
                         clientEntryId,
                         normalizedHtml,
+                    )
+                }
+                if (normalizedDocument != null) {
+                    localMetadataStore.setBodyDocument(
+                        entryId,
+                        clientEntryId,
+                        normalizedDocument,
+                    )
+                } else {
+                    localMetadataStore.clearBodyDocument(
+                        entryId,
+                        clientEntryId,
                     )
                 }
                 localMetadataStore.setThemeId(
@@ -9428,6 +9873,7 @@ class JournalMainActivity : FragmentActivity() {
                             draftFilesJson = draftFilesJson,
                             removedAttachmentIdsJson =
                                 removedAttachmentIdsJson,
+                            bodyDocumentJson = bodyDocumentJson,
                         )
                         return@execute
                     }
@@ -9456,6 +9902,14 @@ class JournalMainActivity : FragmentActivity() {
                             effectiveClientEntryId,
                         ),
                         mode = "local-draft",
+                        expectedDocumentJson =
+                            normalizedDocument?.toString(),
+                        storedDocumentJson = localMetadataStore
+                            .bodyDocumentFor(
+                                entryId,
+                                effectiveClientEntryId,
+                            )
+                            ?.toString(),
                     )
                 } else {
                     JSONObject()
@@ -9516,6 +9970,17 @@ class JournalMainActivity : FragmentActivity() {
                 existingAttachments.length(),
                 replacementPaths,
             )
+            val normalizedDocument =
+                if (bodyDocumentJson.isNotBlank()) {
+                    JournalDocumentDraftNormalizer.normalize(
+                        bodyDocumentJson,
+                        effectiveClientEntryId,
+                        existingAttachments.length(),
+                        replacementPaths,
+                    )
+                } else {
+                    null
+                }
             if (persistedAttachments.isNotEmpty()) {
                 val localAttachments =
                     localMetadataStore.localAttachmentsFor(
@@ -9544,6 +10009,18 @@ class JournalMainActivity : FragmentActivity() {
                     entryId,
                     clientEntryId,
                     normalizedHtml,
+                )
+            }
+            if (normalizedDocument != null) {
+                localMetadataStore.setBodyDocument(
+                    entryId,
+                    clientEntryId,
+                    normalizedDocument,
+                )
+            } else {
+                localMetadataStore.clearBodyDocument(
+                    entryId,
+                    clientEntryId,
                 )
             }
             localMetadataStore.setThemeId(
@@ -9592,6 +10069,11 @@ class JournalMainActivity : FragmentActivity() {
                     clientEntryId,
                 ),
                 mode = "saved-on-phone",
+                expectedDocumentJson =
+                    normalizedDocument?.toString(),
+                storedDocumentJson = localMetadataStore
+                    .bodyDocumentFor(entryId, clientEntryId)
+                    ?.toString(),
             )
             val verified = receipt.optBoolean("verified", false)
             scheduleSafetyBackup()
@@ -9702,6 +10184,7 @@ class JournalMainActivity : FragmentActivity() {
         themeId: String,
         draftFilesJson: String,
         removedAttachmentIdsJson: String,
+        bodyDocumentJson: String = "",
     ) {
         editJournalEntry(
             entryId,
@@ -9715,6 +10198,7 @@ class JournalMainActivity : FragmentActivity() {
             themeId,
             draftFilesJson,
             removedAttachmentIdsJson,
+            bodyDocumentJson,
         )
     }
 
@@ -9726,6 +10210,8 @@ class JournalMainActivity : FragmentActivity() {
         storedHtml: String?,
         storedThemeId: String?,
         mode: String,
+        expectedDocumentJson: String? = null,
+        storedDocumentJson: String? = null,
     ): JSONObject = JournalEntrySaveReceipt.build(
         expectedBody = expectedBody,
         expectedHtml = expectedHtml,
@@ -9735,6 +10221,8 @@ class JournalMainActivity : FragmentActivity() {
         storedHtml = storedHtml,
         storedThemeId = storedThemeId?.trim().orEmpty(),
         mode = mode,
+        expectedDocumentJson = expectedDocumentJson,
+        storedDocumentJson = storedDocumentJson,
     )
 
     private fun saveEditorHtml(
@@ -9752,6 +10240,7 @@ class JournalMainActivity : FragmentActivity() {
                     bodyHtml,
                 )
             }
+            localMetadataStore.clearBodyDocument(entryId, clientEntryId)
             scheduleSafetyBackup()
             mainHandler.post {
                 emit(
@@ -13988,6 +14477,15 @@ class JournalMainActivity : FragmentActivity() {
         fun getState() = deliverState()
 
         @JavascriptInterface
+        fun beginEditingSession(payloadJson: String): String =
+            JournalEditingSessionRegistry.begin(payloadJson).toString()
+
+        @JavascriptInterface
+        fun endEditingSession(token: String) {
+            JournalEditingSessionRegistry.end(token)
+        }
+
+        @JavascriptInterface
         fun mediaGovernanceSummary(): String =
             mediaCache.governanceSummary().toString()
 
@@ -15311,6 +15809,10 @@ class JournalMainActivity : FragmentActivity() {
                     clientEntryId,
                     bodyHtml,
                 )
+                localMetadataStore.clearBodyDocument(
+                    entryId,
+                    clientEntryId,
+                )
             }
         }
 
@@ -15364,6 +15866,73 @@ class JournalMainActivity : FragmentActivity() {
                 }
             }
         }
+
+        @JavascriptInterface
+        fun shareRasterDocument(
+            fileName: String,
+            mimeType: String,
+            dataUrl: String,
+        ) {
+            mainHandler.post {
+                runCatching {
+                    this@JournalMainActivity.shareRasterDocument(
+                        fileName,
+                        mimeType,
+                        dataUrl,
+                    )
+                }.onFailure {
+                    toast(it.message ?: "Could not export this mind map.")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun pickMindMapFile(requestId: String) {
+            mainHandler.post {
+                this@JournalMainActivity.pickMindMapFile(requestId)
+            }
+        }
+
+        @JavascriptInterface
+        fun shareXMindDocument(
+            fileName: String,
+            content: String,
+        ) {
+            mainHandler.post {
+                runCatching {
+                    this@JournalMainActivity.shareXMindDocument(
+                        fileName,
+                        content,
+                    )
+                }.onFailure {
+                    toast(it.message ?: "Could not export this mind map.")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun createMindMapNodeImage(localPath: String): String =
+            runCatching {
+                val path = if (localPath.startsWith("file://")) {
+                    Uri.parse(localPath).path.orEmpty()
+                } else {
+                    localPath
+                }
+                val dataUrl = this@JournalMainActivity
+                    .createMindMapNodeImageDataUrl(File(path))
+                JSONObject()
+                    .put("dataUrl", dataUrl)
+                    .put("error", "")
+                    .toString()
+            }.getOrElse { error ->
+                JSONObject()
+                    .put("dataUrl", "")
+                    .put(
+                        "error",
+                        error.message ?: "Could not prepare this photo.",
+                    )
+                    .toString()
+            }
 
         @JavascriptInterface
         fun downloadTextDocument(
@@ -15495,6 +16064,37 @@ class JournalMainActivity : FragmentActivity() {
                 themeId,
                 draftFilesJson,
                 removedAttachmentIdsJson,
+            )
+        }
+
+        @JavascriptInterface
+        fun editJournalEntryHtmlDocument(
+            entryId: String,
+            clientEntryId: String,
+            localPending: Boolean,
+            body: String,
+            bodyHtml: String,
+            tagsJson: String,
+            expectedRevision: String,
+            requestId: String,
+            themeId: String,
+            draftFilesJson: String,
+            removedAttachmentIdsJson: String,
+            bodyDocumentJson: String,
+        ) {
+            this@JournalMainActivity.editJournalEntryHtml(
+                entryId,
+                clientEntryId,
+                localPending,
+                body,
+                bodyHtml,
+                tagsJson,
+                expectedRevision,
+                requestId,
+                themeId,
+                draftFilesJson,
+                removedAttachmentIdsJson,
+                bodyDocumentJson,
             )
         }
 
@@ -16413,6 +17013,14 @@ class JournalMainActivity : FragmentActivity() {
             val memoryRecallAudit = runCatching {
                 yingSessionStore.recallAudit(6)
             }.getOrDefault(JSONArray())
+            val memoryConsolidation = runCatching {
+                yingPersonalContextStore.consolidationStatus()
+            }.getOrDefault(
+                JSONObject()
+                    .put("status", "none")
+                    .put("canUndo", false)
+                    .put("operationCount", 0),
+            )
             return JSONObject()
                 .put("workspace", workspace)
                 .put("skills", skills)
@@ -16438,6 +17046,7 @@ class JournalMainActivity : FragmentActivity() {
                 .put("memories", memories)
                 .put("memoryProposals", memoryProposals)
                 .put("memoryCuration", memoryCuration)
+                .put("memoryConsolidation", memoryConsolidation)
                 .put("memoryRecallAudit", memoryRecallAudit)
                 .put("mcp", mcp)
                 .put("ima", yingImaClient.status())
@@ -16796,6 +17405,48 @@ class JournalMainActivity : FragmentActivity() {
                 scheduleSafetyBackup()
                 true
             }.getOrDefault(false)
+
+        @JavascriptInterface
+        fun previewYingMemoryConsolidation(): String = runCatching {
+            yingPersonalContextStore.previewConsolidation().toString()
+        }.getOrElse {
+            JSONObject()
+                .put("error", "Memory consolidation preview failed.")
+                .toString()
+        }
+
+        @JavascriptInterface
+        fun applyYingMemoryConsolidation(requestJson: String): String =
+            runCatching {
+                val result = yingPersonalContextStore
+                    .applyConsolidation(JSONObject(requestJson))
+                if (result.optBoolean("ok", false)) {
+                    scheduleSafetyBackup()
+                }
+                result.toString()
+            }.getOrElse {
+                JSONObject()
+                    .put("ok", false)
+                    .put(
+                        "error",
+                        "Memory consolidation could not be applied.",
+                    )
+                    .toString()
+            }
+
+        @JavascriptInterface
+        fun undoYingMemoryConsolidation(): String = runCatching {
+            val result = yingPersonalContextStore.undoConsolidation()
+            if (result.optBoolean("ok", false)) {
+                scheduleSafetyBackup()
+            }
+            result.toString()
+        }.getOrElse {
+            JSONObject()
+                .put("ok", false)
+                .put("error", "Memory consolidation undo failed.")
+                .toString()
+        }
 
         @JavascriptInterface
         fun addYingMemory(
@@ -17461,6 +18112,29 @@ class JournalMainActivity : FragmentActivity() {
         }
 
         @JavascriptInterface
+        fun submitEditorEntryHtmlDocument(
+            body: String,
+            bodyHtml: String,
+            tagsJson: String,
+            draftFilesJson: String,
+            requestId: String,
+            themeId: String,
+            bodyDocumentJson: String,
+        ) {
+            mainHandler.post {
+                this@JournalMainActivity.submitEditorEntryHtml(
+                    body,
+                    bodyHtml,
+                    tagsJson,
+                    draftFilesJson,
+                    requestId,
+                    themeId,
+                    bodyDocumentJson,
+                )
+            }
+        }
+
+        @JavascriptInterface
         fun understandJournalEntry(
             entryId: String,
             cloud: Boolean,
@@ -17858,6 +18532,7 @@ class JournalMainActivity : FragmentActivity() {
         private const val REQUEST_STYLE_REFERENCE = 54
         private const val REQUEST_PORTABLE_IMPORT = 55
         private const val REQUEST_IMPORT_FOLDER = 56
+        private const val REQUEST_MIND_MAP_IMPORT = 57
         private const val APP_LOCK_GRACE_MS = 30_000L
         private const val AUTO_MEMORY_REVIEW_INTERVAL_MS =
             24L * 60L * 60L * 1_000L

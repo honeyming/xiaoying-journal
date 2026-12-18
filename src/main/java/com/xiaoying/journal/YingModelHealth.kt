@@ -180,6 +180,7 @@ class YingModelHealthChecker(
                 structuredMessages(),
                 maxTokens = 192,
                 temperature = 0.0,
+                structuredOutput = true,
             ).content
             val parsed = parseJson(reply)
             require(
@@ -222,6 +223,7 @@ class YingModelHealthChecker(
                     toolMessages(),
                     maxTokens = 192,
                     temperature = 0.0,
+                    structuredOutput = true,
                 ).content
                 val decision = try {
                     YingProtocol.parseDecision(reply)

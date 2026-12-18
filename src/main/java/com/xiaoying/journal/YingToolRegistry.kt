@@ -622,6 +622,29 @@ object YingToolRegistry {
                 ),
             ),
         ),
+        "memory_consolidation_preview" to YingToolSpec(
+            YingToolEffect.READ,
+            emptyMap(),
+        ),
+        "memory_consolidation_status" to YingToolSpec(
+            YingToolEffect.READ,
+            emptyMap(),
+        ),
+        "memory_consolidation_apply" to YingToolSpec(
+            YingToolEffect.DANGEROUS,
+            mapOf(
+                "watermark" to YingArgumentSpec(
+                    YingArgumentType.STRING,
+                ),
+                "merges" to YingArgumentSpec(
+                    YingArgumentType.ARRAY,
+                ),
+            ),
+        ),
+        "memory_consolidation_undo" to YingToolSpec(
+            YingToolEffect.ARTIFACT,
+            emptyMap(),
+        ),
         "memory_remember" to YingToolSpec(
             YingToolEffect.ARTIFACT,
             mapOf(

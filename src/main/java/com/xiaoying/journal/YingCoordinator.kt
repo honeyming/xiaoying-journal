@@ -1461,9 +1461,10 @@ class YingCoordinator(
                 name = endpoint.provider,
                 request = { messages, maxTokens ->
                     client.request(
-                        endpoint,
-                        messages,
-                        maxTokens,
+                        endpoint = endpoint,
+                        messages = messages,
+                        maxTokens = maxTokens,
+                        structuredOutput = true,
                     ) { cancelled.contains(requestId) }
                 },
                 capabilities = endpoint.capabilities,

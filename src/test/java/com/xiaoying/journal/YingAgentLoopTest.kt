@@ -241,6 +241,68 @@ class YingAgentLoopTest {
     }
 
     @Test
+    fun retriesProseAndMissingKindUntilTheModelReturnsAValidDecision() {
+        var calls = 0
+        val corrections = mutableListOf<String>()
+        val replies = ArrayDeque(
+            listOf(
+                "I can help with that.",
+                """{"message":"Forgot the kind"}""",
+                """{"kind":"answer","message":"Recovered"}""",
+            ),
+        )
+        val loop = YingAgentLoop(
+            model = { messages, _ ->
+                calls += 1
+                if (calls > 1) {
+                    corrections += messages
+                        .getJSONObject(messages.length() - 1)
+                        .getString("content")
+                }
+                turn(
+                    replies.removeFirst(),
+                    provider = "Gemini Nano",
+                )
+            },
+            readTool = { _, _ -> JSONObject() },
+        )
+
+        val result = loop.run(
+            JSONObject().put("prompt", "Say hello"),
+            JSONObject(),
+        )
+
+        assertEquals("answer", result.kind)
+        assertEquals("Recovered", result.message)
+        assertEquals(3, calls)
+        assertTrue(corrections[0].contains("no JSON decision"))
+        assertTrue(corrections[1].contains("without kind"))
+        assertTrue(corrections[1].contains("""{"kind":"answer""""))
+    }
+
+    @Test
+    fun stopsWithAFormatErrorAfterDecisionRetriesAreExhausted() {
+        var calls = 0
+        val loop = YingAgentLoop(
+            model = { _, _ ->
+                calls += 1
+                turn("Plain prose instead of JSON.")
+            },
+            readTool = { _, _ -> JSONObject() },
+        )
+
+        val result = loop.run(
+            JSONObject().put("prompt", "Say hello"),
+            JSONObject(),
+        )
+
+        assertEquals("error", result.kind)
+        assertTrue(result.message.contains("valid structured response"))
+        assertFalse(result.message.contains("Online AI is unavailable"))
+        assertEquals(4, calls)
+    }
+
+    @Test
     fun returnsKnowledgeCitationsFromToolReads() {
         val decisions = ArrayDeque(
             listOf(

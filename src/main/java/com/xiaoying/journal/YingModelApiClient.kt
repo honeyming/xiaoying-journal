@@ -69,22 +69,32 @@ object YingModelProtocolAdapter {
         messages: JSONArray,
         maxTokens: Int,
         temperature: Double = 0.15,
+        structuredOutput: Boolean = false,
     ): YingPreparedRequest {
         val views = messageViews(messages)
         val vision = JournalModelCapability.VISION in
             endpoint.capabilities
+        val jsonOutput = structuredOutput &&
+            JournalModelCapability.STRUCTURED_OUTPUT in endpoint.capabilities
         val usable = views.map { message ->
             if (vision) message else message.copy(images = emptyList())
         }
         val body = when (endpoint.protocol) {
             JournalModelProtocol.OPENAI_CHAT ->
-                openAiChatBody(endpoint, usable, maxTokens, temperature)
+                openAiChatBody(
+                    endpoint,
+                    usable,
+                    maxTokens,
+                    temperature,
+                    jsonOutput,
+                )
             JournalModelProtocol.OPENAI_RESPONSES ->
                 openAiResponsesBody(
                     endpoint,
                     usable,
                     maxTokens,
                     temperature,
+                    jsonOutput,
                 )
             JournalModelProtocol.ANTHROPIC_MESSAGES ->
                 anthropicBody(
@@ -94,7 +104,13 @@ object YingModelProtocolAdapter {
                     temperature,
                 )
             JournalModelProtocol.GEMINI_GENERATE_CONTENT ->
-                geminiBody(endpoint, usable, maxTokens, temperature)
+                geminiBody(
+                    endpoint,
+                    usable,
+                    maxTokens,
+                    temperature,
+                    jsonOutput,
+                )
         }
         val headers = linkedMapOf(
             "Content-Type" to "application/json; charset=utf-8",
@@ -174,6 +190,7 @@ object YingModelProtocolAdapter {
         messages: List<MessageView>,
         maxTokens: Int,
         temperature: Double,
+        jsonOutput: Boolean,
     ): JSONObject = JSONObject()
         .put("model", endpoint.model)
         .put("stream", false)
@@ -237,6 +254,12 @@ object YingModelProtocolAdapter {
                     JSONObject().put("type", "disabled"),
                 )
             }
+            if (jsonOutput) {
+                put(
+                    "response_format",
+                    JSONObject().put("type", "json_object"),
+                )
+            }
         }
 
     private fun openAiResponsesBody(
@@ -244,6 +267,7 @@ object YingModelProtocolAdapter {
         messages: List<MessageView>,
         maxTokens: Int,
         temperature: Double,
+        jsonOutput: Boolean,
     ): JSONObject {
         val instructions = messages
             .filter { it.role == "system" }
@@ -294,6 +318,17 @@ object YingModelProtocolAdapter {
             )
             .put("instructions", instructions)
             .put("input", input)
+            .apply {
+                if (jsonOutput) {
+                    put(
+                        "text",
+                        JSONObject().put(
+                            "format",
+                            JSONObject().put("type", "json_object"),
+                        ),
+                    )
+                }
+            }
     }
 
     private fun anthropicBody(
@@ -380,6 +415,7 @@ object YingModelProtocolAdapter {
         messages: List<MessageView>,
         maxTokens: Int,
         temperature: Double,
+        jsonOutput: Boolean,
     ): JSONObject {
         val system = messages
             .filter { it.role == "system" }
@@ -405,6 +441,17 @@ object YingModelProtocolAdapter {
                 )
             }
         }
+        val generationConfig = JSONObject()
+            .put("temperature", temperature)
+            .put(
+                "maxOutputTokens",
+                maxTokens.coerceIn(128, endpoint.maxOutput),
+            )
+            .apply {
+                if (jsonOutput) {
+                    put("responseMimeType", "application/json")
+                }
+            }
         return JSONObject()
             .put(
                 "systemInstruction",
@@ -414,15 +461,7 @@ object YingModelProtocolAdapter {
                 ),
             )
             .put("contents", contents)
-            .put(
-                "generationConfig",
-                JSONObject()
-                    .put("temperature", temperature)
-                    .put(
-                        "maxOutputTokens",
-                        maxTokens.coerceIn(128, endpoint.maxOutput),
-                    ),
-            )
+            .put("generationConfig", generationConfig)
     }
 
     private fun geminiImage(value: String): JSONObject {
@@ -699,6 +738,7 @@ class YingModelApiClient(
         messages: JSONArray,
         maxTokens: Int,
         temperature: Double = 0.15,
+        structuredOutput: Boolean = false,
         isCancelled: () -> Boolean = { false },
     ): YingModelReply {
         val prepared = YingModelProtocolAdapter.prepare(
@@ -706,6 +746,7 @@ class YingModelApiClient(
             messages,
             maxTokens,
             temperature,
+            structuredOutput,
         )
         val result = transport.execute(prepared, isCancelled)
         if (result.status !in 200..299) {

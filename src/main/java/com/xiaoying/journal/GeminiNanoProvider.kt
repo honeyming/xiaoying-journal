@@ -180,6 +180,8 @@ class GeminiNanoProvider : YingLocalModel {
             Every decision must include a non-empty message. For a writing
             request, put the complete requested text in answer.message or
             final.message when no tool is needed.
+            Minimal valid example:
+            {"kind":"answer","message":"Your answer here"}
             Never return markdown fences or prose outside the JSON object.
         """.trimIndent()
         val combinedBudget = (

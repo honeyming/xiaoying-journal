@@ -102,6 +102,75 @@ class YingModelProtocolAdapterTest {
     }
 
     @Test
+    fun enablesNativeJsonModeForStructuredYingRequests() {
+        val chat = YingModelProtocolAdapter.prepare(
+            endpoint(JournalModelProtocol.OPENAI_CHAT),
+            messages,
+            1_000,
+            structuredOutput = true,
+        )
+        val responses = YingModelProtocolAdapter.prepare(
+            endpoint(JournalModelProtocol.OPENAI_RESPONSES),
+            messages,
+            1_000,
+            structuredOutput = true,
+        )
+        val gemini = YingModelProtocolAdapter.prepare(
+            endpoint(JournalModelProtocol.GEMINI_GENERATE_CONTENT),
+            messages,
+            1_000,
+            structuredOutput = true,
+        )
+        val anthropic = YingModelProtocolAdapter.prepare(
+            endpoint(JournalModelProtocol.ANTHROPIC_MESSAGES),
+            messages,
+            1_000,
+            structuredOutput = true,
+        )
+
+        assertEquals(
+            "json_object",
+            chat.body.getJSONObject("response_format").getString("type"),
+        )
+        assertEquals(
+            "json_object",
+            responses.body.getJSONObject("text")
+                .getJSONObject("format")
+                .getString("type"),
+        )
+        assertEquals(
+            "application/json",
+            gemini.body.getJSONObject("generationConfig")
+                .getString("responseMimeType"),
+        )
+        assertFalse(anthropic.body.has("response_format"))
+    }
+
+    @Test
+    fun leavesNonYingRequestsAndUndeclaredProfilesInPlainTextMode() {
+        val plain = YingModelProtocolAdapter.prepare(
+            endpoint(JournalModelProtocol.OPENAI_CHAT),
+            messages,
+            1_000,
+        )
+        val undeclared = YingModelProtocolAdapter.prepare(
+            endpoint(
+                JournalModelProtocol.GEMINI_GENERATE_CONTENT,
+                capabilities = setOf(JournalModelCapability.VISION),
+            ),
+            messages,
+            1_000,
+            structuredOutput = true,
+        )
+
+        assertFalse(plain.body.has("response_format"))
+        assertFalse(
+            undeclared.body.getJSONObject("generationConfig")
+                .has("responseMimeType"),
+        )
+    }
+
+    @Test
     fun omitsImagesWhenVisionIsNotDeclared() {
         val withImage = JSONArray().put(
             JSONObject()

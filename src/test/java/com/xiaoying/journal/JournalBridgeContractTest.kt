@@ -39,6 +39,9 @@ class JournalBridgeContractTest {
             "isEditorDraftDiscarded",
             "copyWechatRichHtml",
             "getTimelineLatencyMetrics",
+            "pickMindMapFile",
+            "shareXMindDocument",
+            "createMindMapNodeImage",
         ).forEach { name ->
             assertTrue("Missing bridge method: $name", name in methods)
         }

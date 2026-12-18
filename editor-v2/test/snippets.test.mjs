@@ -26,6 +26,7 @@ test("exposes the deduplicated HTML element library", () => {
       "table",
       "table-3x3",
       "table-4x3",
+      "mind-map",
       "divider",
       "quote-card",
       "callout",

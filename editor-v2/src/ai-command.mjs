@@ -3,6 +3,9 @@ import {
   addedProtectedFacts,
   missingProtectedFacts,
 } from "./editorial-quality.mjs";
+import {
+  normalizeMindMap,
+} from "./mind-map.mjs";
 
 const MAX_OPERATIONS = 24;
 const BLOCK_TYPES = new Set([
@@ -84,6 +87,25 @@ const ALLOWED_KEYS = {
     "designIntent",
   ]),
   remove_page_format: new Set(["op"]),
+  insert_mind_map: new Set([
+    "op",
+    "afterBlockId",
+    "title",
+    "outline",
+  ]),
+  replace_mind_map: new Set([
+    "op",
+    "blockId",
+    "title",
+    "outline",
+    "allowFactChanges",
+  ]),
+  expand_mind_map: new Set([
+    "op",
+    "blockId",
+    "nodeId",
+    "items",
+  ]),
   set_block_type: new Set(["op", "blockId", "type"]),
   set_component_role: new Set(["op", "blockId", "role"]),
   insert_component: new Set([
@@ -157,10 +179,206 @@ function cleanPatchText(value, limit) {
     .slice(0, limit);
 }
 
+function cleanMindMapOutline(value) {
+  const outline = String(value ?? "")
+    .replace(/\r\n?/g, "\n")
+    .trim();
+  if (!outline) return "";
+  if (outline.length > 30_000) return null;
+  return outline;
+}
+
+function mindMapHasNode(root, id) {
+  if (!root || !id) return false;
+  if (root.id === id) return true;
+  return (root.children || []).some((child) =>
+    mindMapHasNode(child, id),
+  );
+}
+
 function cleanIndex(value, fallback = null) {
   if (value === undefined || value === null || value === "") return fallback;
   const number = Number(value);
   return Number.isInteger(number) && number >= 0 ? number : null;
+}
+
+const MATCH_PUNCTUATION = new Map([
+  ["\u2018", "'"],
+  ["\u2019", "'"],
+  ["\u201a", "'"],
+  ["\u201b", "'"],
+  ["\u2032", "'"],
+  ["\u201c", '"'],
+  ["\u201d", '"'],
+  ["\u201e", '"'],
+  ["\u201f", '"'],
+  ["\u2033", '"'],
+  ["\u2010", "-"],
+  ["\u2011", "-"],
+  ["\u2012", "-"],
+  ["\u2013", "-"],
+  ["\u2014", "-"],
+  ["\u2015", "-"],
+  ["\u2212", "-"],
+  ["\uff0c", ","],
+  ["\u3002", "."],
+  ["\uff01", "!"],
+  ["\uff1f", "?"],
+  ["\uff1a", ":"],
+  ["\uff1b", ";"],
+  ["\uff08", "("],
+  ["\uff09", ")"],
+  ["\u3010", "["],
+  ["\u3011", "]"],
+  ["\u3001", ","],
+  ["\uff5e", "~"],
+]);
+
+function analyzeMatchText(value) {
+  const source = String(value ?? "");
+  const units = [];
+  function emit(canonical, raw, start, end) {
+    const characters = Array.from(canonical);
+    characters.forEach((character, index) => {
+      units.push({
+        canonical: character,
+        raw: index === 0 ? raw : "",
+        start,
+        end,
+      });
+    });
+  }
+  let index = 0;
+  while (index < source.length) {
+    const codePoint = source.codePointAt(index);
+    const character = String.fromCodePoint(codePoint);
+    const next = index + character.length;
+    if (/\s/u.test(character)) {
+      let end = next;
+      while (end < source.length) {
+        const nextCharacter = String.fromCodePoint(
+          source.codePointAt(end),
+        );
+        if (!/\s/u.test(nextCharacter)) break;
+        end += nextCharacter.length;
+      }
+      emit(" ", source.slice(index, end), index, end);
+      index = end;
+      continue;
+    }
+    if (
+      character === "\u200b" ||
+      character === "\u200c" ||
+      character === "\u200d" ||
+      character === "\ufeff"
+    ) {
+      index = next;
+      continue;
+    }
+    if (character === "\u2026" || character === "\u22ef") {
+      let end = next;
+      while (end < source.length) {
+        const nextCharacter = String.fromCodePoint(
+          source.codePointAt(end),
+        );
+        if (
+          nextCharacter !== "\u2026" &&
+          nextCharacter !== "\u22ef"
+        ) {
+          break;
+        }
+        end += nextCharacter.length;
+      }
+      emit("...", source.slice(index, end), index, end);
+      index = end;
+      continue;
+    }
+    emit(
+      MATCH_PUNCTUATION.get(character) ||
+        character.toLowerCase(),
+      character,
+      index,
+      next,
+    );
+    index = next;
+  }
+  return {
+    canonical: units.map((unit) => unit.canonical).join(""),
+    units,
+  };
+}
+
+function normalizedMatchRange(currentText, findText) {
+  const haystack = analyzeMatchText(currentText);
+  const needle = analyzeMatchText(findText);
+  if (!needle.canonical) {
+    return { ok: false, ambiguous: false, error: "empty" };
+  }
+  const first = haystack.canonical.indexOf(needle.canonical);
+  if (first < 0) {
+    return { ok: false, ambiguous: false, error: "missing" };
+  }
+  if (
+    haystack.canonical.indexOf(
+      needle.canonical,
+      first + needle.canonical.length,
+    ) >= 0
+  ) {
+    return { ok: false, ambiguous: true, error: "ambiguous" };
+  }
+  const startUnit = haystack.units[first];
+  const endUnit =
+    haystack.units[first + needle.canonical.length - 1];
+  return {
+    ok: true,
+    from: startUnit.start,
+    to: endUnit.end,
+  };
+}
+
+function preserveOriginalStyle(originalText, replacementText) {
+  const original = analyzeMatchText(originalText);
+  const replacement = analyzeMatchText(replacementText);
+  if (!original.units.length || !replacement.units.length) {
+    return replacementText;
+  }
+  if (original.units.length === replacement.units.length) {
+    return replacement.units
+      .map((unit, index) => {
+        const originalUnit = original.units[index];
+        if (
+          unit.canonical === originalUnit.canonical &&
+          (unit.raw || originalUnit.raw) &&
+          unit.raw !== originalUnit.raw
+        ) {
+          return originalUnit.raw;
+        }
+        return unit.raw;
+      })
+      .join("");
+  }
+  const units = replacement.units.map((unit) => ({ ...unit }));
+  const punctuation = (unit) =>
+    !!unit &&
+    !!unit.raw &&
+    !/[\p{L}\p{N}]/u.test(unit.canonical);
+  if (
+    punctuation(units[0]) &&
+    punctuation(original.units[0]) &&
+    units[0].canonical === original.units[0].canonical
+  ) {
+    units[0].raw = original.units[0].raw;
+  }
+  const last = units.length - 1;
+  if (
+    punctuation(units[last]) &&
+    punctuation(original.units[original.units.length - 1]) &&
+    units[last].canonical ===
+      original.units[original.units.length - 1].canonical
+  ) {
+    units[last].raw = original.units[original.units.length - 1].raw;
+  }
+  return units.map((unit) => unit.raw).join("");
 }
 
 function blockMap(snapshot) {
@@ -343,6 +561,109 @@ function normalizeOperation(operation, snapshot, blocks) {
     return {
       ok: true,
       value: { op, templateId, colorMode, designIntent },
+    };
+  }
+
+  if (op === "insert_mind_map") {
+    const afterBlockId = cleanText(operation.afterBlockId, 80);
+    if (afterBlockId) {
+      const anchor = requireBlock(blocks, afterBlockId);
+      if (!anchor.ok) return failure(anchor.error);
+    } else if (blocks.size > 0) {
+      return failure(
+        "insert_mind_map requires afterBlockId when the post has blocks.",
+      );
+    }
+    const title = cleanText(operation.title, 160);
+    const outline = cleanMindMapOutline(operation.outline);
+    if (!title) return failure("insert_mind_map requires a title.");
+    if (!outline) {
+      return failure(
+        outline === null
+          ? "Mind-map outline is too long."
+          : "insert_mind_map requires an indented outline.",
+      );
+    }
+    return {
+      ok: true,
+      value: {
+        op,
+        afterBlockId,
+        title,
+        outline,
+      },
+    };
+  }
+
+  if (op === "replace_mind_map") {
+    const target = requireBlock(blocks, operation.blockId);
+    if (!target.ok) return failure(target.error);
+    if (target.block.type !== "mindMap") {
+      return failure("The selected block is not a mind map.");
+    }
+    const title = cleanText(
+      operation.title || target.block.mindMapTitle || "思维导图",
+      160,
+    );
+    const outline = cleanMindMapOutline(operation.outline);
+    if (!title) return failure("replace_mind_map requires a title.");
+    if (!outline) {
+      return failure(
+        outline === null
+          ? "Mind-map outline is too long."
+          : "replace_mind_map requires an indented outline.",
+      );
+    }
+    return {
+      ok: true,
+      value: {
+        op,
+        blockId: target.id,
+        title,
+        outline,
+        ...(operation.allowFactChanges === true
+          ? { allowFactChanges: true }
+          : {}),
+      },
+    };
+  }
+
+  if (op === "expand_mind_map") {
+    const target = requireBlock(blocks, operation.blockId);
+    if (!target.ok) return failure(target.error);
+    if (target.block.type !== "mindMap") {
+      return failure("The selected block is not a mind map.");
+    }
+    const tree = normalizeMindMap(target.block.mindMap);
+    const nodeId = cleanText(operation.nodeId, 80);
+    if (!mindMapHasNode(tree.root, nodeId)) {
+      return failure(
+        `Mind-map topic ${nodeId || "(empty)"} is not part of this map.`,
+      );
+    }
+    if (
+      !Array.isArray(operation.items) ||
+      operation.items.length < 1 ||
+      operation.items.length > 7
+    ) {
+      return failure(
+        "expand_mind_map requires between 1 and 7 subtopics.",
+      );
+    }
+    const items = operation.items.map((item) =>
+      cleanText(item, 500)
+    );
+    if (items.some((item) => !item)) {
+      return failure("Mind-map subtopics cannot be empty.");
+    }
+    return {
+      ok: true,
+      value: {
+        op,
+        blockId: target.id,
+        nodeId,
+        items,
+      },
     };
   }
 
@@ -633,22 +954,32 @@ function normalizeOperation(operation, snapshot, blocks) {
       return failure("The selected text range is outside this block.");
     }
     const currentText = String(target.block.text || "");
+    let normalizedMatch = false;
     if (hasFind) {
       const first = currentText.indexOf(find);
       if (first < 0) {
-        return failure(
-          `replace_text find was not found in block ${target.id}.`,
-        );
+        const loose = normalizedMatchRange(currentText, find);
+        if (!loose.ok) {
+          return failure(
+            loose.ambiguous
+              ? `replace_text find matches more than once in block ${target.id}; include more surrounding text.`
+              : `replace_text find was not found in block ${target.id}.`,
+          );
+        }
+        from = loose.from;
+        to = loose.to;
+        normalizedMatch = true;
+      } else {
+        if (currentText.indexOf(find, first + 1) >= 0) {
+          return failure(
+            `replace_text find matches more than once in block ${target.id}; include more surrounding text.`,
+          );
+        }
+        from = first;
+        to = first + find.length;
       }
-      if (currentText.indexOf(find, first + 1) >= 0) {
-        return failure(
-          `replace_text find matches more than once in block ${target.id}; include more surrounding text.`,
-        );
-      }
-      from = first;
-      to = first + find.length;
     }
-    const text =
+    const replacement =
       hasFind || from !== null
         ? cleanPatchText(operation.text, 8_000)
         : cleanText(operation.text, 8_000);
@@ -656,6 +987,10 @@ function normalizeOperation(operation, snapshot, blocks) {
       from === null
         ? currentText
         : currentText.slice(from, to);
+    const text =
+      normalizedMatch && from !== null
+        ? preserveOriginalStyle(protectedSource, replacement)
+        : replacement;
     const nextText =
       from === null
         ? text

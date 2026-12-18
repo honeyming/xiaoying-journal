@@ -114,7 +114,10 @@ object YingExperienceTaskClassifier {
     }
 }
 
-class YingPersonalContextStore(root: File) {
+class YingPersonalContextStore(
+    root: File,
+    private val encoderProvider: () -> SemanticTextEncoder? = { null },
+) {
     private val directory = File(root, "personal").apply { mkdirs() }
     private val identityFile = File(directory, "identity.md")
     private val profileFile = File(directory, "profile.md")
@@ -122,6 +125,14 @@ class YingPersonalContextStore(root: File) {
     private val experienceRulesFile = File(directory, "experience-rules.json")
     private val memoriesFile = File(directory, "memories.json")
     private val memoriesMarkdownFile = File(directory, "memories.md")
+    private val consolidationFile = File(
+        directory,
+        "memory-consolidation.json",
+    )
+    private val semanticIndex = SemanticVectorIndex(
+        File(directory, "memory-vectors.json"),
+        PhoneSemanticRag.MODEL_ID,
+    )
     private val lock = Any()
 
     init {
@@ -897,99 +908,155 @@ class YingPersonalContextStore(root: File) {
         includeHistory: Boolean = false,
         includeProfile: Boolean = false,
         excerptLimit: Int = MAX_MEMORY_CHARS,
+        totalBudgetChars: Int = 0,
         nowMillis: Long = System.currentTimeMillis(),
     ): JSONObject {
         val cleanQuery = query.trim()
         val terms = memoryTerms(cleanQuery)
         val cleanScope = scope.trim().lowercase()
+        val encoder = encoderProvider()
         synchronized(lock) {
             val allMemories = readMemories()
             val now = nowMillis
-            val ranked = if (terms.isEmpty()) {
+            val eligibleMemories = allMemories.filter {
+                val lifecycle = lifecycleOf(it, now)
+                it.status == "confirmed" &&
+                    (
+                        cleanScope.isBlank() ||
+                            it.scope == cleanScope
+                        ) &&
+                    (
+                        lifecycle in CURRENT_MEMORY_LIFECYCLES ||
+                            (
+                                includeHistory &&
+                                    lifecycle == LIFECYCLE_EXPIRED
+                                )
+                        ) &&
+                    (
+                        includeProfile ||
+                            it.memoryType != MEMORY_TYPE_PROFILE
+                        )
+            }
+            val semanticScores = if (
+                cleanQuery.isNotBlank() && encoder != null
+            ) {
+                runCatching {
+                    val queryVector = encoder.encodeQuery(cleanQuery)
+                        ?: return@runCatching emptyMap<String, Double>()
+                    semanticIndex.scores(
+                        queryVector,
+                        allMemories
+                            .filter { it.status == "confirmed" }
+                            .map {
+                                SemanticDocument(
+                                    id = it.id,
+                                    text = memorySemanticText(it),
+                                )
+                            },
+                        encoder,
+                    )
+                }.getOrDefault(emptyMap())
+            } else {
+                emptyMap<String, Double>()
+            }
+            val semanticAvailable =
+                encoder != null && semanticScores.isNotEmpty()
+            val candidates = if (cleanQuery.isBlank()) {
                 emptyList()
             } else {
-                val candidates = allMemories
-                    .filter {
-                        val lifecycle = lifecycleOf(it, now)
-                        it.status == "confirmed" &&
-                            (
-                                cleanScope.isBlank() ||
-                                    it.scope == cleanScope
-                                ) &&
-                            (
-                                lifecycle in CURRENT_MEMORY_LIFECYCLES ||
-                                    (
-                                        includeHistory &&
-                                            lifecycle == LIFECYCLE_EXPIRED
-                                        )
-                                ) &&
-                            (
-                                includeProfile ||
-                                    it.memoryType != MEMORY_TYPE_PROFILE
-                                )
+                eligibleMemories.mapNotNull { memory ->
+                    val haystack = (
+                        memory.text + " " + memory.category + " " +
+                            memory.memoryType
+                        ).lowercase()
+                    val matched = terms.filter(haystack::contains)
+                    val lexical =
+                        matched.sumOf { maxOf(1, it.length) }
+                    val minimumMatches =
+                        if (terms.size >= 4) 2 else 1
+                    val lexicalEligible =
+                        matched.size >= minimumMatches &&
+                            lexical >= MIN_MEMORY_MATCH_SCORE
+                    val semantic = (
+                        semanticScores[memory.id] ?: 0.0
+                        ).coerceAtLeast(0.0)
+                    val semanticEligible =
+                        semantic >=
+                            YingMemoryRetrievalV3.MIN_SEMANTIC_SCORE
+                    if (!lexicalEligible && !semanticEligible) {
+                        null
+                    } else {
+                        YingMemoryRetrievalInput(
+                            memory = memory,
+                            lifecycle = lifecycleOf(memory, now),
+                            lexicalScore =
+                                if (lexicalEligible) {
+                                    lexical.toDouble()
+                                } else {
+                                    0.0
+                                },
+                            matchedTerms = matched.size,
+                            semanticScore =
+                                if (semanticEligible) semantic else 0.0,
+                        )
                     }
-                    .mapNotNull { memory ->
-                        val haystack = (
-                            memory.text + " " + memory.category + " " +
-                                memory.memoryType
-                            ).lowercase()
-                        val matched = terms.filter(haystack::contains)
-                        val lexical =
-                            matched.sumOf { maxOf(1, it.length) }
-                        val minimumMatches =
-                            if (terms.size >= 4) 2 else 1
-                        if (
-                            matched.size < minimumMatches ||
-                            lexical < MIN_MEMORY_MATCH_SCORE
-                        ) {
-                            null
-                        } else {
-                            val anchor = maxOf(
-                                memory.lastUsedAt,
-                                memory.updatedAt,
-                                memory.createdAt,
-                            )
-                            val ageDays = (
-                                (now - anchor).coerceAtLeast(0L) /
-                                    MILLIS_PER_DAY
-                                )
-                            val recencyWindow =
-                                if (memory.lastUsedAt > 0) 30.0 else 180.0
-                            val recency = 1.0 /
-                                (1.0 + ageDays / recencyWindow)
-                            val usage =
-                                kotlin.math.ln(1.0 + memory.useCount)
-                            val score = lexical.toDouble() +
-                                memory.importance * 0.35 +
-                                recency * 0.4 +
-                                usage * 0.25
-                            MemoryRanking(
-                                memory,
-                                score,
-                                lifecycleOf(memory, now),
-                            )
-                        }
-                    }
-                    .sortedWith(
-                        compareByDescending<MemoryRanking> {
-                            it.lifecycle in CURRENT_MEMORY_LIFECYCLES
-                        }.thenByDescending { it.score }
-                            .thenByDescending { it.memory.importance }
-                            .thenByDescending { it.memory.updatedAt },
-                    )
-                val bestScore = candidates.firstOrNull()?.score ?: 0.0
-                candidates
-                    .filter {
-                        it.score >=
-                            bestScore * MIN_RELATIVE_MEMORY_SCORE
-                    }
-                    .take(limit.coerceIn(1, 12))
-            }
-            val currentRankedIds = ranked
-                .filter {
-                    it.lifecycle in CURRENT_MEMORY_LIFECYCLES
                 }
-                .map { it.memory.id }
+            }
+            val bestLexical = candidates.maxOfOrNull {
+                it.lexicalScore
+            } ?: 0.0
+            val lexicalFloor =
+                bestLexical * MIN_RELATIVE_MEMORY_SCORE
+            val routedCandidates = candidates.map { candidate ->
+                if (
+                    candidate.lexicalScore > 0.0 &&
+                    candidate.lexicalScore < lexicalFloor
+                ) {
+                    candidate.copy(lexicalScore = 0.0)
+                } else {
+                    candidate
+                }
+            }.filter {
+                it.lexicalScore > 0.0 ||
+                    it.semanticScore >=
+                    YingMemoryRetrievalV3.MIN_SEMANTIC_SCORE
+            }
+            val ranked = if (routedCandidates.isEmpty()) {
+                emptyList()
+            } else {
+                YingMemoryRetrievalV3.rank(
+                    routedCandidates,
+                    now,
+                ).take(limit.coerceIn(1, 12))
+            }
+            val perExcerptLimit = excerptLimit.coerceIn(
+                MIN_MEMORY_EXCERPT_CHARS,
+                MAX_MEMORY_CHARS,
+            )
+            val totalLimit = if (totalBudgetChars > 0) {
+                totalBudgetChars.coerceAtLeast(
+                    MIN_MEMORY_EXCERPT_CHARS,
+                )
+            } else {
+                Int.MAX_VALUE
+            }
+            var usedChars = 0
+            val delivered =
+                mutableListOf<Pair<YingMemoryRetrievalResult, String>>()
+            for (ranking in ranked) {
+                val remaining = totalLimit - usedChars
+                if (remaining < MIN_MEMORY_EXCERPT_CHARS) break
+                val excerpt = ranking.memory.text.take(
+                    minOf(perExcerptLimit, remaining),
+                )
+                delivered += ranking to excerpt
+                usedChars += excerpt.length
+            }
+            val currentRankedIds = delivered
+                .filter {
+                    it.first.lifecycle in CURRENT_MEMORY_LIFECYCLES
+                }
+                .map { it.first.memory.id }
                 .toSet()
             if (currentRankedIds.isNotEmpty()) {
                 writeMemories(
@@ -1006,14 +1073,18 @@ class YingPersonalContextStore(root: File) {
                 )
             }
             val citations = JSONArray()
-            ranked.forEachIndexed { index, ranking ->
+            delivered.forEachIndexed { index, (ranking, excerpt) ->
                 val memory = ranking.memory
-                val excerpt = memory.text.take(
-                    excerptLimit.coerceIn(
-                        MIN_MEMORY_EXCERPT_CHARS,
-                        MAX_MEMORY_CHARS,
-                    ),
-                )
+                val matchedRoute = when {
+                    ranking.lexicalScore > 0.0 &&
+                        ranking.semanticScore >=
+                        YingMemoryRetrievalV3.MIN_SEMANTIC_SCORE ->
+                        "hybrid"
+                    ranking.semanticScore >=
+                        YingMemoryRetrievalV3.MIN_SEMANTIC_SCORE ->
+                        "semantic"
+                    else -> "lexical"
+                }
                 citations.put(
                     JSONObject()
                         .put("id", "M${index + 1}")
@@ -1032,6 +1103,49 @@ class YingPersonalContextStore(root: File) {
                         .put("useCount", memory.useCount)
                         .put("via", "memory")
                         .put("importance", memory.importance)
+                        .put("retrievalScore", ranking.score)
+                        .put("matchedRoute", matchedRoute)
+                        .put("semanticScore", ranking.semanticScore)
+                        .put(
+                            "semanticRank",
+                            ranking.ranks["semantic"] ?: 0,
+                        )
+                        .put(
+                            "retrieval",
+                            JSONObject()
+                                .put("mode", YingMemoryRetrievalV3.MODE)
+                                .put("semanticAvailable", semanticAvailable)
+                                .put(
+                                    "semanticModel",
+                                    encoder?.id.orEmpty(),
+                                )
+                                .put(
+                                    "lexicalScore",
+                                    ranking.lexicalScore,
+                                )
+                                .put(
+                                    "semanticScore",
+                                    ranking.semanticScore,
+                                )
+                                .put(
+                                    "semanticRank",
+                                    ranking.ranks["semantic"] ?: 0,
+                                )
+                                .put(
+                                    "authority",
+                                    ranking.authority,
+                                )
+                                .put("recency", ranking.recency)
+                                .put("outcome", ranking.outcome)
+                                .put(
+                                    "halfLifeDays",
+                                    ranking.halfLifeDays,
+                                )
+                                .put(
+                                    "ranks",
+                                    JSONObject(ranking.ranks),
+                                ),
+                        )
                         .put("lifecycle", ranking.lifecycle)
                         .put(
                             "current",
@@ -1054,6 +1168,34 @@ class YingPersonalContextStore(root: File) {
             return JSONObject()
                 .put("query", cleanQuery)
                 .put("citations", citations)
+                .put("retrieval_mode", YingMemoryRetrievalV3.MODE)
+                .put("semantic_available", semanticAvailable)
+                .put("semantic_model", encoder?.id.orEmpty())
+                .put(
+                    "budget",
+                    JSONObject()
+                        .put("excerptLimit", perExcerptLimit)
+                        .put(
+                            "totalLimitChars",
+                            if (totalBudgetChars > 0) {
+                                totalLimit
+                            } else {
+                                0
+                            },
+                        )
+                        .put("usedChars", usedChars)
+                        .put(
+                            "truncatedCount",
+                            delivered.count { (ranking, excerpt) ->
+                                excerpt.length <
+                                    ranking.memory.text.length
+                            },
+                        )
+                        .put(
+                            "omittedCount",
+                            ranked.size - delivered.size,
+                        ),
+                )
         }
     }
 
@@ -1215,6 +1357,358 @@ class YingPersonalContextStore(root: File) {
             )
     }
 
+    fun previewConsolidation(
+        nowMillis: Long = System.currentTimeMillis(),
+    ): JSONObject = synchronized(lock) {
+        val memories = readMemories()
+        val byId = memories.associateBy { it.id }
+        val suggestions = consolidationSuggestions(nowMillis)
+        val duplicatePairs =
+            suggestions.optJSONArray("duplicates") ?: JSONArray()
+        val used = mutableSetOf<String>()
+        val merges = JSONArray()
+        for (index in 0 until duplicatePairs.length()) {
+            val pair = duplicatePairs.optJSONObject(index) ?: continue
+            val left = byId[pair.optString("keepId")] ?: continue
+            val right = byId[pair.optString("removeId")] ?: continue
+            if (
+                left.id in used ||
+                right.id in used ||
+                left.id == right.id
+            ) {
+                continue
+            }
+            val choice = chooseConsolidationKeeper(left, right)
+            used += choice.keep.id
+            used += choice.remove.id
+            merges.put(
+                JSONObject()
+                    .put("keepId", choice.keep.id)
+                    .put("removeId", choice.remove.id)
+                    .put("keepText", choice.keep.text)
+                    .put("removeText", choice.remove.text)
+                    .put("reason", choice.reason)
+                    .put(
+                        "similarity",
+                        pair.optDouble("similarity", 0.0),
+                    ),
+            )
+        }
+        val pendingProposals = readMemories()
+            .filter { it.status == "proposed" }
+            .sortedByDescending { it.updatedAt }
+            .map { describe(it, nowMillis) }
+        val reviewDue =
+            suggestions.optJSONArray("reviewDue") ?: JSONArray()
+        val stale = suggestions.optJSONArray("stale") ?: JSONArray()
+        JSONObject()
+            .put("schema", CONSOLIDATION_SCHEMA)
+            .put("scannedAt", nowMillis)
+            .put("memoryCount", memories.size)
+            .put("watermark", consolidationWatermark(memories))
+            .put("merges", merges)
+            .put("reviewDue", reviewDue)
+            .put("stale", stale)
+            .put(
+                "pendingProposals",
+                JSONArray().apply {
+                    pendingProposals.forEach(::put)
+                },
+            )
+            .put(
+                "summary",
+                JSONObject()
+                    .put("mergeCount", merges.length())
+                    .put("reviewDueCount", reviewDue.length())
+                    .put("staleCount", stale.length())
+                    .put(
+                        "pendingProposalCount",
+                        pendingProposals.size,
+                    ),
+            )
+    }
+
+    fun applyConsolidation(
+        request: JSONObject,
+        nowMillis: Long = System.currentTimeMillis(),
+    ): JSONObject = synchronized(lock) {
+        fun rejected(
+            error: String,
+            conflict: Boolean = false,
+        ): JSONObject = JSONObject()
+            .put("ok", false)
+            .put("error", error)
+            .put("conflict", conflict)
+
+        val requested = request.optJSONArray("merges") ?: JSONArray()
+        if (requested.length() == 0) {
+            return@synchronized rejected(
+                "No memory merges were selected.",
+            )
+        }
+        if (requested.length() > MAX_CONSOLIDATION_ITEMS) {
+            return@synchronized rejected(
+                "Too many memory merges in one transaction.",
+            )
+        }
+        val memories = readMemories()
+        val currentWatermark = consolidationWatermark(memories)
+        val expectedWatermark = request.optString("watermark").trim()
+        if (
+            expectedWatermark.isNotBlank() &&
+            expectedWatermark != currentWatermark
+        ) {
+            return@synchronized rejected(
+                "Memory changed after preview. Preview the cleanup again.",
+                conflict = true,
+            ).put("currentWatermark", currentWatermark)
+        }
+        val byId = memories.associateBy { it.id }
+        val used = mutableSetOf<String>()
+        val operations = JSONArray()
+        val replacements = linkedMapOf<String, YingLongTermMemory>()
+        val originals = linkedMapOf<String, YingLongTermMemory>()
+        for (index in 0 until requested.length()) {
+            val requestItem =
+                requested.optJSONObject(index) ?: continue
+            val keepId = requestItem.optString("keepId").trim()
+            val removeId = requestItem.optString("removeId").trim()
+            if (
+                keepId.isBlank() ||
+                removeId.isBlank() ||
+                keepId == removeId
+            ) {
+                return@synchronized rejected(
+                    "Each merge needs two different memory IDs.",
+                )
+            }
+            if (keepId in used || removeId in used) {
+                return@synchronized rejected(
+                    "A memory can participate in only one merge.",
+                )
+            }
+            val keep = byId[keepId]
+            val remove = byId[removeId]
+            if (keep == null || remove == null) {
+                return@synchronized rejected(
+                    "A selected memory is no longer available.",
+                    conflict = true,
+                ).put("currentWatermark", currentWatermark)
+            }
+            val keepLifecycle = lifecycleOf(keep, nowMillis)
+            val removeLifecycle = lifecycleOf(remove, nowMillis)
+            if (
+                keep.status != "confirmed" ||
+                remove.status != "confirmed" ||
+                keepLifecycle !in CURRENT_MEMORY_LIFECYCLES ||
+                removeLifecycle !in CURRENT_MEMORY_LIFECYCLES
+            ) {
+                return@synchronized rejected(
+                    "Only current confirmed memories can be merged.",
+                )
+            }
+            if (!validConsolidationMerge(keep, remove)) {
+                return@synchronized rejected(
+                    "The selected memories are no longer a safe duplicate pair.",
+                )
+            }
+            used += keepId
+            used += removeId
+            val mergedEvidence = (
+                keep.evidence + remove.evidence
+                ).distinctBy { it.id }
+                .sortedBy { it.observedAt }
+                .takeLast(MAX_EVIDENCE_ITEMS)
+            val updatedKeep = keep.copy(
+                updatedAt = nowMillis,
+                verifiedAt = nowMillis,
+                evidence = mergedEvidence,
+            )
+            val updatedRemove = remove.copy(
+                status = "retracted",
+                supersededById = keep.id,
+                updatedAt = nowMillis,
+            )
+            originals[keep.id] = keep
+            originals[remove.id] = remove
+            replacements[keep.id] = updatedKeep
+            replacements[remove.id] = updatedRemove
+            operations.put(
+                JSONObject()
+                    .put("kind", "merge")
+                    .put("keepId", keep.id)
+                    .put("removeId", remove.id)
+                    .put("keepText", keep.text)
+                    .put("removeText", remove.text)
+                    .put(
+                        "mergedEvidenceCount",
+                        mergedEvidence.size,
+                    ),
+            )
+        }
+        if (operations.length() == 0) {
+            return@synchronized rejected(
+                "No valid memory merges were supplied.",
+            )
+        }
+        val before = JSONArray()
+        val after = JSONArray()
+        originals.values.forEach { before.put(describe(it, nowMillis)) }
+        replacements.values.forEach { after.put(describe(it, nowMillis)) }
+        val updated = memories.map { memory ->
+            replacements[memory.id] ?: memory
+        }
+        val transactionId = "memc-" + YingMutationContract.digest(
+            listOf(
+                currentWatermark,
+                nowMillis.toString(),
+                operations.toString(),
+            ).joinToString("|"),
+        ).take(24)
+        val pending = JSONObject()
+            .put("schema", CONSOLIDATION_SCHEMA)
+            .put("transactionId", transactionId)
+            .put("status", CONSOLIDATION_PENDING)
+            .put("startedAt", nowMillis)
+            .put("watermark", currentWatermark)
+            .put("operations", operations)
+            .put("before", before)
+            .put("after", after)
+        atomicWrite(consolidationFile, pending.toString())
+        writeMemories(updated)
+        val applied = JSONObject(pending.toString())
+            .put("status", CONSOLIDATION_APPLIED)
+            .put("appliedAt", nowMillis)
+        atomicWrite(consolidationFile, applied.toString())
+        JSONObject()
+            .put("ok", true)
+            .put("transactionId", transactionId)
+            .put("status", CONSOLIDATION_APPLIED)
+            .put("appliedAt", nowMillis)
+            .put("mergedCount", operations.length())
+            .put("operations", operations)
+            .put(
+                "summary",
+                JSONObject()
+                    .put("merged", operations.length())
+                    .put(
+                        "retracted",
+                        operations.length(),
+                    )
+                    .put("canUndo", true),
+            )
+    }
+
+    fun undoConsolidation(
+        nowMillis: Long = System.currentTimeMillis(),
+    ): JSONObject = synchronized(lock) {
+        val status = consolidationStatus()
+        if (!status.optBoolean("canUndo", false)) {
+            return@synchronized JSONObject()
+                .put("ok", false)
+                .put("error", "There is no consolidation batch to undo.")
+        }
+        val record = readConsolidationRecord()
+            ?: return@synchronized JSONObject()
+                .put("ok", false)
+                .put("error", "Consolidation state is unavailable.")
+        val before = parseMemories(
+            record.optJSONArray("before") ?: JSONArray(),
+        )
+        val after = parseMemories(
+            record.optJSONArray("after") ?: JSONArray(),
+        )
+        val current = readMemories()
+        val currentById = current.associateBy { it.id }
+        for (expected in after) {
+            val actual = currentById[expected.id]
+            if (
+                actual == null ||
+                !sameConsolidationState(actual, expected)
+            ) {
+                return@synchronized JSONObject()
+                    .put("ok", false)
+                    .put("conflict", true)
+                    .put(
+                        "error",
+                        "Memory changed after this batch. Undo was not applied.",
+                    )
+            }
+        }
+        val beforeById = before.associateBy { it.id }
+        val restored = current.map { memory ->
+            val original = beforeById[memory.id] ?: return@map memory
+            original.copy(
+                lastUsedAt = memory.lastUsedAt,
+                useCount = memory.useCount,
+            )
+        }
+        writeMemories(restored)
+        val updatedRecord = JSONObject(record.toString())
+            .put("status", CONSOLIDATION_UNDONE)
+            .put("undoneAt", nowMillis)
+        atomicWrite(consolidationFile, updatedRecord.toString())
+        JSONObject()
+            .put("ok", true)
+            .put("undone", true)
+            .put("transactionId", record.optString("transactionId"))
+            .put("status", CONSOLIDATION_UNDONE)
+            .put("undoneAt", nowMillis)
+            .put("restoredCount", before.size)
+    }
+
+    fun consolidationStatus(): JSONObject = synchronized(lock) {
+        val record = readConsolidationRecord()
+            ?: return@synchronized JSONObject()
+                .put("schema", CONSOLIDATION_SCHEMA)
+                .put("status", CONSOLIDATION_NONE)
+                .put("canUndo", false)
+                .put("operationCount", 0)
+        var status = record.optString("status")
+        if (status == CONSOLIDATION_PENDING) {
+            val currentById = readMemories().associateBy { it.id }
+            val after = parseMemories(
+                record.optJSONArray("after") ?: JSONArray(),
+            )
+            if (
+                after.isNotEmpty() &&
+                after.all { expected ->
+                    val actual = currentById[expected.id]
+                    actual != null &&
+                        sameConsolidationState(actual, expected)
+                }
+            ) {
+                status = CONSOLIDATION_APPLIED
+                val recovered = JSONObject(record.toString())
+                    .put("status", status)
+                    .put(
+                        "appliedAt",
+                        record.optLong(
+                            "startedAt",
+                            System.currentTimeMillis(),
+                        ),
+                    )
+                atomicWrite(consolidationFile, recovered.toString())
+            } else {
+                status = CONSOLIDATION_NONE
+            }
+        }
+        val operations =
+            record.optJSONArray("operations") ?: JSONArray()
+        JSONObject()
+            .put("schema", CONSOLIDATION_SCHEMA)
+            .put("transactionId", record.optString("transactionId"))
+            .put("status", status)
+            .put("canUndo", status == CONSOLIDATION_APPLIED)
+            .put("operationCount", operations.length())
+            .put("appliedAt", record.optLong("appliedAt"))
+            .put("undoneAt", record.optLong("undoneAt"))
+            .put(
+                "operations",
+                operations,
+            )
+    }
+
     fun update(
         id: String,
         text: String,
@@ -1286,8 +1780,11 @@ class YingPersonalContextStore(root: File) {
                 "memory" in relevantTypes ||
                     MEMORY_INTENT.containsMatchIn(query),
             excerptLimit = MAX_INJECTED_MEMORY_CHARS,
+            totalBudgetChars = MAX_INJECTED_MEMORY_TOTAL_CHARS,
             nowMillis = nowMillis,
         )
+        val memoryBudget =
+            memoryContext.optJSONObject("budget") ?: JSONObject()
         return JSONObject()
             .put("identity", injectedIdentity)
             .put("profile", injectedProfile)
@@ -1331,6 +1828,18 @@ class YingPersonalContextStore(root: File) {
                     .put(
                         "memoryExcerptLimit",
                         MAX_INJECTED_MEMORY_CHARS,
+                    )
+                    .put(
+                        "memoryTotalLimitChars",
+                        MAX_INJECTED_MEMORY_TOTAL_CHARS,
+                    )
+                    .put(
+                        "memoryUsedChars",
+                        memoryBudget.optInt("usedChars"),
+                    )
+                    .put(
+                        "memoriesOmittedForBudget",
+                        memoryBudget.optInt("omittedCount"),
                     )
                     .put(
                         "fullDetailsVia",
@@ -1711,6 +2220,117 @@ class YingPersonalContextStore(root: File) {
         .put("quoteDigest", evidence.quoteDigest)
         .put("observedAt", evidence.observedAt)
 
+    private data class ConsolidationKeeper(
+        val keep: YingLongTermMemory,
+        val remove: YingLongTermMemory,
+        val reason: String,
+    )
+
+    private fun chooseConsolidationKeeper(
+        left: YingLongTermMemory,
+        right: YingLongTermMemory,
+    ): ConsolidationKeeper {
+        val leftAuthority = YingMemoryRetrievalV3.authority(left)
+        val rightAuthority = YingMemoryRetrievalV3.authority(right)
+        if (kotlin.math.abs(leftAuthority - rightAuthority) > 0.000_001) {
+            return if (leftAuthority > rightAuthority) {
+                ConsolidationKeeper(left, right, "higher authority")
+            } else {
+                ConsolidationKeeper(right, left, "higher authority")
+            }
+        }
+        if (left.importance != right.importance) {
+            return if (left.importance > right.importance) {
+                ConsolidationKeeper(left, right, "higher importance")
+            } else {
+                ConsolidationKeeper(right, left, "higher importance")
+            }
+        }
+        if (left.evidence.size != right.evidence.size) {
+            return if (left.evidence.size > right.evidence.size) {
+                ConsolidationKeeper(left, right, "more linked evidence")
+            } else {
+                ConsolidationKeeper(right, left, "more linked evidence")
+            }
+        }
+        if (left.createdAt != right.createdAt) {
+            return if (left.createdAt < right.createdAt) {
+                ConsolidationKeeper(left, right, "older memory")
+            } else {
+                ConsolidationKeeper(right, left, "older memory")
+            }
+        }
+        return if (left.id <= right.id) {
+            ConsolidationKeeper(left, right, "stable order")
+        } else {
+            ConsolidationKeeper(right, left, "stable order")
+        }
+    }
+
+    private fun validConsolidationMerge(
+        keep: YingLongTermMemory,
+        remove: YingLongTermMemory,
+    ): Boolean {
+        if (keep.category != remove.category) return false
+        val leftTerms = comparableTerms(keep.text)
+        val rightTerms = comparableTerms(remove.text)
+        val smaller = minOf(leftTerms.size, rightTerms.size)
+        if (smaller < MIN_CONFLICT_TERMS) return false
+        val shared = leftTerms.count(rightTerms::contains)
+        if (shared < 2) return false
+        return shared.toDouble() / smaller >=
+            CONFLICT_SIMILARITY_THRESHOLD
+    }
+
+    private fun consolidationWatermark(
+        memories: List<YingLongTermMemory>,
+    ): String {
+        val source = memories.sortedBy { it.id }.joinToString("\u001e") {
+            listOf(
+                it.id,
+                it.category,
+                it.text,
+                it.memoryType,
+                it.importance.toString(),
+                it.status,
+                it.replacesId,
+                it.supersededById,
+                it.validFrom.toString(),
+                it.validUntil.toString(),
+                it.reviewAfterDays.toString(),
+                it.outcome,
+                it.evidence.joinToString(",") { evidence ->
+                    evidence.id + ":" + evidence.quoteDigest
+                },
+            ).joinToString("\u001f")
+        }
+        return YingMutationContract.digest(source)
+    }
+
+    private fun readConsolidationRecord(): JSONObject? {
+        if (!consolidationFile.isFile) return null
+        return runCatching {
+            JSONObject(consolidationFile.readText())
+        }.getOrNull()
+    }
+
+    private fun parseMemories(
+        array: JSONArray,
+    ): List<YingLongTermMemory> = buildList {
+        for (index in 0 until array.length()) {
+            val item = array.optJSONObject(index) ?: continue
+            add(parseMemory(item))
+        }
+    }
+
+    private fun sameConsolidationState(
+        actual: YingLongTermMemory,
+        expected: YingLongTermMemory,
+    ): Boolean = actual.copy(
+        lastUsedAt = expected.lastUsedAt,
+        useCount = expected.useCount,
+    ) == expected
+
     private fun memoryTerms(query: String): List<String> {
         val lower = query.lowercase()
         val words = lower.split(Regex("[\\s,，。;；:：!?！？/]+"))
@@ -1722,6 +2342,9 @@ class YingPersonalContextStore(root: File) {
         }
         return words.toList().take(30)
     }
+
+    private fun memorySemanticText(memory: YingLongTermMemory): String =
+        memory.text.trim()
 
     private fun cleanMemoryType(type: String, category: String): String {
         val normalized = type.trim()
@@ -1922,12 +2545,6 @@ class YingPersonalContextStore(root: File) {
             "",
         ).trimStart()
 
-    private data class MemoryRanking(
-        val memory: YingLongTermMemory,
-        val score: Double,
-        val lifecycle: String,
-    )
-
     companion object {
         private const val MAX_DOCUMENT_CHARS = 20_000
         private const val MAX_MEMORY_CHARS = 2_000
@@ -1940,18 +2557,24 @@ class YingPersonalContextStore(root: File) {
         private const val MAX_INJECTED_EXPERIENCE_RULES = 12
         private const val MAX_INJECTED_MEMORIES = 6
         private const val MAX_INJECTED_MEMORY_CHARS = 480
+        private const val MAX_INJECTED_MEMORY_TOTAL_CHARS = 1_800
         private const val MIN_MEMORY_EXCERPT_CHARS = 80
         private const val MIN_MEMORY_MATCH_SCORE = 2
         private const val MIN_RELATIVE_MEMORY_SCORE = 0.55
         private const val MIN_CONFLICT_TERMS = 4
         private const val CONFLICT_SIMILARITY_THRESHOLD = 0.6
         private const val MAX_REVIEW_AFTER_DAYS = 3_650
-        private const val MILLIS_PER_DAY = 86_400_000.0
         private const val MILLIS_PER_DAY_LONG = 86_400_000L
         private const val STALE_MEMORY_DAYS = 180L
         private const val STALE_MEMORY_MILLIS =
             STALE_MEMORY_DAYS * 86_400_000L
         private const val MAX_CONSOLIDATION_ITEMS = 6
+        private const val CONSOLIDATION_SCHEMA =
+            "ying.memory.consolidation.v1"
+        private const val CONSOLIDATION_NONE = "none"
+        private const val CONSOLIDATION_PENDING = "pending"
+        private const val CONSOLIDATION_APPLIED = "applied"
+        private const val CONSOLIDATION_UNDONE = "undone"
         private const val MAX_REVIEW_ITEMS = 12
         private const val MAX_EVIDENCE_ITEMS = 8
         private const val MAX_CASE_EVIDENCE_EVENTS = 3

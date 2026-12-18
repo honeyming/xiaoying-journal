@@ -168,6 +168,12 @@ class JournalLocalEntryMetadataStore(
                 value.put("body_html", html)
                 value.remove("body_html_cleared")
                 value.put("body_html_updated_at", Instant.now().toString())
+                value.remove("body_document")
+                value.put("body_document_cleared", true)
+                value.put(
+                    "body_document_updated_at",
+                    Instant.now().toString(),
+                )
                 payload.put(key, value)
             }
             write(payload)
@@ -185,6 +191,12 @@ class JournalLocalEntryMetadataStore(
                 value.remove("body_html")
                 value.put("body_html_cleared", true)
                 value.put("body_html_updated_at", Instant.now().toString())
+                value.remove("body_document")
+                value.put("body_document_cleared", true)
+                value.put(
+                    "body_document_updated_at",
+                    Instant.now().toString(),
+                )
                 payload.put(key, value)
             }
             write(payload)
@@ -202,6 +214,65 @@ class JournalLocalEntryMetadataStore(
         } ?: return ""
         if (value.optBoolean("body_html_cleared")) return ""
         return value.optString("body_html")
+    }
+
+    fun setBodyDocument(
+        entryId: String,
+        clientEntryId: String,
+        document: JSONObject,
+    ) {
+        synchronized(lock) {
+            val payload = read()
+            keys(entryId, clientEntryId).forEach { key ->
+                val value = payload.optJSONObject(key) ?: JSONObject()
+                value.put(
+                    "body_document",
+                    JSONObject(document.toString()),
+                )
+                value.remove("body_document_cleared")
+                value.put(
+                    "body_document_updated_at",
+                    Instant.now().toString(),
+                )
+                payload.put(key, value)
+            }
+            write(payload)
+        }
+    }
+
+    fun clearBodyDocument(
+        entryId: String,
+        clientEntryId: String,
+    ) {
+        synchronized(lock) {
+            val payload = read()
+            keys(entryId, clientEntryId).forEach { key ->
+                val value = payload.optJSONObject(key) ?: JSONObject()
+                value.remove("body_document")
+                value.put("body_document_cleared", true)
+                value.put(
+                    "body_document_updated_at",
+                    Instant.now().toString(),
+                )
+                payload.put(key, value)
+            }
+            write(payload)
+        }
+    }
+
+    fun bodyDocumentFor(
+        entryId: String,
+        clientEntryId: String,
+    ): JSONObject? {
+        val value = synchronized(lock) {
+            val payload = read()
+            keys(entryId, clientEntryId)
+                .firstNotNullOfOrNull(payload::optJSONObject)
+        } ?: return null
+        if (value.optBoolean("body_document_cleared")) return null
+        return value.optJSONObject("body_document")?.let {
+            JSONObject(it.toString())
+        }
     }
 
     fun localAttachmentsFor(
@@ -545,6 +616,17 @@ class JournalLocalEntryMetadataStore(
             if (value.optBoolean("body_html_cleared")) {
                 entry.remove("body_html")
             }
+            if (value.has("body_document")) {
+                value.optJSONObject("body_document")?.let {
+                    entry.put(
+                        "body_document",
+                        JSONObject(it.toString()),
+                    )
+                }
+            }
+            if (value.optBoolean("body_document_cleared")) {
+                entry.remove("body_document")
+            }
             if (value.has("theme_id")) {
                 entry.put("theme_id", value.optString("theme_id"))
             }
@@ -749,6 +831,54 @@ class JournalLocalEntryMetadataStore(
                             candidateUpdated,
                         )
                     }
+                }
+                val candidateDocumentUpdated =
+                    candidate.optString("body_document_updated_at")
+                val existingDocumentUpdated =
+                    existing.optString("body_document_updated_at")
+                if (
+                    candidateDocumentUpdated >
+                    existingDocumentUpdated
+                ) {
+                    val incomingDocument =
+                        candidate.optJSONObject("body_document")
+                    if (incomingDocument != null) {
+                        existing.put(
+                            "body_document",
+                            JSONObject(incomingDocument.toString()),
+                        )
+                    } else {
+                        existing.remove("body_document")
+                    }
+                    if (
+                        candidate.optBoolean(
+                            "body_document_cleared",
+                        )
+                    ) {
+                        existing.put(
+                            "body_document_cleared",
+                            true,
+                        )
+                    } else {
+                        existing.remove(
+                            "body_document_cleared",
+                        )
+                    }
+                    if (candidateDocumentUpdated.isNotBlank()) {
+                        existing.put(
+                            "body_document_updated_at",
+                            candidateDocumentUpdated,
+                        )
+                    }
+                } else if (
+                    candidateUpdated > existingDocumentUpdated
+                ) {
+                    existing.remove("body_document")
+                    existing.put("body_document_cleared", true)
+                    existing.put(
+                        "body_document_updated_at",
+                        candidateUpdated,
+                    )
                 }
                 val candidateAttachmentsUpdated =
                     candidate.optString("local_attachments_updated_at")

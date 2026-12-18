@@ -91,24 +91,48 @@ class YingProviderRouter(
             )
         }
         val failures = mutableListOf<String>()
+        val rejected = mutableListOf<String>()
+        var malformed: Pair<YingProviderAttempt, YingModelReply>? = null
         eligible.forEach { attempt ->
-            try {
-                val reply = attempt.request(messages, maxTokens)
-                if (reply.content.isNotBlank()) {
-                    attempt.validate(reply)
-                    return YingModelTurn(
-                        attempt.name,
-                        reply.content.trim(),
-                        reply.usage,
-                        failures + reply.degradations,
-                    )
-                }
-                failures += "${attempt.name}: empty response"
+            val reply = try {
+                attempt.request(messages, maxTokens)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
                 failures += "${attempt.name}: ${safeMessage(error)}"
+                return@forEach
             }
+            if (reply.content.isBlank()) {
+                failures += "${attempt.name}: empty response"
+                return@forEach
+            }
+            try {
+                attempt.validate(reply)
+                return YingModelTurn(
+                    attempt.name,
+                    reply.content.trim(),
+                    reply.usage,
+                    failures + rejected + reply.degradations,
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: RuntimeException) {
+                rejected += "${attempt.name}: ${safeMessage(error)}"
+                if (malformed == null) {
+                    malformed = attempt to reply
+                }
+            }
+        }
+        malformed?.let { (attempt, reply) ->
+            // Providers answered, but none produced a valid decision.
+            // Return one malformed reply so AgentLoop can ask for a
+            // corrected response instead of reporting the providers down.
+            return YingModelTurn(
+                attempt.name,
+                reply.content.trim(),
+                reply.usage,
+                failures + rejected + reply.degradations,
+            )
         }
         throw IOException(
             "Online AI is unavailable: ${failures.joinToString("; ")}",

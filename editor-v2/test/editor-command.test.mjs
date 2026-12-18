@@ -6,6 +6,11 @@ import {
   createAiCommandController,
   planCommand,
 } from "../src/editor-command.mjs";
+import {
+  encodeMindMapTree,
+  mindMapFromOutline,
+  mindMapHtml,
+} from "../src/mind-map.mjs";
 
 const beforeState = {
   html:
@@ -708,6 +713,91 @@ test("rejects exact patches that cross formatting or overlap", () => {
   assert.match(overlapping.error, /overlap/i);
 });
 
+test("matches punctuation and spacing loosely while keeping original style", () => {
+  const html =
+    '<p data-block-id="blk-body">前文：春风　很轻，后文' +
+    "<strong>这段不要动</strong>。</p>";
+  const state = {
+    html,
+    themeId: "plain",
+    themeCss: "",
+    polishRules: {},
+  };
+  const result = planCommand(
+    buildAiSnapshot(html),
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "replace_text",
+          blockId: "blk-body",
+          find: "前文:春风 很轻,后文",
+          text: "前文:东风 慢行,后文",
+        },
+      ],
+    },
+    state,
+  );
+
+  assert.equal(result.ok, true);
+  assert.match(
+    result.nextHtml,
+    /前文：东风 慢行，后文<strong>这段不要动<\/strong>。/,
+  );
+  const ellipsisHtml =
+    '<p data-block-id="blk-body">春风……很轻</p>';
+  const ellipsis = planCommand(
+    buildAiSnapshot(ellipsisHtml),
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "replace_text",
+          blockId: "blk-body",
+          find: "春风...很轻",
+          text: "东风...慢行",
+        },
+      ],
+    },
+    {
+      html: ellipsisHtml,
+      themeId: "plain",
+      themeCss: "",
+      polishRules: {},
+    },
+  );
+  assert.equal(ellipsis.ok, true);
+  assert.match(ellipsis.nextHtml, /东风……慢行/);
+
+  const duplicate = planCommand(
+    buildAiSnapshot(
+      '<p data-block-id="blk-body">甲说：春风，乙也说：春风。</p>',
+    ),
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "replace_text",
+          blockId: "blk-body",
+          find: "说:春风",
+          text: "说:夏风",
+        },
+      ],
+    },
+    {
+      html: '<p data-block-id="blk-body">甲说：春风，乙也说：春风。</p>',
+      themeId: "plain",
+      themeCss: "",
+      polishRules: {},
+    },
+  );
+  assert.equal(duplicate.ok, false);
+  assert.match(duplicate.error, /more than once/i);
+});
+
 test("applies safe polish to one stable block target", () => {
   let sequence = 0;
   const result = planCommand(
@@ -1219,6 +1309,56 @@ test("previews and undoes one mixed semantic component plan", () => {
   assert.equal(state.themeId, "plain");
 });
 
+test("keeps AI undo from overwriting later manual edits", () => {
+  let state = {
+    ...beforeState,
+    polishRules: {},
+  };
+  let transactions = 0;
+  const controller = createAiCommandController({
+    getHtml: () => state.html,
+    setHtml: (html) => {
+      transactions += 1;
+      state = { ...state, html };
+    },
+    getState: () => ({ ...state }),
+    commitState: (next) => {
+      state = {
+        ...state,
+        themeId: next.nextThemeId,
+        themeCss: next.nextThemeCss,
+        polishRules: next.nextPolishRules,
+      };
+    },
+  });
+  const preview = controller.preview(
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "replace_text",
+          blockId: "blk-body",
+          text: "A calmer body.",
+        },
+      ],
+    },
+    buildAiSnapshot(state.html),
+  );
+  assert.equal(preview.ok, true);
+  assert.equal(controller.apply().ok, true);
+  assert.equal(controller.canUndo(), true);
+
+  state = {
+    ...state,
+    html: state.html.replace("A calmer body.", "Manual follow-up"),
+  };
+  assert.equal(controller.canUndo(), false);
+  assert.equal(controller.undo(), false);
+  assert.match(state.html, /Manual follow-up/);
+  assert.equal(transactions, 1);
+});
+
 test("groups text, media and movement while applying once and undoing once", () => {
   let state = { ...mediaState };
   let transactions = 0;
@@ -1317,6 +1457,120 @@ test("cancel clears a preview without dispatching a transaction", () => {
   assert.equal(controller.cancel(), true);
   assert.equal(controller.apply(), null);
   assert.equal(transactions, 0);
+});
+
+test("lets Ying expand and rebuild embedded mind maps as one plan", () => {
+  const tree = mindMapFromOutline(
+    "潮白河骑行",
+    "- 出发\n  - 早晨\n- 路线\n  - 右堤路",
+  );
+  const html =
+    '<p data-block-id="blk-body">今天骑车去了潮白河。</p>' +
+    '<div data-block-id="blk-map" class="sakura-mind-map" ' +
+    'data-mind-map="true" data-mind-map-tree="' +
+    encodeMindMapTree(tree) +
+    '">' +
+    mindMapHtml(tree) +
+    "</div>";
+  const state = {
+    html,
+    themeId: "plain",
+    themeCss: "",
+    polishRules: {},
+  };
+  const snapshot = buildAiSnapshot(html);
+  const mapBlock = snapshot.blocks.find(
+    (block) => block.id === "blk-map",
+  );
+  assert.equal(mapBlock.type, "mindMap");
+  assert.equal(mapBlock.mindMapTitle, "潮白河骑行");
+  assert.match(mapBlock.text, /右堤路/);
+
+  const expanded = planCommand(
+    snapshot,
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "expand_mind_map",
+          blockId: "blk-map",
+          nodeId: "n2",
+          items: ["桥边休息", "回家补给"],
+        },
+      ],
+    },
+    state,
+  );
+  assert.equal(expanded.ok, true);
+  assert.equal(expanded.changedText, true);
+  assert.match(expanded.nextHtml, /桥边休息/);
+  assert.match(expanded.nextHtml, /回家补给/);
+  assert.equal(
+    expanded.operationGroups.some((group) => group.key === "mindmap"),
+    true,
+  );
+
+  const rebuilt = planCommand(
+    buildAiSnapshot(state.html),
+    {
+      version: 1,
+      scope: "document",
+      operations: [
+        {
+          op: "replace_mind_map",
+          blockId: "blk-map",
+          title: "潮白河半日骑行",
+          outline: "- 风\n- 河\n  - 右堤路",
+        },
+        {
+          op: "insert_mind_map",
+          afterBlockId: "blk-body",
+          title: "摘要",
+          outline: "- 冬日\n- 慢骑",
+        },
+      ],
+    },
+    state,
+  );
+  assert.equal(rebuilt.ok, true);
+  assert.match(rebuilt.nextHtml, /潮白河半日骑行/);
+  assert.match(rebuilt.nextHtml, /data-mind-map="true"/);
+  assert.equal(
+    (rebuilt.nextHtml.match(/data-mind-map="true"/g) || []).length,
+    2,
+  );
+});
+
+test("rejects mind-map AI edits with missing nodes or wrong targets", () => {
+  const tree = mindMapFromOutline("Plan", "- One");
+  const html =
+    '<div data-block-id="blk-map" class="sakura-mind-map" ' +
+    'data-mind-map="true" data-mind-map-tree="' +
+    encodeMindMapTree(tree) +
+    '">' +
+    mindMapHtml(tree) +
+    "</div>";
+  const snapshot = buildAiSnapshot(html);
+  assert.equal(
+    planCommand(
+      snapshot,
+      {
+        version: 1,
+        scope: "block",
+        operations: [
+          {
+            op: "expand_mind_map",
+            blockId: "blk-map",
+            nodeId: "missing",
+            items: ["X"],
+          },
+        ],
+      },
+      { html, themeId: "plain", themeCss: "", polishRules: {} },
+    ).ok,
+    false,
+  );
 });
 
 test("meets the AI command performance gates for fifty blocks", () => {

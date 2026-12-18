@@ -178,6 +178,67 @@ class SemanticRagTest {
     }
 
     @Test
+    fun rrfRewardsAPostSupportedByBothSemanticAndLexicalRoutes() {
+        val payload = JSONObject().put(
+            "items",
+            JSONArray()
+                .put(
+                    JSONObject()
+                        .put("id", "semantic-only")
+                        .put("local_date", "2026-12-01")
+                        .put(
+                            "created_at_utc",
+                            "2026-12-01T01:00:00Z",
+                        )
+                        .put("body", "只在河边慢慢走")
+                        .put("attachments", JSONArray()),
+                )
+                .put(
+                    JSONObject()
+                        .put("id", "both-routes")
+                        .put("local_date", "2026-12-02")
+                        .put(
+                            "created_at_utc",
+                            "2026-12-02T01:00:00Z",
+                        )
+                        .put("body", "潮白河骑行，放松心情")
+                        .put("attachments", JSONArray()),
+                ),
+        )
+        val semantic = object : JournalSemanticRetriever {
+            override fun retrieve(
+                payload: JSONObject,
+                query: String,
+            ): Map<String, Double> = mapOf(
+                "semantic-only" to 0.90,
+                "both-routes" to 0.62,
+            )
+        }
+
+        val result = JournalLocalMemory.search(
+            payload,
+            "放松心情",
+            semantic = semantic,
+        )
+        val top = result.getJSONArray("items").getJSONObject(0)
+
+        assertEquals(
+            "both-routes",
+            top.getJSONObject("entry").getString("id"),
+        )
+        assertEquals(2, top.getInt("semantic_rank"))
+        assertEquals(1, top.getInt("lexical_rank"))
+        assertTrue(top.getDouble("rrf_score") > 1.8)
+        assertEquals(
+            "semantic-only",
+            result.getJSONArray("items")
+                .getJSONObject(1)
+                .getJSONObject("entry")
+                .getString("id"),
+        )
+    }
+
+    @Test
     fun missingSemanticRetrieverReportsLexicalFallback() {
         val payload = JSONObject().put(
             "items",
