@@ -7694,17 +7694,32 @@ test("keeps permanent media state badges out of photo and video cards", () => {
   assert.doesNotMatch(html, /class="media-transfer-state/);
 });
 
-test("offers About, update checking and GitHub releases", () => {
+test("offers About with one integrated secure update flow", () => {
   assert.match(html, /<summary>About<\/summary>/);
   assert.match(html, /id="aboutVersion"/);
-  assert.match(html, /id="checkForUpdates"/);
-  assert.match(html, /id="downloadUpdate"/);
   assert.match(
     html,
-    /api\.github\.com\/repos\/honeyming\/xiaoying-journal\/releases\/latest/,
+    /<button id="checkForUpdates" type="button">Update<\/button>/,
   );
+  assert.match(html, /id="downloadUpdate"/);
+  assert.doesNotMatch(html, /id="openReleases"/);
+  assert.doesNotMatch(html, /openExternalUrl\(latestReleaseUrl\)/);
+  assert.doesNotMatch(
+    html,
+    /https:\/\/github\.com\/honeyming\/xiaoying-journal\/releases/,
+  );
+  assert.match(
+    html,
+    /PUBLIC_RELEASES_API=[\s\S]*?api\.github\.com\/repos\/honeyming\/xiaoying-journal\/releases/,
+  );
+  assert.match(html, /PUBLIC_RELEASES_API\+"\/latest"/);
+  assert.match(html, /PUBLIC_RELEASES_API\+"\?per_page=10"/);
+  assert.match(html, /No public update has been published yet/);
+  assert.match(html, /Up to date · /);
   assert.match(html, /XiaoyingJournal-release\.apk/);
   assert.match(html, /SHA256SUMS\.txt/);
+  assert.match(html, /button\.textContent="Install update"/);
+  assert.match(html, /releaseUpdateDownloading=true/);
   assert.match(html, /onReleaseUpdateProgress:function/);
   assert.match(html, /onReleaseUpdateVerified:function/);
   assert.match(activitySource, /fun openExternalUrl\(url: String\)/);

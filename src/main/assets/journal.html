@@ -2364,6 +2364,7 @@
       margin:0;color:var(--muted);font-size:11px;line-height:1.6
     }
     .about-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+    .about-settings .about-actions{grid-template-columns:1fr}
     .about-actions button{
       min-height:40px;border:1px solid var(--line);border-radius:10px;
       background:transparent;color:var(--text);font-size:11px;font-weight:700
@@ -7914,11 +7915,10 @@
           phone unless you explicitly connect an online service.
         </p>
         <div class="about-actions">
-          <button id="checkForUpdates" type="button">Check for updates</button>
+          <button id="checkForUpdates" type="button">Update</button>
           <button id="downloadUpdate" type="button" hidden>
             Download &amp; verify
           </button>
-          <button id="openReleases" type="button">GitHub releases</button>
         </div>
         <div class="about-status" id="updateStatus" role="status"></div>
       </div>
@@ -10618,11 +10618,10 @@
     deepSeekFallbackConfigured:false
   };
   var appLockState = {enabled:false,length:0};
-  var latestReleaseUrl =
-    "https://github.com/honeyming/xiaoying-journal/releases";
   var pendingReleaseUpdate = null;
   var releaseUpdateRequestId = "";
   var releaseUpdateVerified = false;
+  var releaseUpdateDownloading = false;
   var entries = [];
   var appearanceState = {
     version:1,
@@ -35880,6 +35879,8 @@
       )return;
       var button=$("downloadUpdate");
       var status=$("updateStatus");
+      releaseUpdateDownloading=false;
+      $("checkForUpdates").disabled=false;
       button.disabled=false;
       if(payload.success){
         releaseUpdateVerified=true;
@@ -49958,10 +49959,62 @@
     }
     return 0;
   }
-  $("openReleases").onclick=function(){
-    if(native.openExternalUrl)native.openExternalUrl(latestReleaseUrl);
-  };
+  var PUBLIC_RELEASES_API=
+    "https://api.github.com/repos/honeyming/xiaoying-journal/releases";
+  async function fetchPublicReleaseJson(url,timeoutMs){
+    var controller=new AbortController();
+    var timer=setTimeout(function(){controller.abort()},timeoutMs||10000);
+    try{
+      return await fetch(url,{
+        headers:{Accept:"application/vnd.github+json"},
+        cache:"no-store",
+        signal:controller.signal
+      });
+    }finally{
+      clearTimeout(timer);
+    }
+  }
+  async function fetchLatestPublicRelease(){
+    var response=await fetchPublicReleaseJson(
+      PUBLIC_RELEASES_API+"/latest"
+    );
+    if(response.ok)return response.json();
+    if(response.status!==404){
+      throw new Error(
+        response.status===403
+          ?"The update service is temporarily unavailable. Try again later."
+          :"Update check failed ("+response.status+"). Try again."
+      );
+    }
+    var list=await fetchPublicReleaseJson(
+      PUBLIC_RELEASES_API+"?per_page=10"
+    );
+    if(!list.ok){
+      throw new Error("Update check failed ("+list.status+"). Try again.");
+    }
+    var releases=await list.json();
+    var stable=(Array.isArray(releases)?releases:[])
+      .filter(function(release){
+        return (
+          release&&
+          !release.draft&&
+          !release.prerelease&&
+          String(release.tag_name||release.name||"").trim()
+        );
+      })
+      .sort(function(left,right){
+        return -compareVersions(
+          left.tag_name||left.name,
+          right.tag_name||right.name
+        );
+      });
+    if(!stable.length){
+      throw new Error("No public update has been published yet.");
+    }
+    return stable[0];
+  }
   $("checkForUpdates").onclick=async function(){
+    if(releaseUpdateDownloading)return;
     var button=this;
     var status=$("updateStatus");
     var installButton=$("downloadUpdate");
@@ -49973,31 +50026,10 @@
     installButton.disabled=false;
     installButton.textContent="Download & verify";
     button.disabled=true;
-    status.textContent="Checking GitHub releases…";
+    status.textContent="Checking for updates…";
     try{
-      var controller=new AbortController();
-      var timer=setTimeout(function(){controller.abort()},10000);
-      var response=await fetch(
-        "https://api.github.com/repos/honeyming/xiaoying-journal/releases/latest",
-        {
-          headers:{Accept:"application/vnd.github+json"},
-          cache:"no-store",
-          signal:controller.signal
-        }
-      );
-      clearTimeout(timer);
-      if(!response.ok){
-        throw new Error(
-          response.status===404
-            ?"Release channel is private or unavailable."
-            :"Update check failed ("+response.status+")."
-        );
-      }
-      var release=await response.json();
-      latestReleaseUrl=String(
-        release.html_url||latestReleaseUrl
-      );
-      var latest=String(release.tag_name||release.name||"");
+      var release=await fetchLatestPublicRelease();
+      var latest=String(release.tag_name||release.name||"").trim();
       if(compareVersions(latest,current)>0){
         var assets=Array.isArray(release.assets)?release.assets:[];
         var apkAsset=assets.find(function(asset){
@@ -50020,18 +50052,21 @@
             ". Download, verify and install.";
         }else{
           status.textContent=
-            "Update available: "+latest+
-            ". Verified release assets are unavailable; open GitHub releases.";
+            "Update "+latest+
+            " is available, but the verified APK is not published yet. Try again later.";
         }
       }else{
-        status.textContent="You are on the latest version ("+current+").";
+        var displayVersion=/^v/i.test(current)
+          ?current
+          :"v"+current;
+        status.textContent="Up to date · "+displayVersion;
       }
     }catch(error){
       status.textContent=
-        (error&&error.name==="AbortError"
-          ?"Update check timed out."
-          :(error&&error.message||"Update check failed."))+
-        " Open GitHub releases to review builds.";
+        error&&error.name==="AbortError"
+          ?"Update check timed out. Try again."
+          :(error&&error.message||
+            "Could not check for updates. Try again.");
     }finally{
       button.disabled=false;
     }
@@ -50068,6 +50103,8 @@
     releaseUpdateRequestId=
       "update-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
     releaseUpdateVerified=false;
+    releaseUpdateDownloading=true;
+    $("checkForUpdates").disabled=true;
     button.disabled=true;
     button.textContent="Downloading…";
     status.textContent="Downloading update…";
