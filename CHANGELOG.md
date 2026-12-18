@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 - 2026-12-19
 
 - Make About expose one in-app Update action instead of an external GitHub
   Releases link. Check the public release channel, download the APK and
