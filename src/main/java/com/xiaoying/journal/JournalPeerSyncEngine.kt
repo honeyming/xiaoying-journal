@@ -292,6 +292,7 @@ object JournalPeerSyncProjection {
                     "title",
                     "body",
                     "body_html",
+                    "body_document",
                     "transcript",
                     "tags",
                 ),

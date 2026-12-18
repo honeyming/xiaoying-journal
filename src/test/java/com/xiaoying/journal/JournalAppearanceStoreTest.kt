@@ -42,6 +42,11 @@ class JournalAppearanceStoreTest {
             value.getJSONObject("readingStyle")
                 .getBoolean("rememberScrollPosition"),
         )
+        assertEquals(
+            0,
+            value.getJSONObject("homeTools")
+                .getJSONArray("hidden").length(),
+        )
     }
 
     @Test
@@ -76,6 +81,17 @@ class JournalAppearanceStoreTest {
                         .put("maxWidth", 100)
                         .put("headingToc", false)
                         .put("rememberScrollPosition", false),
+                )
+                .put(
+                    "homeTools",
+                    JSONObject().put(
+                        "hidden",
+                        org.json.JSONArray()
+                            .put("mood")
+                            .put("not-a-tool")
+                            .put("mood")
+                            .put("map"),
+                    ),
                 ),
         )
 
@@ -100,6 +116,11 @@ class JournalAppearanceStoreTest {
             52,
             saved.getJSONObject("readingStyle").getInt("maxWidth"),
         )
+        val hidden = saved.getJSONObject("homeTools")
+            .getJSONArray("hidden")
+        assertEquals(2, hidden.length())
+        assertEquals("mood", hidden.getString(0))
+        assertEquals("map", hidden.getString(1))
         assertEquals(saved.toString(), JournalAppearanceStore(file).load().toString())
     }
 

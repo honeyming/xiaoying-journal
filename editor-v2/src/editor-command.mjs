@@ -6,6 +6,15 @@ import {
   ensureBlockIdsInHtml,
   validatePolishCss,
 } from "./editor.mjs";
+import {
+  applyMindMapOperations,
+  decodeMindMapTree,
+  encodeMindMapTree,
+  mindMapFromOutline,
+  mindMapHtml,
+  mindMapOutline,
+  normalizeMindMap,
+} from "./mind-map.mjs";
 
 const VOID_TAGS = new Set(["BR", "HR", "IMG", "INPUT", "META", "SOURCE"]);
 const TEXT_BLOCK_TAGS = new Set(["P", "H1", "H2", "H3", "BLOCKQUOTE"]);
@@ -46,6 +55,7 @@ const OPERATION_GROUPS = [
   ["layout", "Layout"],
   ["media", "Media"],
   ["content", "Content"],
+  ["mindmap", "Mind map"],
   ["polish", "Polish"],
   ["suggestions", "Suggestions"],
 ];
@@ -209,6 +219,13 @@ function topLevelBlocks(html) {
 
 function blockType(tag, attributes) {
   if (tag === "DIV") {
+    if (
+      /(?:^|\s)data-mind-map\s*=\s*(?:"true"|'true'|true)/i.test(
+        String(attributes || ""),
+      )
+    ) {
+      return "mindMap";
+    }
     return attributeValue(attributes, "data-media-role")
       ? "attachmentMedia"
       : "";
@@ -375,6 +392,17 @@ export function buildAiSnapshot(html, options = {}) {
       const id = blockId(block.attributes);
       const type = blockType(block.tag, block.attributes);
       if (!id || !type) return null;
+      const mindMap =
+        type === "mindMap"
+          ? normalizeMindMap(
+              decodeMindMapTree(
+                attributeValue(
+                  block.attributes,
+                  "data-mind-map-tree",
+                ),
+              ),
+            )
+          : null;
       return {
         id,
         type,
@@ -398,7 +426,15 @@ export function buildAiSnapshot(html, options = {}) {
           type === "image" ||
           type === "videoAttachment"
             ? ""
-            : inlinePlainText(block.innerHtml),
+            : type === "mindMap"
+              ? mindMapOutline(mindMap)
+              : inlinePlainText(block.innerHtml),
+        ...(mindMap
+          ? {
+              mindMap,
+              mindMapTitle: mindMap.root.text,
+            }
+          : {}),
         galleryLayout: attributeValue(
           block.attributes,
           "data-media-layout",
@@ -632,7 +668,16 @@ function replaceBlockText(html, block, operation) {
     };
   }
   let nextInnerHtml = escapeHtml(operation.text);
-  if (operation.find !== undefined) {
+  if (operation.from !== undefined && operation.to !== undefined) {
+    const patched = replaceInlineText(
+      block.innerHtml,
+      operation.from,
+      operation.to,
+      operation.text,
+    );
+    if (!patched.ok) return patched;
+    nextInnerHtml = patched.innerHtml;
+  } else if (operation.find !== undefined) {
     const current = inlineDecodedText(block.innerHtml);
     const first = current.indexOf(operation.find);
     if (first < 0) {
@@ -652,15 +697,6 @@ function replaceBlockText(html, block, operation) {
       block.innerHtml,
       first,
       first + operation.find.length,
-      operation.text,
-    );
-    if (!patched.ok) return patched;
-    nextInnerHtml = patched.innerHtml;
-  } else if (operation.from !== undefined) {
-    const patched = replaceInlineText(
-      block.innerHtml,
-      operation.from,
-      operation.to,
       operation.text,
     );
     if (!patched.ok) return patched;
@@ -696,6 +732,17 @@ function operationLabel(operation, snapshot) {
   }
   if (operation.op === "remove_page_format") {
     return "Template · Plain";
+  }
+  if (operation.op === "insert_mind_map") {
+    return "Mind map · Generate";
+  }
+  if (operation.op === "replace_mind_map") {
+    return "Mind map · Rebuild";
+  }
+  if (operation.op === "expand_mind_map") {
+    return `Mind map · Add ${operation.items.length} subtopic${
+      operation.items.length === 1 ? "" : "s"
+    }`;
   }
   if (operation.op === "set_block_type") {
     return `Block · ${operation.type}`;
@@ -757,6 +804,11 @@ function operationLabel(operation, snapshot) {
 }
 
 function operationGroupKey(op) {
+  if (
+    ["insert_mind_map", "replace_mind_map", "expand_mind_map"].includes(op)
+  ) {
+    return "mindmap";
+  }
   if (
     [
       "set_theme",
@@ -939,6 +991,27 @@ function movedBlockHtml(html, blockId, afterBlockId) {
   };
 }
 
+function isMindMapBlock(block) {
+  return Boolean(block) &&
+    block.tag === "DIV" &&
+    attributeValue(block.attributes, "data-mind-map") === "true";
+}
+
+function replaceMindMapBlockHtml(html, block, tree) {
+  const opening = setAttribute(
+    html.slice(block.start, block.openEnd),
+    "data-mind-map-tree",
+    encodeMindMapTree(tree),
+  );
+  return (
+    html.slice(0, block.start) +
+    opening +
+    mindMapHtml(tree) +
+    "</div>" +
+    html.slice(block.end)
+  );
+}
+
 function localizedTextPatchError(operations) {
   const rangesByBlock = new Map();
   const wholeBlocks = new Set();
@@ -1030,6 +1103,89 @@ export function planCommand(
     if (operation.op === "remove_page_format") {
       removePageFormat = true;
       changedSections.push({ kind: "plain" });
+      continue;
+    }
+    if (operation.op === "insert_mind_map") {
+      const anchor = operation.afterBlockId
+        ? findBlock(nextHtml, operation.afterBlockId)
+        : null;
+      if (operation.afterBlockId && !anchor) {
+        return failure(
+          `The mind-map anchor ${operation.afterBlockId} is unavailable.`,
+        );
+      }
+      const tree = mindMapFromOutline(
+        operation.title,
+        operation.outline,
+      );
+      const newBlockId = createBlockId();
+      const blockHtml =
+        `<div data-block-id="${escapeHtml(newBlockId)}" ` +
+        `class="sakura-mind-map" data-mind-map="true" ` +
+        `data-mind-map-tree="${encodeMindMapTree(tree)}">` +
+        mindMapHtml(tree) +
+        "</div>";
+      nextHtml = anchor
+        ? nextHtml.slice(0, anchor.end) +
+          blockHtml +
+          nextHtml.slice(anchor.end)
+        : nextHtml + blockHtml;
+      changedSections.push({
+        kind: "mindmap",
+        id: newBlockId,
+        action: "insert",
+      });
+      changedText = true;
+      continue;
+    }
+    if (operation.op === "replace_mind_map") {
+      const block = findBlock(nextHtml, operation.blockId);
+      if (!isMindMapBlock(block)) {
+        return failure("The selected mind map is unavailable.");
+      }
+      const tree = mindMapFromOutline(
+        operation.title,
+        operation.outline,
+      );
+      nextHtml = replaceMindMapBlockHtml(nextHtml, block, tree);
+      changedSections.push({
+        kind: "mindmap",
+        id: operation.blockId,
+        action: "replace",
+      });
+      changedText = true;
+      continue;
+    }
+    if (operation.op === "expand_mind_map") {
+      const block = findBlock(nextHtml, operation.blockId);
+      if (!isMindMapBlock(block)) {
+        return failure("The selected mind map is unavailable.");
+      }
+      const currentTree = decodeMindMapTree(
+        attributeValue(block.attributes, "data-mind-map-tree"),
+      );
+      const expanded = applyMindMapOperations(
+        currentTree,
+        operation.items.map((text) => ({
+          action: "insert",
+          parentId: operation.nodeId,
+          text,
+        })),
+      );
+      if (!expanded.ok) return failure(expanded.error);
+      nextHtml = replaceMindMapBlockHtml(
+        nextHtml,
+        block,
+        expanded.tree,
+      );
+      changedSections.push({
+        kind: "mindmap",
+        id: operation.blockId,
+        action: "expand",
+        nodeId: operation.nodeId,
+        added: operation.items.length,
+      });
+      changedText = true;
       continue;
     }
     if (operation.op === "apply_page_template") {
@@ -1421,6 +1577,9 @@ export function planCommand(
   const hasRewriteOperation = normalized.plan.operations.some(
     (operation) =>
       operation.op === "replace_text" ||
+      operation.op === "insert_mind_map" ||
+      operation.op === "replace_mind_map" ||
+      operation.op === "expand_mind_map" ||
       operation.op === "insert_title" ||
       operation.op === "insert_draft" ||
       (["insert_component", "replace_with_component"].includes(
@@ -1487,6 +1646,13 @@ export function createAiCommandController(options = {}) {
     typeof options.commitState === "function"
       ? options.commitState
       : () => {};
+  function currentHtml() {
+    return String(getHtml() || "");
+  }
+  function undoStillMatchesCurrentDocument() {
+    return !!undoState &&
+      currentHtml() === String(undoState.afterHtml || "");
+  }
 
   return {
     preview(plan, snapshot) {
@@ -1518,6 +1684,12 @@ export function createAiCommandController(options = {}) {
       try {
         setHtml(planned.nextHtml);
         commitState(planned);
+        undoState = {
+          ...beforeState,
+          afterHtml: currentHtml(),
+        };
+        previewState = null;
+        return planned;
       } catch (error) {
         setHtml(beforeState.html);
         commitState({
@@ -1531,9 +1703,6 @@ export function createAiCommandController(options = {}) {
           error?.message || "The edit plan could not be applied.",
         );
       }
-      undoState = beforeState;
-      previewState = null;
-      return planned;
     },
     cancel() {
       if (!previewState) return false;
@@ -1542,6 +1711,7 @@ export function createAiCommandController(options = {}) {
     },
     undo() {
       if (!undoState) return false;
+      if (!undoStillMatchesCurrentDocument()) return false;
       const beforeState = undoState;
       undoState = null;
       setHtml(beforeState.html);
@@ -1557,7 +1727,7 @@ export function createAiCommandController(options = {}) {
       return !!previewState;
     },
     canUndo() {
-      return !!undoState;
+      return undoStillMatchesCurrentDocument();
     },
   };
 }

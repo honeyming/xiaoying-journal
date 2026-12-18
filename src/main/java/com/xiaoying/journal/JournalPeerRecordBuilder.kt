@@ -57,6 +57,12 @@ object JournalPeerRecordBuilder {
                 .put("transcript", entry.optString("transcript"))
                 .put("title", entry.optString("title"))
                 .put("tags", copyArray(entry.optJSONArray("tags")))
+            entry.optJSONObject("body_document")?.let {
+                content.put(
+                    "body_document",
+                    JSONObject(it.toString()),
+                )
+            }
             val flags = JSONObject()
                 .put("is_private", entry.optBoolean("is_private", false))
                 .put("is_favorite", entry.optBoolean("is_favorite", false))

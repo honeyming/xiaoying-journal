@@ -42,6 +42,7 @@ class JournalAppearanceStore(private val file: File) {
         val appearance = value.optJSONObject("appearance") ?: JSONObject()
         val card = value.optJSONObject("cardStyle") ?: JSONObject()
         val reading = value.optJSONObject("readingStyle") ?: JSONObject()
+        val homeTools = value.optJSONObject("homeTools") ?: JSONObject()
         val mode = appearance.optString("mode")
             .takeIf { it in setOf("system", "light", "dark") }
             ?: "system"
@@ -80,6 +81,17 @@ class JournalAppearanceStore(private val file: File) {
             .let { (it * 100).toInt() / 100.0 }
         val maxWidth = reading.optInt("maxWidth", 42)
             .coerceIn(36, 52)
+        val hiddenHomeTools = org.json.JSONArray()
+        val hiddenSet = mutableSetOf<String>()
+        val hiddenSource = homeTools.optJSONArray("hidden")
+        if (hiddenSource != null) {
+            for (index in 0 until hiddenSource.length()) {
+                val id = hiddenSource.optString(index).trim()
+                if (id in ALLOWED_HOME_TOOLS && hiddenSet.add(id)) {
+                    hiddenHomeTools.put(id)
+                }
+            }
+        }
         return JSONObject()
             .put("version", 1)
             .put(
@@ -138,6 +150,12 @@ class JournalAppearanceStore(private val file: File) {
                     .put("schema", "journal.templates.v1")
                     .put("items", value.optJSONArray("templates") ?: value.optJSONObject("templates")?.optJSONArray("items") ?: org.json.JSONArray()),
             )
+            .put(
+                "homeTools",
+                JSONObject()
+                    .put("schema", "journal.homeTools.v1")
+                    .put("hidden", hiddenHomeTools),
+            )
     }
 
     private fun atomicWrite(value: JSONObject) {
@@ -158,5 +176,18 @@ class JournalAppearanceStore(private val file: File) {
                 StandardCopyOption.REPLACE_EXISTING,
             )
         }
+    }
+
+    private companion object {
+        val ALLOWED_HOME_TOOLS = setOf(
+            "mood",
+            "ying",
+            "aiChats",
+            "calendar",
+            "capture",
+            "search",
+            "media",
+            "map",
+        )
     }
 }

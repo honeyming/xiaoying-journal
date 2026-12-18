@@ -3,6 +3,10 @@ package com.xiaoying.journal
 import org.json.JSONArray
 import org.json.JSONObject
 
+class YingDecisionFormatException(
+    message: String,
+) : IllegalArgumentException(message)
+
 enum class YingDecisionKind {
     CLARIFY,
     PLAN,
@@ -52,9 +56,9 @@ object YingProtocol {
     fun parseDecision(raw: String): YingDecision {
         val clean = raw.trim()
         val jsonText = extractJsonObject(clean)
-        require(jsonText != null) {
-            "Ying returned no JSON decision"
-        }
+        if (jsonText == null) invalidDecision(
+            "Ying returned no JSON decision",
+        )
         val json = runCatching {
             JSONObject(jsonText)
         }.getOrElse {
@@ -62,7 +66,7 @@ object YingProtocol {
             runCatching {
                 JSONObject(repaired)
             }.getOrElse {
-                throw IllegalArgumentException(
+                invalidDecision(
                     "Ying returned invalid decision JSON",
                 )
             }
@@ -73,7 +77,7 @@ object YingProtocol {
                 rawKind.uppercase(),
             )
         }.getOrElse {
-            throw IllegalArgumentException(
+            invalidDecision(
                 if (rawKind.isBlank()) {
                     "Ying returned a decision without kind"
                 } else {
@@ -86,19 +90,19 @@ object YingProtocol {
         val calls = buildList {
             for (index in 0 until callsJson.length()) {
                 val call = callsJson.optJSONObject(index)
-                    ?: throw IllegalArgumentException(
+                    ?: invalidDecision(
                         "Ying returned an invalid tool call",
                     )
                 val id = call.optString("id").trim()
                 val tool = call.optString("tool").trim()
-                require(id.isNotBlank() && tool.isNotBlank()) {
-                    "Ying tool calls require id and tool"
-                }
-                require(callIds.add(id)) {
-                    "Ying tool call ids must be unique"
-                }
+                if (id.isBlank() || tool.isBlank()) invalidDecision(
+                    "Ying tool calls require id and tool",
+                )
+                if (!callIds.add(id)) invalidDecision(
+                    "Ying tool call ids must be unique",
+                )
                 val arguments = call.optJSONObject("arguments")
-                    ?: throw IllegalArgumentException(
+                    ?: invalidDecision(
                         "Ying tool calls require an arguments object",
                     )
                 add(YingToolCall(id, tool, arguments))
@@ -108,13 +112,13 @@ object YingProtocol {
         val citations = buildList {
             for (index in 0 until citationsJson.length()) {
                 val value = citationsJson.get(index)
-                require(value is String) {
+                if (value !is String) invalidDecision(
                     "Ying citations must be strings"
-                }
+                )
                 val citation = value.trim()
-                require(citation.isNotBlank()) {
+                if (citation.isBlank()) invalidDecision(
                     "Ying citations must not be blank"
-                }
+                )
                 add(citation)
             }
         }
@@ -125,9 +129,9 @@ object YingProtocol {
             kind == YingDecisionKind.FINAL ||
             kind == YingDecisionKind.ERROR
         ) {
-            require(message.isNotBlank()) {
+            if (message.isBlank()) invalidDecision(
                 "Ying $kind decision requires a message"
-            }
+            )
         }
         return YingDecision(
             kind = kind,
@@ -220,7 +224,7 @@ object YingProtocol {
     ): JSONArray {
         if (!json.has(name) || json.isNull(name)) return JSONArray()
         return json.optJSONArray(name)
-            ?: throw IllegalArgumentException(
+            ?: invalidDecision(
                 "Ying decision field $name must be an array",
             )
     }
@@ -231,8 +235,11 @@ object YingProtocol {
     ): JSONObject? {
         if (!json.has(name) || json.isNull(name)) return null
         return json.opt(name) as? JSONObject
-            ?: throw IllegalArgumentException(
+            ?: invalidDecision(
                 "Ying decision field $name must be an object",
             )
     }
+
+    private fun invalidDecision(message: String): Nothing =
+        throw YingDecisionFormatException(message)
 }

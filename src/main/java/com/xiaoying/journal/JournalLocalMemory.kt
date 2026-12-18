@@ -40,6 +40,10 @@ object JournalLocalMemory {
                 "retrieval_mode",
                 if (semanticScores.isNotEmpty()) "semantic" else "lexical",
             )
+            .put(
+                "fusion_mode",
+                if (semanticScores.isNotEmpty()) "rrf" else "none",
+            )
             .put("semantic_rerank", semanticScores.isNotEmpty())
             .put(
                 "items",
@@ -851,51 +855,114 @@ object JournalLocalMemory {
         payload: JSONObject,
         lexicalHits: Map<String, JSONObject>,
         semanticScores: Map<String, Double>,
-    ): List<JSONObject> = items(payload).mapNotNull { entry ->
-        val id = entry.optString("id")
-        val lexical = lexicalHits[id]
-        val semanticScore = semanticScores[id] ?: 0.0
-        if (
-            lexical == null &&
-            semanticScore < MIN_SEMANTIC_SCORE
-        ) {
-            return@mapNotNull null
+    ): List<JSONObject> {
+        data class Candidate(
+            val entry: JSONObject,
+            val id: String,
+            val lexical: JSONObject?,
+            val lexicalScore: Double,
+            val semanticScore: Double,
+        )
+        val candidates = items(payload).mapNotNull { entry ->
+            val id = entry.optString("id")
+            val lexical = lexicalHits[id]
+            val semanticScore = semanticScores[id] ?: 0.0
+            if (
+                lexical == null &&
+                semanticScore < MIN_SEMANTIC_SCORE
+            ) {
+                null
+            } else {
+                Candidate(
+                    entry = entry,
+                    id = id,
+                    lexical = lexical,
+                    lexicalScore =
+                        lexical?.optDouble("score") ?: 0.0,
+                    semanticScore = semanticScore,
+                )
+            }
         }
-        val lexicalScore = lexical?.optDouble("score") ?: 0.0
-        val lexicalBoost = (lexicalScore / 12.0).coerceIn(0.0, 1.0)
-        val exactBoost = if (
-            lexical != null &&
-            lexical.optString("reason") == "本地关键词匹配" &&
-            lexicalScore >= 12.0
-        ) {
-            0.12
-        } else {
-            0.0
-        }
-        val score = semanticScore * 0.72 +
-            lexicalBoost * 0.28 +
-            exactBoost
-        JSONObject()
-            .put("entry", entry)
-            .put("score", score)
-            .put(
-                "reason",
-                when {
-                    lexical != null && semanticScore > 0.0 ->
-                        "本地语义与关键词匹配"
-                    semanticScore > 0.0 -> "本地语义匹配"
-                    else -> "本地关键词匹配"
-                },
+        val semanticRanks = candidates
+            .filter { it.semanticScore >= MIN_SEMANTIC_SCORE }
+            .sortedWith(
+                compareByDescending<Candidate> { it.semanticScore }
+                    .thenBy { it.id },
             )
-            .put("semantic_score", semanticScore)
-            .put("lexical_score", lexicalScore)
-            .put("excerpt", entryText(entry).take(360))
-    }.sortedWith(
-        compareByDescending<JSONObject> { it.optDouble("score") }
-            .thenByDescending {
-                it.getJSONObject("entry").optString("created_at_utc")
-            },
-    )
+            .mapIndexed { index, candidate ->
+                candidate.id to (index + 1)
+            }
+            .toMap()
+        val lexicalRanks = candidates
+            .filter { it.lexical != null }
+            .sortedWith(
+                compareByDescending<Candidate> { it.lexicalScore }
+                    .thenBy { it.id },
+            )
+            .mapIndexed { index, candidate ->
+                candidate.id to (index + 1)
+            }
+            .toMap()
+        return candidates.map { candidate ->
+            val semanticRank = semanticRanks[candidate.id]
+            val lexicalRank = lexicalRanks[candidate.id]
+            val rrf = buildList {
+                semanticRank?.let {
+                    add(1.0 / (RRF_K + it))
+                }
+                lexicalRank?.let {
+                    add(RRF_LEXICAL_WEIGHT / (RRF_K + it))
+                }
+            }.sum()
+            val exactBoost = if (
+                candidate.lexical != null &&
+                candidate.lexical.optString("reason") ==
+                "本地关键词匹配" &&
+                candidate.lexicalScore >= 12.0
+            ) {
+                0.10
+            } else {
+                0.0
+            }
+            val score = rrf * (RRF_K + 1.0) + exactBoost
+            JSONObject()
+                .put("entry", candidate.entry)
+                .put("score", score)
+                .put(
+                    "reason",
+                    when {
+                        candidate.lexical != null &&
+                            candidate.semanticScore > 0.0 ->
+                            "本地语义与关键词匹配"
+                        candidate.semanticScore > 0.0 ->
+                            "本地语义匹配"
+                        else -> "本地关键词匹配"
+                    },
+                )
+                .put("semantic_score", candidate.semanticScore)
+                .put("lexical_score", candidate.lexicalScore)
+                .put(
+                    "rrf_score",
+                    (rrf * (RRF_K + 1.0) * 10_000)
+                        .toInt() / 10_000.0,
+                )
+                .put(
+                    "semantic_rank",
+                    semanticRank ?: 0,
+                )
+                .put(
+                    "lexical_rank",
+                    lexicalRank ?: 0,
+                )
+                .put("excerpt", entryText(candidate.entry).take(360))
+        }.sortedWith(
+            compareByDescending<JSONObject> { it.optDouble("score") }
+                .thenByDescending {
+                    it.getJSONObject("entry")
+                        .optString("created_at_utc")
+                },
+        )
+    }
 
     private fun items(payload: JSONObject): List<JSONObject> {
         val source = payload.optJSONArray("items") ?: return emptyList()
@@ -973,4 +1040,6 @@ object JournalLocalMemory {
 
     private const val MIN_SEMANTIC_SCORE = 0.36
     private const val MIN_RELATED_SCORE = 0.12
+    private const val RRF_K = 60.0
+    private const val RRF_LEXICAL_WEIGHT = 0.9
 }

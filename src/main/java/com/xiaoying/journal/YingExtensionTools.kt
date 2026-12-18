@@ -540,6 +540,25 @@ class YingExtensionTools(
                         "Memory review runtime is unavailable.",
                     )
                 )(args.optInt("limit", 6))
+            "memory_consolidation_preview" ->
+                requirePersonal().previewConsolidation()
+            "memory_consolidation_apply" ->
+                requirePersonal().applyConsolidation(
+                    JSONObject()
+                        .put(
+                            "watermark",
+                            args.optString("watermark"),
+                        )
+                        .put(
+                            "merges",
+                            args.optJSONArray("merges")
+                                ?: JSONArray(),
+                        ),
+                )
+            "memory_consolidation_undo" ->
+                requirePersonal().undoConsolidation()
+            "memory_consolidation_status" ->
+                requirePersonal().consolidationStatus()
             "memory_remember" -> {
                 val store = requirePersonal()
                 val result = store.propose(

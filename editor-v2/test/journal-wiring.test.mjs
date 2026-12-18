@@ -1477,7 +1477,7 @@ test("keeps Ying and MA as separate dock entries", () => {
   );
   assert.match(
     html,
-    /id="editorV2Insert"[\s\S]*id="editorV2Ying"[\s\S]*id="editorV2Markdown"[\s\S]*id="editorV2Polish"[\s\S]*id="editorV2Export"/,
+    /id="editorV2Insert"[\s\S]*id="editorV2Ying"[\s\S]*id="editorV2Polish"[^>]*>MA<[\s\S]*id="editorV2Markdown"[^>]*>MD<[\s\S]*id="editorV2MindMap"[^>]*>MP<[\s\S]*id="editorV2Export"/,
   );
   assert.doesNotMatch(html, /data-editor-ai-mode=/);
   assert.doesNotMatch(html, /data-polish-panel=/);
@@ -3551,10 +3551,19 @@ test("shows proposed memories separately until confirmed", () => {
 
 test("keeps memory care and recent recall audit collapsed by default", () => {
   assert.match(activitySource, /"memoryCuration", memoryCuration/);
+  assert.match(
+    activitySource,
+    /"memoryConsolidation", memoryConsolidation/,
+  );
   assert.match(activitySource, /"memoryRecallAudit", memoryRecallAudit/);
   assert.match(html, /memory care · /);
   assert.match(html, /recent recall · /);
   assert.match(html, /native\.mergeYingMemories\(/);
+  assert.match(html, /native\.previewYingMemoryConsolidation\(/);
+  assert.match(html, /native\.applyYingMemoryConsolidation\(/);
+  assert.match(html, /native\.undoYingMemoryConsolidation\(/);
+  assert.match(html, /Memory cleanup applied · Undo available/);
+  assert.match(html, /Undo last batch/);
   assert.match(html, /entry\.imaKnowledgeBases/);
   assert.match(html, /unused 180d\+/);
   assert.match(
@@ -5820,6 +5829,164 @@ test("offers Jotsy-style post card layouts in Appearance", () => {
   assert.match(html, /html\[data-card-style=minimal\] \.entry/);
   assert.match(html, /html\[data-card-style=journal\] \.entry/);
   assert.match(html, /html\[data-card-style=magazine\] \.entry/);
+});
+
+test("offers compact in-place settings search with direct reveal", () => {
+  assert.match(html, /<script src="journal-settings-search\.js"><\/script>/);
+  assert.match(html, /id="settingsSearchInput"/);
+  assert.match(html, /id="settingsSearchResults"/);
+  assert.match(html, /id="settingsSearchClear"/);
+  assert.match(html, /function buildSettingsSearchIndex\(\)/);
+  assert.match(html, /engine\.search\(buildSettingsSearchIndex\(\),query\)/);
+  assert.match(html, /function revealSettingsSearchEntry\(entry\)/);
+  assert.match(html, /target\.closest\("details\.settings-group"\)/);
+  assert.match(html, /group\.open=true/);
+  assert.match(html, /target\.scrollIntoView\(/);
+  assert.match(html, /appearanceBodyFont:\[[\s\S]*?"字体"/);
+  assert.match(html, /keywords:extra,/);
+  assert.match(html, /element\.matches\("label"\)/);
+  assert.match(html, /element\.querySelector\(\s*"input,select,textarea,button"/);
+  assert.match(html, /\.settings-searching \.settings-group\{display:none\}/);
+  assert.match(html, /\.setup\.settings-searching\{[\s\S]*?place-items:start center/);
+  assert.match(html, /padding-top:var\(--settings-search-top,22px\)/);
+  assert.match(html, /--settings-search-top",\s*Math\.max\(22,Math\.round\(card\.offsetTop\)\)/);
+  assert.match(html, /style\.removeProperty\("--settings-search-top"\)/);
+  assert.match(html, /card\.parentElement\.classList\.add\("settings-searching"\)/);
+  assert.match(
+    html,
+    /resetSettingsSearch\(\);\s*\$\("setup"\)\.hidden=!open/,
+  );
+});
+
+test("lets users hide unused home tools without deleting their data", () => {
+  assert.match(html, /id="homeToolsGroup"/);
+  assert.match(html, /<summary>Home tools<\/summary>/);
+  for (const id of [
+    "Mood",
+    "Ying",
+    "AiChats",
+    "Calendar",
+    "Capture",
+    "Search",
+    "Media",
+    "Map",
+  ]) {
+    assert.match(
+      html,
+      new RegExp(`id="homeTool${id}"[\\s\\S]*?data-home-tool=`),
+    );
+  }
+  assert.match(html, /\[data-home-hidden="true"\]\{display:none !important\}/);
+  assert.match(html, /var HOME_TOOL_CONTROLS=\{/);
+  assert.match(html, /function applyHomeToolVisibility\(\)/);
+  assert.match(html, /button\.setAttribute\("data-home-hidden","true"\)/);
+  assert.match(html, /appearanceState\.homeTools=\{/);
+  assert.match(html, /scheduleAppearanceSave\(\)/);
+  assert.match(html, /appearanceState\.homeTools=appearanceState\.homeTools\|\|/);
+});
+
+test("keeps one editing lease and defers background timeline redraws", () => {
+  assert.match(html, /<script src="journal-editing-session\.js"><\/script>/);
+  assert.match(html, /id="editorV2SessionNotice"/);
+  assert.match(html, /function beginEditorV2EditingSession\(\)/);
+  assert.match(html, /native\.beginEditingSession\(/);
+  assert.match(html, /function endEditorV2EditingSession\(\)/);
+  assert.match(html, /native\.endEditingSession\(/);
+  assert.match(
+    html,
+    /editingSessionRegistry\.observeTimeline\(entries\)/,
+  );
+  assert.match(
+    html,
+    /editingSessionRegistry\.isActive\(\)[\s\S]*?editingSessionDeferredRender=true/,
+  );
+  assert.match(html, /Updated elsewhere while you edit\. Your draft is safe/);
+  assert.match(
+    html,
+    /beginEditorV2EditingSession\(\);[\s\S]*?if\(isNew&&editorV2State\.draftFiles\.length\)/,
+  );
+});
+
+test("inserts embedded mind maps from the rich editor block library", () => {
+  assert.match(html, /id="editorV2MindMap"[^>]*>MP</);
+  assert.match(html, /\$\("editorV2MindMap"\)\.onclick=async function\(\)/);
+  assert.match(
+    html,
+    /grid-template-columns:repeat\(auto-fit,minmax\(54px,1fr\)\)/,
+  );
+  assert.match(
+    html,
+    /data-editor-context-action="action:mind-map"/,
+  );
+  assert.match(html, /action==="action:mind-map"/);
+  assert.match(html, /\["mind-map","Mind map"\]/);
+  assert.match(html, /if\(action\.id==="html:mind-map"\)\{/);
+  assert.match(html, /editorV2State\.api\.insertMindMap\(\)/);
+  assert.match(
+    html,
+    /Mind map is available in the rich editor/,
+  );
+  assert.match(html, /\.sakura-mind-map\{/);
+  assert.match(html, /\.sakura-mind-map \.sm-children\{/);
+  assert.match(html, /\.sakura-mind-map \.sm-editor\{/);
+  assert.match(html, /\.sakura-mind-map \.sm-dock\{/);
+  assert.match(html, /\.sakura-mind-map \.sm-node\.sm-selected/);
+  assert.match(html, /\.sakura-mind-map \.sm-zoom\{/);
+  assert.match(html, /document\.addEventListener\("xy-mind-map-ai"/);
+  assert.match(
+    html,
+    /openYingForEditor\(\{suggestedPrompt:prompt,forcePrompt:true\}\)/,
+  );
+  assert.match(html, /if\(openOptions\.forcePrompt===true\)/);
+  assert.match(html, /用 insert_mind_map 插入/);
+  assert.match(html, /使用 expand_mind_map 返回可审阅计划/);
+  assert.match(html, /MIND MAP · TOPICS ADDED/);
+  assert.match(html, /\.sakura-mind-map \.sm-template-card\.sm-ai-card/);
+  assert.match(html, /\.sakura-mind-map \.sm-note\{/);
+  assert.match(html, /\.sakura-mind-map \.sm-check\{/);
+  assert.match(html, /\.sakura-mind-map \.sm-meta-input/);
+  assert.match(html, /document\.addEventListener\("xy-mind-map-export"/);
+  assert.match(html, /native\.shareTextDocument\(fileName,mimeType,content\)/);
+  assert.match(html, /native\.copyText\(content\)/);
+  assert.match(html, /\.sakura-mind-map \.sm-export-actions/);
+  assert.match(html, /document\.addEventListener\("xy-mind-map-raster-export"/);
+  assert.match(html, /native\.shareRasterDocument\(fileName,mimeType,dataUrl\)/);
+  assert.match(html, /Mind map PDF ready/);
+  assert.match(html, /document\.addEventListener\("xy-mind-map-import-request"/);
+  assert.match(html, /native\.pickMindMapFile\(requestId\)/);
+  assert.match(html, /onMindMapImportLoaded:function/);
+  assert.match(html, /xy-mind-map-import-result/);
+  assert.match(html, /format==="xmind"/);
+  assert.match(html, /native\.shareXMindDocument\(fileName,content\)/);
+  assert.match(html, /XMind export ready/);
+  assert.match(html, /\.sakura-mind-map \.sm-node-image\{/);
+  assert.match(html, /\.sakura-mind-map \.sm-node\[data-tone="rose"\]/);
+  assert.match(html, /\.sakura-mind-map \.sm-node\.sm-emphasis/);
+  assert.match(html, /\.sakura-mind-map \.sm-children\[data-branch-tone="mint"\]/);
+  assert.match(html, /\.sakura-mind-map \.sm-tone-button\.sm-active/);
+  assert.match(html, /\.sakura-mind-map \.sm-progress\[data-progress="85"\]/);
+  assert.match(html, /\.sakura-mind-map \.sm-label-chip\{/);
+  assert.match(html, /\.sakura-mind-map \.sm-progress-slider\{/);
+  assert.match(html, /\.sm-drag-ghost\{/);
+  assert.match(html, /\.sakura-mind-map \.sm-inner\.sm-canvas-layout/);
+  assert.match(html, /\.sakura-mind-map \.sm-layout-option\.sm-active/);
+  assert.match(html, /\.sakura-mind-map \.sm-node\.sm-drop-before/);
+  assert.match(html, /\.sakura-mind-map:fullscreen\{/);
+  assert.match(html, /document\.addEventListener\("xy-mind-map-fullscreen-result"/);
+  assert.match(html, /\.sakura-mind-map \.sm-review-panel\{/);
+  assert.match(html, /document\.addEventListener\("xy-mind-map-review-result"/);
+  assert.match(html, /本地结构检查已发现/);
+  assert.match(html, /touch-action:pan-y/);
+  assert.match(html, /document\.addEventListener\("xy-mind-map-image-request"/);
+  assert.match(html, /native\.createMindMapNodeImage\(/);
+  assert.match(html, /editorV2State\.pendingMindMapNodeImage=/);
+  assert.match(html, /Node image updated/);
+  assert.match(activitySource, /private fun pickMindMapFile\(requestId: String\)/);
+  assert.match(activitySource, /private fun importMindMapFileFrom\(uri: Uri\)/);
+  assert.match(activitySource, /private fun shareXMindDocument\(/);
+  assert.match(activitySource, /JournalXMindArchive\.extract\(raw\)/);
+  assert.match(activitySource, /private fun createMindMapNodeImageDataUrl\(file: File\)/);
+  assert.match(activitySource, /REQUEST_MIND_MAP_IMPORT/);
 });
 
 test("offers text voice and photo quick capture", () => {

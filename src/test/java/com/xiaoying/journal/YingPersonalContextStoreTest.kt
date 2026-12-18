@@ -1,5 +1,6 @@
 package com.xiaoying.journal
 
+import java.io.File
 import java.nio.file.Files
 import org.json.JSONArray
 import org.json.JSONObject
@@ -904,5 +905,435 @@ class YingPersonalContextStoreTest {
         assertEquals(identity.trim().length, store.identity().trim().length)
         assertEquals(longProfileChars, store.profile().length)
         assertEquals(20, store.experienceRules().length())
+    }
+
+    @Test
+    fun retrievalV3UsesRrfDiagnosticsAndHonorsTotalMemoryBudget() {
+        val now = 2_000_000_000_000L
+        val store = YingPersonalContextStore(
+            Files.createTempDirectory("ying-personal-rrf-budget").toFile(),
+        )
+        repeat(6) { index ->
+            val filler = buildString {
+                repeat(80) { line ->
+                    append("fact$index detail$line; ")
+                }
+            }
+            store.remember(
+                category = "fact",
+                text = "project atlas memory$index $filler",
+                importance = if (index == 5) 5 else 3,
+                nowMillis = now,
+            )
+        }
+
+        val context = store.contextFor(
+            "project atlas",
+            taskTypes = setOf("general"),
+            nowMillis = now,
+        )
+        val memories = context.getJSONObject("memories")
+        val citations = memories.getJSONArray("citations")
+        val budget = context.getJSONObject("budget")
+
+        assertEquals(
+            YingMemoryRetrievalV3.MODE,
+            memories.getString("retrieval_mode"),
+        )
+        assertEquals(4, citations.length())
+        assertEquals(1_800, budget.getInt("memoryUsedChars"))
+        assertEquals(2, budget.getInt("memoriesOmittedForBudget"))
+        assertEquals(
+            1_800,
+            memories.getJSONObject("budget").getInt("usedChars"),
+        )
+        val first = citations.getJSONObject(0)
+        assertEquals(
+            YingMemoryRetrievalV3.MODE,
+            first.getJSONObject("retrieval").getString("mode"),
+        )
+        assertTrue(first.has("retrievalScore"))
+        assertEquals(
+            1,
+            first.getJSONObject("retrieval")
+                .getJSONObject("ranks")
+                .getInt("authority"),
+        )
+    }
+
+    @Test
+    fun previewsAppliesAndUndoesOneConsolidationTransactionAcrossRestart() {
+        val now = 2_000_000_000_000L
+        val root = Files.createTempDirectory(
+            "ying-memory-consolidation",
+        ).toFile()
+        val store = YingPersonalContextStore(root)
+        val first = store.remember(
+            category = "preference",
+            text = "Prefers concise project summaries.",
+            importance = 5,
+            sourceRunId = "run-a",
+            nowMillis = now,
+        )
+        val second = store.remember(
+            category = "preference",
+            text = "Prefers detailed project summaries.",
+            importance = 3,
+            sourceRunId = "run-b",
+            nowMillis = now,
+        )
+        store.remember(
+            category = "fact",
+            text = "Uses a Samsung Z Fold7.",
+            nowMillis = now,
+        )
+        store.bindRunEvidence(
+            runId = "run-a",
+            sessionId = "session-a",
+            request = "Keep my summary preference.",
+            response = "Prefers concise project summaries.",
+            nowMillis = now,
+        )
+        store.bindRunEvidence(
+            runId = "run-b",
+            sessionId = "session-b",
+            request = "Remember detailed summaries too.",
+            response = "Prefers detailed project summaries.",
+            nowMillis = now,
+        )
+
+        val preview = store.previewConsolidation(now)
+        val merges = preview.getJSONArray("merges")
+        assertEquals(1, merges.length())
+        assertEquals(
+            first.getString("id"),
+            merges.getJSONObject(0).getString("keepId"),
+        )
+        assertEquals(
+            second.getString("id"),
+            merges.getJSONObject(0).getString("removeId"),
+        )
+
+        val applied = store.applyConsolidation(
+            JSONObject()
+                .put("watermark", preview.getString("watermark"))
+                .put(
+                    "merges",
+                    JSONArray().put(
+                        JSONObject()
+                            .put("keepId", first.getString("id"))
+                            .put("removeId", second.getString("id")),
+                    ),
+                ),
+            nowMillis = now + 1_000L,
+        )
+        assertTrue(applied.getBoolean("ok"))
+        assertEquals(1, applied.getInt("mergedCount"))
+        assertEquals(2, store.list().length())
+        val mergedSnapshot = store.snapshotMemories()
+        val mergedKeep = (0 until mergedSnapshot.length())
+            .map { mergedSnapshot.getJSONObject(it) }
+            .first { it.getString("id") == first.getString("id") }
+        val mergedRemove = (0 until mergedSnapshot.length())
+            .map { mergedSnapshot.getJSONObject(it) }
+            .first { it.getString("id") == second.getString("id") }
+        assertEquals(4, mergedKeep.getJSONArray("evidence").length())
+        assertEquals("retracted", mergedRemove.getString("status"))
+        assertEquals(
+            first.getString("id"),
+            mergedRemove.getString("supersededById"),
+        )
+        assertTrue(store.consolidationStatus().getBoolean("canUndo"))
+
+        val reopened = YingPersonalContextStore(root)
+        assertTrue(reopened.consolidationStatus().getBoolean("canUndo"))
+        assertTrue(
+            reopened.search("concise project")
+                .getJSONArray("citations")
+                .length() == 1,
+        )
+        val undone = reopened.undoConsolidation(now + 2_000L)
+        assertTrue(undone.getBoolean("ok"))
+        assertTrue(undone.getBoolean("undone"))
+        assertEquals(3, reopened.list().length())
+        val restored = reopened.snapshotMemories()
+        val restoredKeep = (0 until restored.length())
+            .map { restored.getJSONObject(it) }
+            .first { it.getString("id") == first.getString("id") }
+        val restoredRemove = (0 until restored.length())
+            .map { restored.getJSONObject(it) }
+            .first { it.getString("id") == second.getString("id") }
+        assertEquals("confirmed", restoredRemove.getString("status"))
+        assertEquals("", restoredRemove.getString("supersededById"))
+        assertEquals(2, restoredKeep.getJSONArray("evidence").length())
+        assertTrue(restoredKeep.getInt("useCount") >= 1)
+        assertFalse(reopened.consolidationStatus().getBoolean("canUndo"))
+    }
+
+    @Test
+    fun consolidationRejectsStalePreviewAndChangedUndoTargets() {
+        val now = 2_000_000_000_000L
+        val store = YingPersonalContextStore(
+            Files.createTempDirectory("ying-memory-consolidation-conflict")
+                .toFile(),
+        )
+        val first = store.remember(
+            category = "preference",
+            text = "Prefers concise project summaries.",
+            importance = 5,
+            nowMillis = now,
+        )
+        val second = store.remember(
+            category = "preference",
+            text = "Prefers detailed project summaries.",
+            importance = 3,
+            nowMillis = now,
+        )
+        val preview = store.previewConsolidation(now)
+        val request = JSONObject()
+            .put("watermark", preview.getString("watermark"))
+            .put(
+                "merges",
+                JSONArray().put(
+                    JSONObject()
+                        .put("keepId", first.getString("id"))
+                        .put("removeId", second.getString("id")),
+                ),
+            )
+        store.update(
+            first.getString("id"),
+            "Prefers very concise project summaries.",
+            5,
+        )
+        val stale = store.applyConsolidation(request, now + 1_000L)
+        assertFalse(stale.getBoolean("ok"))
+        assertTrue(stale.getBoolean("conflict"))
+        assertEquals(2, store.list().length())
+
+        val fresh = store.previewConsolidation(now + 2_000L)
+        val applied = store.applyConsolidation(
+            JSONObject()
+                .put("watermark", fresh.getString("watermark"))
+                .put(
+                    "merges",
+                    JSONArray().put(
+                        JSONObject()
+                            .put("keepId", first.getString("id"))
+                            .put("removeId", second.getString("id")),
+                    ),
+                ),
+            nowMillis = now + 2_000L,
+        )
+        assertTrue(applied.getBoolean("ok"))
+        store.update(
+            first.getString("id"),
+            "Manual edit after consolidation.",
+            5,
+        )
+        val blocked = store.undoConsolidation(now + 3_000L)
+        assertFalse(blocked.getBoolean("ok"))
+        assertTrue(blocked.getBoolean("conflict"))
+        val current = store.snapshotMemories()
+        assertEquals(
+            "Manual edit after consolidation.",
+            (0 until current.length())
+                .map { current.getJSONObject(it) }
+                .first { it.getString("id") == first.getString("id") }
+                .getString("text"),
+        )
+    }
+
+    @Test
+    fun semanticRecallFindsParaphrasesAndFallsBackToLexical() {
+        val now = 2_000_000_000_000L
+        val root = Files.createTempDirectory(
+            "ying-personal-semantic",
+        ).toFile()
+        val encoder = MemoryTestEncoder()
+        val store = YingPersonalContextStore(root) { encoder }
+        val quiet = store.remember(
+            category = "preference",
+            text = "订酒店要远离马路",
+            importance = 4,
+            nowMillis = now,
+        ).getString("id")
+        val unrelated = store.remember(
+            category = "preference",
+            text = "周末喜欢热闹的聚会",
+            importance = 4,
+            nowMillis = now,
+        ).getString("id")
+        val hybrid = store.remember(
+            category = "preference",
+            text = "安静住处需要提前确认",
+            importance = 3,
+            nowMillis = now,
+        ).getString("id")
+
+        val result = store.search(
+            "喜欢安静住处",
+            nowMillis = now,
+        )
+        val citations = result.getJSONArray("citations")
+        val ids = (0 until citations.length())
+            .map { citations.getJSONObject(it).getString("memoryId") }
+        val byId = (0 until citations.length())
+            .map { citations.getJSONObject(it) }
+            .associateBy { it.getString("memoryId") }
+
+        assertEquals(YingMemoryRetrievalV3.MODE, result.getString("retrieval_mode"))
+        assertTrue(result.getBoolean("semantic_available"))
+        assertEquals(PhoneSemanticRag.MODEL_ID, result.getString("semantic_model"))
+        assertEquals(listOf(hybrid, quiet), ids)
+        assertFalse(unrelated in ids)
+        assertEquals("hybrid", byId.getValue(hybrid).getString("matchedRoute"))
+        assertEquals("semantic", byId.getValue(quiet).getString("matchedRoute"))
+        assertTrue(byId.getValue(quiet).getDouble("semanticScore") > 0.9)
+        assertTrue(
+            byId.getValue(hybrid).getDouble("retrievalScore") >
+                byId.getValue(quiet).getDouble("retrievalScore"),
+        )
+        assertTrue(
+            byId.getValue(hybrid).getJSONObject("retrieval")
+                .getJSONObject("ranks").getInt("lexical") > 0,
+        )
+        assertEquals(
+            0,
+            byId.getValue(quiet).getJSONObject("retrieval")
+                .getJSONObject("ranks").getInt("lexical"),
+        )
+
+        val lexicalOnly = YingPersonalContextStore(root).search(
+            "喜欢安静住处",
+            nowMillis = now,
+        )
+        assertEquals(
+            listOf(hybrid),
+            (0 until lexicalOnly.getJSONArray("citations").length())
+                .map {
+                    lexicalOnly.getJSONArray("citations")
+                        .getJSONObject(it).getString("memoryId")
+                },
+        )
+        assertFalse(lexicalOnly.getBoolean("semantic_available"))
+
+        encoder.failQuery = true
+        val failedModel = store.search(
+            "喜欢安静住处",
+            nowMillis = now,
+        )
+        assertFalse(failedModel.getBoolean("semantic_available"))
+        assertEquals(
+            listOf(hybrid),
+            (0 until failedModel.getJSONArray("citations").length())
+                .map {
+                    failedModel.getJSONArray("citations")
+                        .getJSONObject(it).getString("memoryId")
+                },
+        )
+
+        encoder.failQuery = false
+        val travel = store.remember(
+            category = "preference",
+            text = "商务酒店要避开车流密集路段",
+            scope = "travel",
+            nowMillis = now,
+        ).getString("id")
+        val scoped = store.search(
+            "喜欢安静住处",
+            scope = "travel",
+            nowMillis = now,
+        )
+        assertEquals(
+            listOf(travel),
+            (0 until scoped.getJSONArray("citations").length())
+                .map {
+                    scoped.getJSONArray("citations")
+                        .getJSONObject(it).getString("memoryId")
+                },
+        )
+        store.remember(
+            category = "preference",
+            text = "老酒店房间要安静",
+            scope = "old-trip",
+            validUntil = now + 1_000L,
+            nowMillis = now,
+        )
+        val expired = store.search(
+            "喜欢安静住处",
+            scope = "old-trip",
+            nowMillis = now + 2_000L,
+        )
+        assertEquals(0, expired.getJSONArray("citations").length())
+    }
+
+    @Test
+    fun semanticIndexIsIncrementalAcrossSearchesAndMemoryChanges() {
+        val now = 2_000_000_000_000L
+        val root = Files.createTempDirectory(
+            "ying-personal-semantic-cache",
+        ).toFile()
+        val encoder = MemoryTestEncoder()
+        val store = YingPersonalContextStore(root) { encoder }
+        val quietId = store.remember(
+            category = "preference",
+            text = "订酒店要远离马路",
+            nowMillis = now,
+        ).getString("id")
+        store.remember(
+            category = "preference",
+            text = "安静住处需要提前确认",
+            nowMillis = now,
+        )
+
+        store.search("安静住处", nowMillis = now)
+        assertEquals(2, encoder.documentEncodes.size)
+        assertTrue(File(root, "personal/memory-vectors.json").isFile)
+
+        store.search("安静住处", nowMillis = now)
+        assertEquals(2, encoder.documentEncodes.size)
+
+        store.update(
+            quietId,
+            "夜间开车希望少走小路",
+            3,
+        )
+        store.search("安静住处", nowMillis = now)
+        assertEquals(3, encoder.documentEncodes.size)
+
+        store.remember(
+            category = "preference",
+            text = "雨天打车希望准时",
+            nowMillis = now,
+        )
+        store.search("安静住处", nowMillis = now)
+        assertEquals(4, encoder.documentEncodes.size)
+    }
+}
+
+private class MemoryTestEncoder : SemanticTextEncoder {
+    override val id: String = PhoneSemanticRag.MODEL_ID
+    var failQuery = false
+    val documentEncodes = mutableListOf<String>()
+
+    override fun encodeQuery(text: String): FloatArray? {
+        if (failQuery) return null
+        return when {
+            "安静" in text || "住处" in text ->
+                floatArrayOf(1f, 0f, 0f)
+            "酒店" in text -> floatArrayOf(1f, 0f, 0f)
+            else -> floatArrayOf(0f, 0f, 1f)
+        }
+    }
+
+    override fun encodeDocument(text: String): FloatArray {
+        documentEncodes += text
+        return when {
+            "远离马路" in text || "安静住处" in text ||
+                "车流" in text || ("房间" in text && "安静" in text) ->
+                floatArrayOf(1f, 0f, 0f)
+            "热闹" in text -> floatArrayOf(0f, 1f, 0f)
+            else -> floatArrayOf(0f, 0f, 1f)
+        }
     }
 }

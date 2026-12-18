@@ -22,6 +22,7 @@ class JournalEditorDraftStore(private val file: File) {
         draftFilesJson: String,
         themeId: String = "sakura-paper",
         html: String = "",
+        bodyDocument: JSONObject? = null,
         editor: String = "v2",
         clientEntryId: String = "",
         localPending: Boolean = false,
@@ -72,6 +73,12 @@ class JournalEditorDraftStore(private val file: File) {
                         .getOrDefault(JSONArray()),
                 )
                 .put("updatedAt", Instant.now().toString())
+            if (bodyDocument != null) {
+                draft.put(
+                    "document",
+                    JSONObject(bodyDocument.toString()),
+                )
+            }
             drafts.put(draftId, draft)
             discarded.remove(draftId)
             writeRoot(

@@ -10,6 +10,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import StarterKit from "@tiptap/starter-kit";
 import { marked } from "marked";
 import TurndownService from "turndown";
+import { DOMSerializer } from "@tiptap/pm/model";
 import { closeHistory } from "prosemirror-history";
 import {
   localEditorCommandPlan,
@@ -69,12 +70,41 @@ import {
   validateRichMediaReferences,
 } from "./rich-document.mjs";
 import {
+  SAKURA_DOCUMENT_SCHEMA,
+  SAKURA_DOCUMENT_VERSION,
+  createSakuraDocument,
+  hydrateSakuraDocumentMedia,
+  inspectSakuraDocument,
+  isEditorCompatibleSakuraDocument,
+  migrateSakuraDocument,
+  validateSakuraDocument,
+} from "./sakura-document.mjs";
+import {
   MEDIA_LAYOUTS,
   POLISH_TABS,
   buildPolishSections,
   defaultPolishTab,
   normalizePolishContext,
 } from "./unified-polish.mjs";
+import {
+  applyMindMapOperations,
+  applyMindMapTemplate,
+  decodeMindMapTree,
+  defaultMindMap,
+  encodeMindMapTree,
+  mindMapDomSpec,
+  mindMapExport,
+  mindMapFromOutline,
+  mindMapHtml,
+  mindMapImport,
+  mindMapOutline,
+  mindMapReview,
+  mindMapStorage,
+  mindMapTemplates,
+  MIND_MAP_LAYOUTS,
+  MIND_MAP_TONES,
+  normalizeMindMap,
+} from "./mind-map.mjs";
 import {
   APP_ACCESSORIES,
   APP_ACCESSORY_CSS,
@@ -98,6 +128,16 @@ export {
   defaultPolishTab,
   normalizePolishContext,
 } from "./unified-polish.mjs";
+export {
+  SAKURA_DOCUMENT_SCHEMA,
+  SAKURA_DOCUMENT_VERSION,
+  createSakuraDocument,
+  hydrateSakuraDocumentMedia,
+  inspectSakuraDocument,
+  isEditorCompatibleSakuraDocument,
+  migrateSakuraDocument,
+  validateSakuraDocument,
+} from "./sakura-document.mjs";
 
 const SLASH_HTML = Object.freeze({
   callout:
@@ -772,11 +812,20 @@ export function sanitizeContentUrl(
     allowFragment = false,
     allowJournal = false,
     allowInsecureHttp = true,
+    allowImageData = false,
   } = {},
 ) {
   const source = String(value || "").trim();
   if (!source) return "";
   if (/[\u0000-\u001f\u007f]/.test(source)) return "";
+  if (
+    allowImageData &&
+    source.length <= 70_000 &&
+    /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/i
+      .test(source)
+  ) {
+    return source;
+  }
   if (
     /^https:\/\//i.test(source) ||
     (allowInsecureHttp && /^http:\/\//i.test(source))
@@ -1551,11 +1600,16 @@ export function ensureBlockIdsInHtml(
       const isMediaDiv =
         tag === "DIV" &&
         /(?:^|\s)data-media-role\s*=/i.test(String(attributes || ""));
+      const isMindMapDiv =
+        tag === "DIV" &&
+        /(?:^|\s)data-mind-map\s*=\s*(?:"true"|'true'|true)/i.test(
+          String(attributes || ""),
+        );
       const isTopLevel = stack.length === 0;
       let nextAttributes = attributes;
       if (
         isTopLevel &&
-        (BLOCK_ID_TAGS.has(tag) || isMediaDiv)
+        (BLOCK_ID_TAGS.has(tag) || isMediaDiv || isMindMapDiv)
       ) {
         const existing = blockIdFromStartTag(attributes);
         if (existing && !seen.has(existing)) {
@@ -2259,6 +2313,7 @@ export function sanitizeHtml(html) {
             allowFragment: /^href$/i.test(name),
             allowJournal: /^href$/i.test(name),
             allowInsecureHttp: /^href$/i.test(name),
+            allowImageData: /^(?:src|poster)$/i.test(name),
           })
             ? match
             : "";
@@ -2274,10 +2329,58 @@ export function sanitizeHtml(html) {
   );
   const walker = document.createTreeWalker(document.body);
   const nodes = [];
-  while (walker.nextNode()) nodes.push(walker.currentNode);
+  while (walker.nextNode()) {
+    const current = walker.currentNode;
+    if (
+      current.nodeType === globalThis.Node.ELEMENT_NODE &&
+      current.parentElement?.closest?.('div[data-mind-map="true"]')
+    ) {
+      continue;
+    }
+    nodes.push(current);
+  }
   nodes.reverse().forEach((node) => {
     if (node.nodeType !== globalThis.Node.ELEMENT_NODE) return;
     const tag = node.tagName.toUpperCase();
+    if (
+      tag === "DIV" &&
+      node.getAttribute("data-mind-map") === "true"
+    ) {
+      const tree = decodeMindMapTree(
+        node.getAttribute("data-mind-map-tree") || "",
+      );
+      const blockId = normalizeBlockId(
+        node.getAttribute("data-block-id") || "",
+      );
+      [...node.attributes].forEach((attribute) => {
+        if (
+          ![
+            "class",
+            "data-mind-map",
+            "data-mind-map-tree",
+            "data-block-id",
+          ].includes(attribute.name.toLowerCase())
+        ) {
+          node.removeAttribute(attribute.name);
+        }
+      });
+      node.setAttribute(
+        "class",
+        "sakura-mind-map",
+      );
+      node.setAttribute("data-mind-map", "true");
+      node.setAttribute(
+        "data-mind-map-tree",
+        encodeMindMapTree(tree),
+      );
+      if (blockId) {
+        node.setAttribute("data-block-id", blockId);
+      } else {
+        node.removeAttribute("data-block-id");
+      }
+      node.innerHTML = mindMapHtml(tree);
+      return;
+    }
     const portraitPart =
       portraitAccessory &&
       Boolean(
@@ -2397,6 +2500,7 @@ export function sanitizeHtml(html) {
       const sourceUrl = sanitizeContentUrl(node.getAttribute("src"), {
         allowFile: true,
         allowInsecureHttp: false,
+        allowImageData: true,
       });
       if (sourceUrl) node.setAttribute("src", sourceUrl);
       else node.removeAttribute("src");
@@ -2406,6 +2510,7 @@ export function sanitizeHtml(html) {
         const sourceUrl = sanitizeContentUrl(node.getAttribute(attribute), {
           allowFile: true,
           allowInsecureHttp: false,
+          allowImageData: true,
         });
         if (sourceUrl) node.setAttribute(attribute, sourceUrl);
         else node.removeAttribute(attribute);
@@ -2619,6 +2724,7 @@ const BlockIdAttributes = Extension.create({
         "simpleTable",
         "canvasBlock",
         "htmlSnippet",
+        "mindMap",
         "journalAccessory",
       ]),
     ];
@@ -3053,6 +3159,2259 @@ const HtmlSnippet = Node.create({
   },
 });
 
+const MindMapBlock = Node.create({
+  name: "mindMap",
+  group: "block",
+  atom: true,
+  selectable: true,
+  draggable: true,
+  isolating: true,
+  addAttributes() {
+    return {
+      tree: {
+        default: mindMapStorage(defaultMindMap()),
+        parseHTML: (element) =>
+          mindMapStorage(
+            decodeMindMapTree(
+              element.getAttribute("data-mind-map-tree") || "",
+            ),
+          ),
+        renderHTML: (attributes) => ({
+          "data-mind-map-tree": encodeMindMapTree(attributes.tree),
+        }),
+      },
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'div[data-mind-map="true"]' }];
+  },
+  renderHTML({ node, HTMLAttributes }) {
+    const tree = normalizeMindMap(node.attrs.tree);
+    return [
+      "div",
+      mergeAttributes(HTMLAttributes, {
+        class: "sakura-mind-map",
+        "data-mind-map": "true",
+      }),
+      mindMapDomSpec(tree),
+    ];
+  },
+  addNodeView() {
+    return ({ node, editor, getPos }) => {
+      const dom = document.createElement("div");
+      dom.className = "sakura-mind-map sm-editable";
+      dom.setAttribute("data-mind-map", "true");
+      dom.contentEditable = "false";
+      let currentTree = normalizeMindMap(node.attrs.tree);
+      let selectedId = "root";
+      let editingNodeId = "";
+      let editingOutline = false;
+      let movingNodeId = "";
+      let zoom = 1;
+      let metaMode = "";
+      let metaNodeId = "";
+      let metaError = "";
+      let exportOpen = false;
+      let importRequestId = "";
+      let imageRequestId = "";
+      let imageNodeId = "";
+      let reviewData = null;
+      let reviewPreview = null;
+
+      const findNode = (id) => {
+        let found = null;
+        const visit = (value) => {
+          if (value.id === id) {
+            found = value;
+            return;
+          }
+          value.children.forEach((child) => {
+            if (!found) visit(child);
+          });
+        };
+        visit(currentTree.root);
+        return found;
+      };
+
+      const parentInfo = (id) => {
+        let result = null;
+        const visit = (parent) => {
+          parent.children.forEach((child, index) => {
+            if (child.id === id) {
+              result = { parent, index };
+            } else if (!result) {
+              visit(child);
+            }
+          });
+        };
+        visit(currentTree.root);
+        return result;
+      };
+
+      const subtreeContains = (parent, id) =>
+        parent.id === id ||
+        parent.children.some((child) => subtreeContains(child, id));
+
+      const commitTree = (nextTree, keepPanel = false) => {
+        const position =
+          typeof getPos === "function" ? getPos() : null;
+        if (position === null || position === undefined) return false;
+        currentTree = normalizeMindMap(nextTree);
+        if (!keepPanel) {
+          metaMode = "";
+          metaNodeId = "";
+        }
+        metaError = "";
+        exportOpen = false;
+        if (!findNode(selectedId)) selectedId = "root";
+        if (editingNodeId && !findNode(editingNodeId)) {
+          editingNodeId = "";
+        }
+        if (movingNodeId && !findNode(movingNodeId)) {
+          movingNodeId = "";
+        }
+        if (metaNodeId && !findNode(metaNodeId)) {
+          metaMode = "";
+          metaNodeId = "";
+          metaError = "";
+        }
+        editor.view.dispatch(
+          editor.state.tr.setNodeMarkup(
+            position,
+            undefined,
+            {
+              ...node.attrs,
+              tree: mindMapStorage(currentTree),
+            },
+          ),
+        );
+        return true;
+      };
+
+      const reportImport = (detail) => {
+        dom.dispatchEvent(
+          new CustomEvent("xy-mind-map-import-result", {
+            bubbles: true,
+            detail,
+          }),
+        );
+      };
+
+      const onImportLoaded = (event) => {
+        const detail = event.detail || {};
+        if (
+          !importRequestId ||
+          String(detail.requestId || "") !== importRequestId
+        ) {
+          return;
+        }
+        importRequestId = "";
+        if (detail.cancelled) return;
+        if (detail.error) {
+          reportImport({
+            ok: false,
+            error: String(detail.error),
+          });
+          return;
+        }
+        const result = mindMapImport(
+          detail.content,
+          detail.name,
+          detail.format,
+        );
+        if (!result.ok) {
+          reportImport({
+            ok: false,
+            error: result.error,
+          });
+          return;
+        }
+        editingNodeId = "";
+        editingOutline = false;
+        movingNodeId = "";
+        selectedId = "root";
+        zoom = 1;
+        const applied = commitTree(result.tree);
+        reportImport({
+          ok: applied,
+          format: result.format,
+          name: String(detail.name || ""),
+          error: applied ? "" : "The mind map is no longer open.",
+        });
+        if (applied) setTimeout(fitZoom, 0);
+      };
+      document.addEventListener(
+        "xy-mind-map-import-loaded",
+        onImportLoaded,
+      );
+
+      const requestImport = () => {
+        importRequestId =
+          "mmi-" +
+          Date.now().toString(36) +
+          "-" +
+          Math.random().toString(36).slice(2, 8);
+        exportOpen = false;
+        render();
+        dom.dispatchEvent(
+          new CustomEvent("xy-mind-map-import-request", {
+            bubbles: true,
+            detail: { requestId: importRequestId },
+          }),
+        );
+      };
+
+      const reportImageResult = (detail) => {
+        dom.dispatchEvent(
+          new CustomEvent("xy-mind-map-image-result", {
+            bubbles: true,
+            detail,
+          }),
+        );
+      };
+
+      const onImageLoaded = (event) => {
+        const detail = event.detail || {};
+        if (
+          !imageRequestId ||
+          String(detail.requestId || "") !== imageRequestId
+        ) {
+          return;
+        }
+        const nodeId = imageNodeId;
+        imageRequestId = "";
+        imageNodeId = "";
+        if (detail.cancelled) return;
+        if (detail.error) {
+          reportImageResult({
+            ok: false,
+            error: String(detail.error),
+          });
+          return;
+        }
+        const result = applyMindMapOperations(currentTree, [
+          {
+            action: "set_image",
+            nodeId,
+            image: {
+              src: detail.dataUrl,
+              alt: detail.alt,
+            },
+          },
+        ]);
+        if (!result.ok) {
+          reportImageResult({
+            ok: false,
+            error: result.error || "The node image could not be saved.",
+          });
+          return;
+        }
+        selectedId = nodeId;
+        editingNodeId = "";
+        editingOutline = false;
+        movingNodeId = "";
+        metaMode = "";
+        metaNodeId = "";
+        metaError = "";
+        const applied = commitTree(result.tree);
+        reportImageResult({
+          ok: applied,
+          nodeId,
+          error: applied ? "" : "The mind map is no longer open.",
+        });
+      };
+      document.addEventListener(
+        "xy-mind-map-image-loaded",
+        onImageLoaded,
+      );
+
+      const requestNodeImage = (nodeId) => {
+        if (!nodeId || !findNode(nodeId)) return;
+        imageRequestId =
+          "mmg-" +
+          Date.now().toString(36) +
+          "-" +
+          Math.random().toString(36).slice(2, 8);
+        imageNodeId = nodeId;
+        dom.dispatchEvent(
+          new CustomEvent("xy-mind-map-image-request", {
+            bubbles: true,
+            detail: { requestId: imageRequestId, nodeId },
+          }),
+        );
+      };
+
+      const focusNodeInput = () => {
+        setTimeout(() => {
+          const input = dom.querySelector(".sm-node-input");
+          input?.focus();
+          input?.select?.();
+        }, 0);
+      };
+
+      const openMapAi = (detail) => {
+        dom.dispatchEvent(
+          new CustomEvent("xy-mind-map-ai", {
+            bubbles: true,
+            detail: {
+              blockId: node.attrs.blockId || "",
+              ...detail,
+            },
+          }),
+        );
+      };
+
+      const dispatchMapExport = (format) => {
+        const payload = mindMapExport(currentTree, format);
+        if (!payload) return;
+        dom.dispatchEvent(
+          new CustomEvent("xy-mind-map-export", {
+            bubbles: true,
+            detail: {
+              ...payload,
+              blockId: node.attrs.blockId || "",
+            },
+          }),
+        );
+      };
+
+      const dispatchRasterExport = async (format) => {
+        const payload = mindMapExport(currentTree, "svg");
+        if (!payload) return;
+        try {
+          const dimensions = payload.content.match(
+            /<svg[^>]*\bwidth="(\d+)"[^>]*\bheight="(\d+)"/,
+          );
+          const width = Number(dimensions?.[1]) || 640;
+          const height = Number(dimensions?.[2]) || 480;
+          const scale = Math.max(
+            1,
+            Math.min(3, 1800 / Math.max(1, width)),
+          );
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(width * scale));
+          canvas.height = Math.max(1, Math.round(height * scale));
+          const context = canvas.getContext("2d");
+          if (!context) throw new Error("Canvas is unavailable.");
+          const image = new window.Image();
+          await new Promise((resolve, reject) => {
+            image.onload = resolve;
+            image.onerror = () => reject(new Error("SVG could not load."));
+            image.src =
+              "data:image/svg+xml;charset=utf-8," +
+              encodeURIComponent(payload.content);
+          });
+          context.drawImage(
+            image,
+            0,
+            0,
+            canvas.width,
+            canvas.height,
+          );
+          const dataUrl = canvas.toDataURL("image/png");
+          const pdf = format === "pdf";
+          dom.dispatchEvent(
+            new CustomEvent("xy-mind-map-raster-export", {
+              bubbles: true,
+              detail: {
+                format,
+                blockId: node.attrs.blockId || "",
+                fileName: payload.fileName.replace(
+                  /\.svg$/,
+                  pdf ? ".pdf" : ".png",
+                ),
+                mimeType: pdf ? "application/pdf" : "image/png",
+                dataUrl,
+              },
+            }),
+          );
+        } catch (error) {
+          dom.dispatchEvent(
+            new CustomEvent("xy-mind-map-raster-export", {
+              bubbles: true,
+              detail: {
+                format,
+                error:
+                  error?.message || "Image export could not be prepared.",
+              },
+            }),
+          );
+        }
+      };
+
+      const commitNodeEdit = (id, text) => {
+        const nodeValue = findNode(id);
+        if (!nodeValue) {
+          editingNodeId = "";
+          render();
+          return;
+        }
+        const clean = String(text || "").trim();
+        editingNodeId = "";
+        if (!clean || clean === nodeValue.text) {
+          render();
+          return;
+        }
+        const result = applyMindMapOperations(currentTree, [
+          { action: "rename", nodeId: id, text: clean },
+        ]);
+        if (!result.ok) {
+          render();
+          return;
+        }
+        commitTree(result.tree);
+      };
+
+      const addChild = (parentId) => {
+        const result = applyMindMapOperations(currentTree, [
+          { action: "insert", parentId, text: "新主题" },
+        ]);
+        if (!result.ok) return;
+        selectedId = result.changes[0].nodeId;
+        editingNodeId = selectedId;
+        editingOutline = false;
+        commitTree(result.tree);
+        focusNodeInput();
+      };
+
+      const addSibling = (id) => {
+        const info = parentInfo(id);
+        if (!info) return;
+        const result = applyMindMapOperations(currentTree, [
+          {
+            action: "insert",
+            parentId: info.parent.id,
+            index: info.index + 1,
+            text: "新主题",
+          },
+        ]);
+        if (!result.ok) return;
+        selectedId = result.changes[0].nodeId;
+        editingNodeId = selectedId;
+        editingOutline = false;
+        commitTree(result.tree);
+        focusNodeInput();
+      };
+
+      const deleteSelected = () => {
+        if (selectedId === "root") return;
+        const result = applyMindMapOperations(currentTree, [
+          { action: "delete", nodeId: selectedId },
+        ]);
+        if (!result.ok) return;
+        selectedId = result.changes[0].parentId;
+        editingNodeId = "";
+        editingOutline = false;
+        commitTree(result.tree);
+      };
+
+      const toggleTask = (id) => {
+        const value = findNode(id);
+        if (!value || value.task !== true) return;
+        const result = applyMindMapOperations(currentTree, [
+          {
+            action: "set_task",
+            nodeId: id,
+            task: true,
+            done: value.done !== true,
+          },
+        ]);
+        if (!result.ok) return;
+        editingNodeId = "";
+        movingNodeId = "";
+        commitTree(result.tree);
+      };
+
+      const toggleCollapse = (id) => {
+        const value = findNode(id);
+        if (!value || value.children.length === 0) return;
+        const result = applyMindMapOperations(currentTree, [
+          { action: "collapse", nodeId: id },
+        ]);
+        if (!result.ok) return;
+        if (
+          result.changes[0].collapsed &&
+          value.id !== selectedId &&
+          subtreeContains(value, selectedId)
+        ) {
+          selectedId = id;
+          editingNodeId = "";
+        }
+        movingNodeId = "";
+        commitTree(result.tree);
+      };
+
+      const moveNodeToParent = (nodeId, parentId) => {
+        if (!nodeId || !parentId || nodeId === parentId) return;
+        const result = applyMindMapOperations(currentTree, [
+          { action: "move", nodeId, parentId },
+        ]);
+        if (!result.ok) return;
+        selectedId = nodeId;
+        editingNodeId = "";
+        editingOutline = false;
+        movingNodeId = "";
+        commitTree(result.tree);
+      };
+
+      const reorderSelected = (delta) => {
+        if (selectedId === "root") return;
+        const info = parentInfo(selectedId);
+        if (!info) return;
+        const targetIndex = info.index + delta;
+        if (targetIndex < 0 || targetIndex >= info.parent.children.length) {
+          return;
+        }
+        const result = applyMindMapOperations(currentTree, [
+          {
+            action: "move",
+            nodeId: selectedId,
+            parentId: info.parent.id,
+            index: targetIndex,
+          },
+        ]);
+        if (!result.ok) return;
+        movingNodeId = "";
+        editingNodeId = "";
+        commitTree(result.tree);
+      };
+
+      const applyZoom = (value) => {
+        zoom = Math.max(
+          0.55,
+          Math.min(1.4, Math.round(value * 100) / 100),
+        );
+        const inner = dom.querySelector(".sm-inner");
+        if (inner) inner.style.zoom = String(zoom);
+        const readout = dom.querySelector(".sm-zoom-value");
+        if (readout) readout.textContent = Math.round(zoom * 100) + "%";
+      };
+
+      const fitZoom = () => {
+        const inner = dom.querySelector(".sm-inner");
+        if (!inner) return;
+        inner.style.zoom = "1";
+        const contentWidth =
+          inner.scrollWidth || inner.getBoundingClientRect().width;
+        const available = Math.max(120, dom.clientWidth - 20);
+        zoom = Math.max(
+          0.55,
+          Math.min(1, available / Math.max(1, contentWidth)),
+        );
+        applyZoom(zoom);
+        dom.scrollLeft = 0;
+      };
+
+      const dockButton = (label, className, handler) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = className || "";
+        button.textContent = label;
+        button.onclick = (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          handler();
+        };
+        return button;
+      };
+
+      const render = () => {
+        dom.innerHTML = "";
+        const displayTree = reviewPreview?.tree || currentTree;
+        dom.classList.toggle("sm-review-preview", !!reviewPreview);
+        if (node.attrs.blockId) {
+          dom.setAttribute("data-block-id", node.attrs.blockId);
+        }
+        dom.setAttribute(
+          "data-mind-map-tree",
+          encodeMindMapTree(currentTree),
+        );
+        const rendered = DOMSerializer.renderSpec(
+          document,
+          mindMapDomSpec(displayTree),
+        );
+        dom.appendChild(rendered.dom);
+        const inner = dom.querySelector(".sm-inner");
+        if (inner) inner.style.zoom = String(zoom);
+        const zoomBar = document.createElement("div");
+        zoomBar.className = "sm-zoom";
+        zoomBar.appendChild(
+          dockButton("−", "sm-zoom-button", () => {
+            applyZoom(zoom - 0.1);
+          }),
+        );
+        const zoomValue = document.createElement("span");
+        zoomValue.className = "sm-zoom-value";
+        zoomValue.textContent = Math.round(zoom * 100) + "%";
+        zoomBar.appendChild(zoomValue);
+        zoomBar.appendChild(
+          dockButton("+", "sm-zoom-button", () => {
+            applyZoom(zoom + 0.1);
+          }),
+        );
+        zoomBar.appendChild(
+          dockButton("Fit", "sm-zoom-button", fitZoom),
+        );
+        dom.appendChild(zoomBar);
+        dom.querySelectorAll(".sm-node").forEach((element) => {
+          const nodeId = element.getAttribute("data-node-id");
+          element.classList.toggle(
+            "sm-selected",
+            nodeId === selectedId,
+          );
+          element.classList.toggle(
+            "sm-moving",
+            nodeId === movingNodeId,
+          );
+        });
+        if (editingNodeId) {
+          const target = Array.from(
+            dom.querySelectorAll(".sm-node"),
+          ).find(
+            (element) =>
+              element.getAttribute("data-node-id") === editingNodeId,
+          );
+          const label = target?.querySelector(
+            ":scope > .sm-label-wrap > .sm-label",
+          );
+          const value = findNode(editingNodeId);
+          if (label && value) {
+            const input = document.createElement("input");
+            input.type = "text";
+            input.className = "sm-node-input";
+            input.value = value.text;
+            input.setAttribute("aria-label", "Edit topic");
+            input.addEventListener("click", (event) => {
+              event.stopPropagation();
+            });
+            input.addEventListener("keydown", (event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                event.stopPropagation();
+                commitNodeEdit(editingNodeId, input.value);
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                editingNodeId = "";
+                render();
+              }
+            });
+            label.replaceWith(input);
+          }
+        }
+        if (
+          currentTree.root.children.length === 0 &&
+          !editingNodeId &&
+          !editingOutline &&
+          !movingNodeId
+        ) {
+          const templates = document.createElement("div");
+          templates.className = "sm-templates";
+          const label = document.createElement("div");
+          label.className = "sm-templates-label";
+          label.textContent = "Templates";
+          const track = document.createElement("div");
+          track.className = "sm-template-track";
+          const aiCard = document.createElement("button");
+          aiCard.type = "button";
+          aiCard.className = "sm-template-card sm-ai-card";
+          const aiName = document.createElement("strong");
+          aiName.textContent = "AI map";
+          const aiPreview = document.createElement("small");
+          aiPreview.textContent = "Ying 根据本帖生成分支";
+          aiCard.appendChild(aiName);
+          aiCard.appendChild(aiPreview);
+          aiCard.onclick = (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            openMapAi({ action: "generate" });
+          };
+          track.appendChild(aiCard);
+          mindMapTemplates().forEach((template) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "sm-template-card";
+            button.setAttribute("data-mind-map-template", template.id);
+            const name = document.createElement("strong");
+            name.textContent = template.name;
+            const preview = document.createElement("small");
+            preview.textContent = applyMindMapTemplate(
+              defaultMindMap(),
+              template.id,
+            ).root.children
+              .slice(0, 3)
+              .map((child) => child.text)
+              .join(" · ");
+            button.appendChild(name);
+            button.appendChild(preview);
+            button.onclick = (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              const next = applyMindMapTemplate(
+                currentTree,
+                template.id,
+              );
+              selectedId = "root";
+              editingNodeId = "";
+              editingOutline = false;
+              movingNodeId = "";
+              commitTree(next);
+            };
+            track.appendChild(button);
+          });
+          templates.appendChild(label);
+          templates.appendChild(track);
+          dom.appendChild(templates);
+        }
+        const dock = document.createElement("div");
+        dock.className = "sm-dock";
+        dock.setAttribute("role", "toolbar");
+        dock.setAttribute("aria-label", "Mind map actions");
+        const selectedNode = findNode(selectedId);
+        if (movingNodeId) {
+          const hint = document.createElement("span");
+          hint.className = "sm-hint";
+          hint.textContent = "Tap a new parent topic";
+          dock.appendChild(hint);
+          dock.appendChild(
+            dockButton("Cancel", "", () => {
+              movingNodeId = "";
+              render();
+            }),
+          );
+        } else if (editingNodeId) {
+          dock.appendChild(
+            dockButton("Done", "sm-primary", () => {
+              const input = dom.querySelector(".sm-node-input");
+              commitNodeEdit(editingNodeId, input?.value || "");
+            }),
+          );
+        } else {
+          dock.appendChild(
+            dockButton("＋ Subtopic", "", () => addChild(selectedId)),
+          );
+          if (selectedId !== "root") {
+            dock.appendChild(
+              dockButton("＋ Sibling", "", () => addSibling(selectedId)),
+            );
+          }
+          dock.appendChild(
+            dockButton("Edit", "", () => {
+              editingNodeId = selectedId;
+              editingOutline = false;
+              metaMode = "";
+              metaNodeId = "";
+              exportOpen = false;
+              render();
+              focusNodeInput();
+            }),
+          );
+          if (selectedNode) {
+            dock.appendChild(
+              dockButton(
+                selectedNode.note ? "Note •" : "Note",
+                "",
+                () => {
+                  metaMode = "note";
+                  metaNodeId = selectedId;
+                  metaError = "";
+                  exportOpen = false;
+                  editingOutline = false;
+                  editingNodeId = "";
+                  render();
+                  setTimeout(() => {
+                    dom.querySelector(".sm-meta-input")?.focus();
+                  }, 0);
+                },
+              ),
+            );
+            dock.appendChild(
+              dockButton(
+                selectedNode.href ? "Link •" : "Link",
+                "",
+                () => {
+                  metaMode = "link";
+                  metaNodeId = selectedId;
+                  metaError = "";
+                  exportOpen = false;
+                  editingOutline = false;
+                  editingNodeId = "";
+                  render();
+                  setTimeout(() => {
+                    dom.querySelector(".sm-meta-input")?.focus();
+                  }, 0);
+                },
+              ),
+            );
+            dock.appendChild(
+              dockButton(
+                selectedNode.image ? "Image •" : "Image",
+                "",
+                () => {
+                  metaMode = selectedNode.image ? "image" : "";
+                  metaNodeId = selectedNode.image ? selectedId : "";
+                  metaError = "";
+                  exportOpen = false;
+                  editingOutline = false;
+                  editingNodeId = "";
+                  render();
+                  if (!selectedNode.image) {
+                    requestNodeImage(selectedId);
+                  }
+                },
+              ),
+            );
+            dock.appendChild(
+              dockButton(
+                selectedNode.task ? "Untask" : "Task",
+                "",
+                () => {
+                  const result = applyMindMapOperations(currentTree, [
+                    {
+                      action: "set_task",
+                      nodeId: selectedId,
+                      task: selectedNode.task !== true,
+                    },
+                  ]);
+                  if (!result.ok) return;
+                  metaMode = "";
+                  metaNodeId = "";
+                  commitTree(result.tree);
+                },
+              ),
+            );
+            dock.appendChild(
+              dockButton(
+                selectedNode.tone ||
+                  selectedNode.branchTone ||
+                  selectedNode.emphasis === true
+                  ? "Color •"
+                  : "Color",
+                "",
+                () => {
+                  metaMode = "style";
+                  metaNodeId = selectedId;
+                  metaError = "";
+                  exportOpen = false;
+                  editingOutline = false;
+                  editingNodeId = "";
+                  render();
+                },
+              ),
+            );
+            dock.appendChild(
+              dockButton(
+                selectedNode.labels?.length ? "Tags •" : "Tags",
+                "",
+                () => {
+                  metaMode = "labels";
+                  metaNodeId = selectedId;
+                  metaError = "";
+                  exportOpen = false;
+                  editingOutline = false;
+                  editingNodeId = "";
+                  render();
+                  setTimeout(() => {
+                    dom.querySelector(".sm-meta-input")?.focus();
+                  }, 0);
+                },
+              ),
+            );
+            dock.appendChild(
+              dockButton(
+                Number.isInteger(selectedNode.progress)
+                  ? "Progress •"
+                  : "Progress",
+                "",
+                () => {
+                  metaMode = "progress";
+                  metaNodeId = selectedId;
+                  metaError = "";
+                  exportOpen = false;
+                  editingOutline = false;
+                  editingNodeId = "";
+                  render();
+                },
+              ),
+            );
+          }
+        }
+        if (!movingNodeId && !editingNodeId) {
+          if (selectedId !== "root") {
+            const info = parentInfo(selectedId);
+            if (info && info.parent.children.length > 1) {
+              dock.appendChild(
+                dockButton("↑", "", () => reorderSelected(-1)),
+              );
+              dock.appendChild(
+                dockButton("↓", "", () => reorderSelected(1)),
+              );
+            }
+          }
+          if (selectedNode?.children?.length) {
+            dock.appendChild(
+              dockButton(
+                selectedNode.collapsed ? "Expand" : "Collapse",
+                "",
+                () => toggleCollapse(selectedId),
+              ),
+            );
+          }
+          dock.appendChild(
+            dockButton(
+              editingOutline ? "Close outline" : "Outline",
+              "",
+              () => {
+                editingOutline = !editingOutline;
+                editingNodeId = "";
+                metaMode = "";
+                metaNodeId = "";
+                metaError = "";
+                exportOpen = false;
+                render();
+                if (editingOutline) {
+                  setTimeout(() => {
+                    dom.querySelector(".sm-outline")?.focus();
+                  }, 0);
+                }
+              },
+            ),
+          );
+          if (selectedId !== "root") {
+            dock.appendChild(
+              dockButton("Move", "", () => {
+                movingNodeId = selectedId;
+                editingNodeId = "";
+                editingOutline = false;
+                render();
+              }),
+            );
+          }
+          if (
+            selectedNode &&
+            currentTree.root.children.length > 0
+          ) {
+            dock.appendChild(
+              dockButton(
+                selectedId === "root"
+                  ? "AI Summary"
+                  : "AI Expand",
+                "sm-ai-action",
+                () => {
+                  if (selectedId === "root") {
+                    reviewData = mindMapReview(currentTree);
+                    reviewPreview = null;
+                    metaMode = "review";
+                    metaNodeId = "root";
+                    metaError = "";
+                    exportOpen = false;
+                    editingOutline = false;
+                    editingNodeId = "";
+                    render();
+                  } else {
+                    openMapAi({
+                      action: "expand",
+                      nodeId: selectedId,
+                      text: selectedNode.text,
+                    });
+                  }
+                },
+              ),
+            );
+          }
+          dock.appendChild(
+            dockButton(
+              currentTree.root.layout ? "Layout •" : "Layout",
+              "",
+              () => {
+                metaMode = metaMode === "layout" ? "" : "layout";
+                metaNodeId = selectedId;
+                metaError = "";
+                exportOpen = false;
+                editingOutline = false;
+                editingNodeId = "";
+                render();
+              },
+            ),
+          );
+          dock.appendChild(
+            dockButton(
+              exportOpen ? "Close export" : "Export",
+              "",
+              () => {
+                exportOpen = !exportOpen;
+                editingOutline = false;
+                metaMode = "";
+                metaNodeId = "";
+                metaError = "";
+                render();
+              },
+            ),
+          );
+          dock.appendChild(
+            dockButton(
+              document.fullscreenElement === dom
+                ? "Exit full screen"
+                : "Full screen",
+              "",
+              () => {
+                void toggleFullscreen();
+              },
+            ),
+          );
+        }
+        if (!movingNodeId && !editingNodeId && selectedId !== "root") {
+          dock.appendChild(
+            dockButton("Delete", "sm-danger", deleteSelected),
+          );
+        }
+        dom.appendChild(dock);
+        if (metaMode === "image" && metaNodeId) {
+          const imageNode = findNode(metaNodeId);
+          if (imageNode?.image) {
+            const panel = document.createElement("div");
+            panel.className = "sm-editor sm-image-editor";
+            const preview = document.createElement("img");
+            preview.className = "sm-image-preview";
+            preview.src = imageNode.image.src;
+            preview.alt = imageNode.image.alt;
+            preview.width = 52;
+            preview.height = 52;
+            const actions = document.createElement("div");
+            actions.className = "sm-editor-actions";
+            const choose = document.createElement("button");
+            choose.type = "button";
+            choose.className = "sm-apply";
+            choose.textContent = "Change photo";
+            choose.onclick = (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              requestNodeImage(metaNodeId);
+            };
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "sm-cancel sm-image-remove";
+            remove.textContent = "Remove";
+            remove.onclick = (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              const result = applyMindMapOperations(currentTree, [
+                {
+                  action: "set_image",
+                  nodeId: metaNodeId,
+                  image: "",
+                },
+              ]);
+              if (!result.ok) return;
+              metaMode = "";
+              metaNodeId = "";
+              metaError = "";
+              commitTree(result.tree);
+            };
+            const cancel = document.createElement("button");
+            cancel.type = "button";
+            cancel.className = "sm-cancel";
+            cancel.textContent = "Cancel";
+            cancel.onclick = (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              metaMode = "";
+              metaNodeId = "";
+              render();
+            };
+            panel.addEventListener("keydown", (event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                metaMode = "";
+                metaNodeId = "";
+                render();
+              }
+            });
+            actions.appendChild(choose);
+            actions.appendChild(remove);
+            actions.appendChild(cancel);
+            panel.appendChild(preview);
+            panel.appendChild(actions);
+            dom.appendChild(panel);
+          }
+        }
+        if (metaMode === "style" && metaNodeId) {
+          const styleNode = findNode(metaNodeId);
+          if (styleNode) {
+            const panel = document.createElement("div");
+            panel.className = "sm-editor sm-style-editor";
+            const commitStyle = (patch) => {
+              const result = applyMindMapOperations(currentTree, [
+                {
+                  action: "set_style",
+                  nodeId: metaNodeId,
+                  ...patch,
+                },
+              ]);
+              if (!result.ok) return;
+              commitTree(result.tree, true);
+            };
+            const addToneRow = (label, field, current) => {
+              const row = document.createElement("div");
+              row.className = "sm-style-row";
+              const name = document.createElement("span");
+              name.className = "sm-style-label";
+              name.textContent = label;
+              const swatches = document.createElement("div");
+              swatches.className = "sm-tone-swatches";
+              ["", ...MIND_MAP_TONES].forEach((tone) => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className =
+                  "sm-tone-button" +
+                  (tone ? " sm-tone-" + tone : " sm-tone-none") +
+                  (current === tone ? " sm-active" : "");
+                button.dataset.tone = tone;
+                button.setAttribute("aria-pressed", String(current === tone));
+                button.setAttribute(
+                  "aria-label",
+                  (tone || "Default") + " " + field,
+                );
+                button.onclick = (event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  commitStyle({ [field]: tone });
+                };
+                swatches.appendChild(button);
+              });
+              row.appendChild(name);
+              row.appendChild(swatches);
+              panel.appendChild(row);
+            };
+            addToneRow("Topic", "tone", styleNode.tone || "");
+            addToneRow(
+              "Branch",
+              "branchTone",
+              styleNode.branchTone || "",
+            );
+            const actions = document.createElement("div");
+            actions.className = "sm-editor-actions";
+            const emphasis = document.createElement("button");
+            emphasis.type = "button";
+            emphasis.className =
+              styleNode.emphasis === true ? "sm-apply" : "sm-cancel";
+            emphasis.textContent = "Strong";
+            emphasis.setAttribute(
+              "aria-pressed",
+              String(styleNode.emphasis === true),
+            );
+            emphasis.onclick = (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              commitStyle({
+                emphasis: styleNode.emphasis !== true,
+              });
+            };
+            const reset = document.createElement("button");
+            reset.type = "button";
+            reset.className = "sm-cancel";
+            reset.textContent = "Reset";
+            reset.onclick = (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              commitStyle({
+                tone: "",
+                branchTone: "",
+                emphasis: false,
+              });
+            };
+            const done = document.createElement("button");
+            done.type = "button";
+            done.className = "sm-apply";
+            done.textContent = "Done";
+            done.onclick = (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              metaMode = "";
+              metaNodeId = "";
+              render();
+            };
+            panel.addEventListener("keydown", (event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                metaMode = "";
+                metaNodeId = "";
+                render();
+              }
+            });
+            actions.appendChild(emphasis);
+            actions.appendChild(reset);
+            actions.appendChild(done);
+            panel.appendChild(actions);
+            dom.appendChild(panel);
+          }
+        }
+        if (metaMode === "layout") {
+          const panel = document.createElement("div");
+          panel.className = "sm-editor sm-layout-editor";
+          const currentLayout = currentTree.root.layout || "right";
+          const options = document.createElement("div");
+          options.className = "sm-layout-options";
+          MIND_MAP_LAYOUTS.forEach((layout) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className =
+              "sm-layout-option" +
+              (currentLayout === layout.id ? " sm-active" : "");
+            button.dataset.layout = layout.id;
+            button.textContent = layout.label;
+            button.setAttribute(
+              "aria-pressed",
+              String(currentLayout === layout.id),
+            );
+            button.onclick = (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              const result = applyMindMapOperations(currentTree, [
+                { action: "set_layout", layout: layout.id },
+              ]);
+              if (!result.ok) return;
+              commitTree(result.tree, true);
+            };
+            options.appendChild(button);
+          });
+          panel.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              metaMode = "";
+              metaNodeId = "";
+              render();
+            }
+          });
+          panel.appendChild(options);
+          dom.appendChild(panel);
+        }
+        if (metaMode === "review" && reviewData) {
+          const panel = document.createElement("div");
+          panel.className = "sm-editor sm-review-panel";
+          const header = document.createElement("div");
+          header.className = "sm-review-header";
+          const title = document.createElement("strong");
+          title.textContent = "Ying review";
+          const source = document.createElement("span");
+          source.textContent = reviewData.source;
+          header.appendChild(title);
+          header.appendChild(source);
+          const summary = document.createElement("p");
+          summary.className = "sm-review-summary";
+          summary.textContent = reviewData.summary;
+          panel.appendChild(header);
+          panel.appendChild(summary);
+          const findings = document.createElement("div");
+          findings.className = "sm-review-findings";
+          reviewData.findings.forEach((finding) => {
+            const item = document.createElement("span");
+            item.dataset.kind = finding.kind;
+            item.textContent = finding.text;
+            findings.appendChild(item);
+          });
+          panel.appendChild(findings);
+          const applyProposal = (proposal) => {
+            const result = applyMindMapOperations(currentTree, [
+              ...proposal.operations,
+            ]);
+            if (!result.ok) return;
+            reviewData = null;
+            reviewPreview = null;
+            metaMode = "";
+            metaNodeId = "";
+            metaError = "";
+            commitTree(result.tree);
+            dom.dispatchEvent(
+              new CustomEvent("xy-mind-map-review-result", {
+                bubbles: true,
+                detail: { ok: true, title: proposal.title },
+              }),
+            );
+          };
+          if (reviewPreview) {
+            const confirm = document.createElement("div");
+            confirm.className = "sm-review-confirm";
+            const label = document.createElement("strong");
+            label.textContent = "Preview · " + reviewPreview.title;
+            const apply = document.createElement("button");
+            apply.type = "button";
+            apply.className = "sm-apply";
+            apply.textContent = "Apply";
+            apply.onclick = (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              applyProposal(reviewPreview);
+            };
+            const cancel = document.createElement("button");
+            cancel.type = "button";
+            cancel.className = "sm-cancel";
+            cancel.textContent = "Cancel";
+            cancel.onclick = (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              reviewPreview = null;
+              render();
+              setTimeout(fitZoom, 0);
+            };
+            confirm.appendChild(label);
+            confirm.appendChild(apply);
+            confirm.appendChild(cancel);
+            panel.appendChild(confirm);
+          } else if (reviewData.proposals.length) {
+            const proposalList = document.createElement("div");
+            proposalList.className = "sm-review-proposals";
+            reviewData.proposals.forEach((proposal) => {
+              const row = document.createElement("div");
+              row.className = "sm-review-proposal";
+              row.dataset.proposal = proposal.id;
+              const copy = document.createElement("div");
+              const name = document.createElement("strong");
+              name.textContent = proposal.title;
+              const detail = document.createElement("span");
+              detail.textContent = proposal.detail;
+              copy.appendChild(name);
+              copy.appendChild(detail);
+              const actions = document.createElement("div");
+              actions.className = "sm-review-proposal-actions";
+              const preview = document.createElement("button");
+              preview.type = "button";
+              preview.textContent = "Preview";
+              preview.onclick = (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                const result = applyMindMapOperations(currentTree, [
+                  ...proposal.operations,
+                ]);
+                if (!result.ok) return;
+                reviewPreview = {
+                  ...proposal,
+                  tree: result.tree,
+                };
+                render();
+                setTimeout(fitZoom, 0);
+              };
+              const apply = document.createElement("button");
+              apply.type = "button";
+              apply.className = "sm-apply";
+              apply.textContent = "Apply";
+              apply.onclick = (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                applyProposal(proposal);
+              };
+              actions.appendChild(preview);
+              actions.appendChild(apply);
+              row.appendChild(copy);
+              row.appendChild(actions);
+              proposalList.appendChild(row);
+            });
+            panel.appendChild(proposalList);
+          }
+          const footer = document.createElement("div");
+          footer.className = "sm-editor-actions";
+          const ask = document.createElement("button");
+          ask.type = "button";
+          ask.className = "sm-apply";
+          ask.textContent = "Ask Ying";
+          ask.onclick = (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const review = reviewData;
+            reviewData = null;
+            reviewPreview = null;
+            metaMode = "";
+            metaNodeId = "";
+            render();
+            openMapAi({
+              action: "summarize",
+              stats: review.stats,
+              findings: review.findings.map((item) => item.text),
+            });
+          };
+          const close = document.createElement("button");
+          close.type = "button";
+          close.className = "sm-cancel";
+          close.textContent = "Close";
+          close.onclick = (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            reviewData = null;
+            reviewPreview = null;
+            metaMode = "";
+            metaNodeId = "";
+            render();
+            setTimeout(fitZoom, 0);
+          };
+          footer.appendChild(ask);
+          footer.appendChild(close);
+          panel.appendChild(footer);
+          panel.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              reviewData = null;
+              reviewPreview = null;
+              metaMode = "";
+              metaNodeId = "";
+              render();
+              setTimeout(fitZoom, 0);
+            }
+          });
+          dom.appendChild(panel);
+        }
+        if (metaMode === "progress" && metaNodeId) {
+          const progressNode = findNode(metaNodeId);
+          if (progressNode) {
+            let pendingProgress = Number.isInteger(progressNode.progress)
+              ? progressNode.progress
+              : 50;
+            const panel = document.createElement("div");
+            panel.className = "sm-editor sm-progress-editor";
+            const label = document.createElement("span");
+            label.className = "sm-progress-label";
+            label.textContent = "Progress";
+            const slider = document.createElement("input");
+            slider.type = "range";
+            slider.className = "sm-progress-slider";
+            slider.min = "0";
+            slider.max = "100";
+            slider.step = "5";
+            slider.value = String(pendingProgress);
+            slider.setAttribute("aria-label", "Topic progress");
+            const readout = document.createElement("output");
+            readout.className = "sm-progress-readout";
+            readout.textContent = pendingProgress + "%";
+            slider.oninput = () => {
+              pendingProgress = Number(slider.value) || 0;
+              readout.textContent = pendingProgress + "%";
+            };
+            const actions = document.createElement("div");
+            actions.className = "sm-editor-actions";
+            const apply = document.createElement("button");
+            apply.type = "button";
+            apply.className = "sm-apply";
+            apply.textContent = "Apply";
+            const clear = document.createElement("button");
+            clear.type = "button";
+            clear.className = "sm-cancel";
+            clear.textContent = "Clear";
+            const cancel = document.createElement("button");
+            cancel.type = "button";
+            cancel.className = "sm-cancel";
+            cancel.textContent = "Cancel";
+            const commitProgress = (value) => {
+              const result = applyMindMapOperations(currentTree, [
+                {
+                  action: "set_progress",
+                  nodeId: metaNodeId,
+                  progress: value,
+                },
+              ]);
+              if (!result.ok) return;
+              metaMode = "";
+              metaNodeId = "";
+              metaError = "";
+              commitTree(result.tree);
+            };
+            apply.onclick = (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              commitProgress(pendingProgress);
+            };
+            clear.onclick = (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              commitProgress("");
+            };
+            cancel.onclick = (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              metaMode = "";
+              metaNodeId = "";
+              render();
+            };
+            panel.addEventListener("keydown", (event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                metaMode = "";
+                metaNodeId = "";
+                render();
+              }
+            });
+            actions.appendChild(apply);
+            actions.appendChild(clear);
+            actions.appendChild(cancel);
+            panel.appendChild(label);
+            panel.appendChild(slider);
+            panel.appendChild(readout);
+            panel.appendChild(actions);
+            dom.appendChild(panel);
+          }
+        }
+        if (
+          metaMode &&
+          metaNodeId &&
+          metaMode !== "image" &&
+          metaMode !== "style" &&
+          metaMode !== "layout" &&
+          metaMode !== "review" &&
+          metaMode !== "progress"
+        ) {
+          const metaNode = findNode(metaNodeId);
+          if (metaNode) {
+            const panel = document.createElement("div");
+            panel.className = "sm-editor sm-meta-editor";
+            const input =
+              metaMode === "note"
+                ? document.createElement("textarea")
+                : document.createElement("input");
+            if (metaMode === "link") input.type = "url";
+            input.className = "sm-meta-input";
+            input.value =
+              metaMode === "note"
+                ? metaNode.note || ""
+                : metaMode === "labels"
+                  ? (metaNode.labels || []).join(", ")
+                  : metaNode.href || "";
+            input.placeholder =
+              metaMode === "note"
+                ? "Note for this topic"
+                : metaMode === "labels"
+                  ? "e.g. key point, review"
+                  : "https://example.com";
+            input.setAttribute(
+              "aria-label",
+              metaMode === "note"
+                ? "Topic note"
+                : metaMode === "labels"
+                  ? "Topic tags"
+                  : "Topic link",
+            );
+            if (metaMode === "note") input.rows = 3;
+            const error = document.createElement("p");
+            error.className = "sm-meta-error";
+            error.textContent = metaError;
+            error.hidden = !metaError;
+            const actions = document.createElement("div");
+            actions.className = "sm-editor-actions";
+            const apply = document.createElement("button");
+            apply.type = "button";
+            apply.className = "sm-apply";
+            apply.textContent = "Apply";
+            const commitMeta = () => {
+              const operation =
+                metaMode === "note"
+                  ? {
+                      action: "set_note",
+                      nodeId: metaNodeId,
+                      note: input.value,
+                    }
+                  : metaMode === "labels"
+                    ? {
+                        action: "set_labels",
+                        nodeId: metaNodeId,
+                        labels: input.value,
+                      }
+                    : {
+                        action: "set_link",
+                        nodeId: metaNodeId,
+                        href: input.value,
+                      };
+              const result = applyMindMapOperations(currentTree, [
+                operation,
+              ]);
+              if (!result.ok) {
+                metaError = result.error || "This value could not be saved.";
+                error.textContent = metaError;
+                error.hidden = false;
+                return;
+              }
+              metaMode = "";
+              metaNodeId = "";
+              metaError = "";
+              commitTree(result.tree);
+            };
+            apply.onclick = (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              commitMeta();
+            };
+            const cancel = document.createElement("button");
+            cancel.type = "button";
+            cancel.className = "sm-cancel";
+            cancel.textContent = "Cancel";
+            cancel.onclick = (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              metaMode = "";
+              metaNodeId = "";
+              metaError = "";
+              render();
+            };
+            panel.addEventListener("keydown", (event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                metaMode = "";
+                metaNodeId = "";
+                metaError = "";
+                render();
+              } else if (
+                event.key === "Enter" &&
+                (metaMode === "link" || metaMode === "labels")
+              ) {
+                event.preventDefault();
+                event.stopPropagation();
+                commitMeta();
+              }
+            });
+            actions.appendChild(apply);
+            actions.appendChild(cancel);
+            panel.appendChild(input);
+            panel.appendChild(error);
+            panel.appendChild(actions);
+            dom.appendChild(panel);
+          }
+        }
+        if (exportOpen) {
+          const panel = document.createElement("div");
+          panel.className = "sm-editor sm-export-panel";
+          const label = document.createElement("div");
+          label.className = "sm-export-label";
+          label.textContent = "Export mind map";
+          const actions = document.createElement("div");
+          actions.className = "sm-export-actions";
+          [
+            ["Copy outline", "outline"],
+            ["Markdown", "markdown"],
+            ["OPML", "opml"],
+            ["FreeMind", "freemind"],
+            ["XMind", "xmind"],
+            ["SVG image", "svg"],
+            ["PNG image", "png"],
+            ["PDF", "pdf"],
+            ["JSON", "json"],
+          ].forEach(([text, format]) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.setAttribute("data-mind-map-export", format);
+            button.textContent = text;
+            button.onclick = (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              if (format === "png" || format === "pdf") {
+                dispatchRasterExport(format);
+                exportOpen = false;
+                render();
+                return;
+              }
+              dispatchMapExport(format);
+              if (format !== "outline") {
+                exportOpen = false;
+                render();
+              }
+            };
+            actions.appendChild(button);
+          });
+          const importButton = document.createElement("button");
+          importButton.type = "button";
+          importButton.className = "sm-import-button";
+          importButton.setAttribute("data-mind-map-import", "file");
+          importButton.textContent = "Import file";
+          importButton.onclick = (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            requestImport();
+          };
+          actions.appendChild(importButton);
+          panel.appendChild(label);
+          panel.appendChild(actions);
+          dom.appendChild(panel);
+        }
+        if (!editingOutline) return;
+        if (editingNodeId) return;
+        const panel = document.createElement("div");
+        panel.className = "sm-editor";
+        const title = document.createElement("input");
+        title.type = "text";
+        title.className = "sm-title-input";
+        title.value = currentTree.root.text;
+        title.setAttribute("aria-label", "Mind map title");
+        const outline = document.createElement("textarea");
+        outline.className = "sm-outline";
+        outline.value = mindMapOutline(currentTree);
+        outline.rows = Math.min(
+          9,
+          Math.max(4, outline.value.split("\n").length + 1),
+        );
+        outline.setAttribute("aria-label", "Mind map outline");
+        const actions = document.createElement("div");
+        actions.className = "sm-editor-actions";
+        const apply = document.createElement("button");
+        apply.type = "button";
+        apply.className = "sm-apply";
+        apply.textContent = "Apply";
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "sm-cancel";
+        cancel.textContent = "Cancel";
+        apply.onclick = (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          const next = mindMapFromOutline(
+            title.value,
+            outline.value,
+          );
+          editingOutline = false;
+          selectedId = "root";
+          editingNodeId = "";
+          commitTree(next);
+        };
+        cancel.onclick = (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          editingOutline = false;
+          render();
+        };
+        panel.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            editingOutline = false;
+            render();
+          }
+        });
+        actions.appendChild(apply);
+        actions.appendChild(cancel);
+        panel.appendChild(title);
+        panel.appendChild(outline);
+        panel.appendChild(actions);
+        dom.appendChild(panel);
+      };
+
+      const mapPointers = new Map();
+      let pinchStart = null;
+      let panStart = null;
+      let suppressMapClickUntil = 0;
+      let dragCandidate = null;
+      let dragState = null;
+      let dragGhost = null;
+      let dragTimer = 0;
+      const pointerDistance = (first, second) =>
+        Math.hypot(second.x - first.x, second.y - first.y);
+      const nodeElement = (id) =>
+        Array.from(dom.querySelectorAll(".sm-node")).find(
+          (element) => element.getAttribute("data-node-id") === id,
+        ) || null;
+      const clearDropMarks = () => {
+        dom.querySelectorAll(
+          ".sm-drop-before,.sm-drop-after,.sm-drop-into,.sm-dragging",
+        ).forEach((element) => {
+          element.classList.remove(
+            "sm-drop-before",
+            "sm-drop-after",
+            "sm-drop-into",
+            "sm-dragging",
+          );
+        });
+      };
+      const cleanupNodeDrag = () => {
+        if (dragTimer) {
+          clearTimeout(dragTimer);
+          dragTimer = 0;
+        }
+        dragCandidate = null;
+        dragState = null;
+        if (dragGhost) {
+          dragGhost.remove();
+          dragGhost = null;
+        }
+        clearDropMarks();
+        dom.classList.remove("sm-node-dragging");
+      };
+      const beginNodeDrag = (candidate) => {
+        if (!candidate || dragState) return;
+        const source = findNode(candidate.nodeId);
+        if (!source || candidate.nodeId === "root") return;
+        dragCandidate = null;
+        dragTimer = 0;
+        dragState = {
+          pointerId: candidate.pointerId,
+          nodeId: candidate.nodeId,
+          targetId: "",
+          mode: "",
+        };
+        dom.classList.add("sm-node-dragging");
+        nodeElement(candidate.nodeId)?.classList.add("sm-dragging");
+        dragGhost = document.createElement("div");
+        dragGhost.className = "sm-drag-ghost";
+        dragGhost.textContent = source.text;
+        dragGhost.dataset.mode = "move";
+        document.body.appendChild(dragGhost);
+        suppressMapClickUntil = Date.now() + 350;
+      };
+      const moveNodeDrag = (event) => {
+        if (!dragState || dragState.pointerId !== event.pointerId) return;
+        if (dragGhost) {
+          dragGhost.style.left = event.clientX + 12 + "px";
+          dragGhost.style.top = event.clientY - 18 + "px";
+        }
+        const source = findNode(dragState.nodeId);
+        const hit = document
+          .elementFromPoint(event.clientX, event.clientY)
+          ?.closest?.(".sm-node");
+        let targetId = "";
+        let mode = "";
+        if (hit && dom.contains(hit) && source) {
+          const candidateId = hit.getAttribute("data-node-id") || "";
+          if (
+            candidateId &&
+            candidateId !== source.id &&
+            !subtreeContains(source, candidateId)
+          ) {
+            targetId = candidateId;
+            if (candidateId === "root" || !parentInfo(candidateId)) {
+              mode = "into";
+            } else {
+              const label =
+                hit.querySelector(
+                  ":scope>.sm-label-wrap>.sm-label",
+                ) || hit;
+              const rect = label.getBoundingClientRect();
+              const relative =
+                (event.clientX - rect.left) /
+                Math.max(1, rect.width);
+              mode =
+                relative < 0.24
+                  ? "before"
+                  : relative > 0.76
+                    ? "after"
+                    : "into";
+            }
+          }
+        }
+        clearDropMarks();
+        nodeElement(dragState.nodeId)?.classList.add("sm-dragging");
+        if (targetId) {
+          nodeElement(targetId)?.classList.add("sm-drop-" + mode);
+        }
+        dragState.targetId = targetId;
+        dragState.mode = mode;
+        if (dragGhost) {
+          const target = targetId ? findNode(targetId) : null;
+          const verb =
+            mode === "before"
+              ? "Before"
+              : mode === "after"
+                ? "After"
+                : mode === "into"
+                  ? "Into"
+                  : "";
+          dragGhost.textContent = target
+            ? verb + " · " + target.text
+            : source?.text || dragGhost.textContent;
+          dragGhost.dataset.mode = mode || "move";
+        }
+        suppressMapClickUntil = Date.now() + 350;
+        event.preventDefault();
+      };
+      const finishNodeDrag = (event) => {
+        if (!dragState || dragState.pointerId !== event.pointerId) {
+          return false;
+        }
+        const { nodeId, targetId, mode } = dragState;
+        let parentId = "";
+        let index = 0;
+        if (targetId && mode === "into") {
+          const target = findNode(targetId);
+          if (target) {
+            parentId = target.id;
+            index = target.children.length;
+          }
+        } else if (targetId && (mode === "before" || mode === "after")) {
+          const targetInfo = parentInfo(targetId);
+          if (targetInfo) {
+            parentId = targetInfo.parent.id;
+            index = targetInfo.index + (mode === "after" ? 1 : 0);
+            const sourceInfo = parentInfo(nodeId);
+            if (
+              sourceInfo &&
+              sourceInfo.parent.id === parentId &&
+              sourceInfo.index < index
+            ) {
+              index -= 1;
+            }
+          }
+        }
+        let changed = false;
+        if (parentId) {
+          const result = applyMindMapOperations(currentTree, [
+            { action: "move", nodeId, parentId, index },
+          ]);
+          if (result.ok) {
+            selectedId = nodeId;
+            editingNodeId = "";
+            editingOutline = false;
+            movingNodeId = "";
+            metaMode = "";
+            metaNodeId = "";
+            cleanupNodeDrag();
+            changed = commitTree(result.tree);
+          }
+        }
+        cleanupNodeDrag();
+        suppressMapClickUntil = Date.now() + 350;
+        return changed;
+      };
+      const reportFullscreen = (detail) => {
+        dom.dispatchEvent(
+          new CustomEvent("xy-mind-map-fullscreen-result", {
+            bubbles: true,
+            detail,
+          }),
+        );
+      };
+      const onFullscreenChange = () => {
+        const active = document.fullscreenElement === dom;
+        dom.classList.toggle("sm-fullscreen", active);
+        render();
+        setTimeout(() => {
+          if (dom.isConnected) fitZoom();
+        }, 80);
+      };
+      const toggleFullscreen = async () => {
+        try {
+          if (document.fullscreenElement === dom) {
+            await document.exitFullscreen();
+            return;
+          }
+          if (typeof dom.requestFullscreen !== "function") {
+            throw new Error("Full screen is unavailable on this device.");
+          }
+          await dom.requestFullscreen();
+        } catch (error) {
+          reportFullscreen({
+            ok: false,
+            error: error?.message || "Full screen is unavailable.",
+          });
+        }
+      };
+      document.addEventListener(
+        "fullscreenchange",
+        onFullscreenChange,
+      );
+      dom.addEventListener("pointerdown", (event) => {
+        if (event.pointerType !== "touch") return;
+        if (reviewPreview) return;
+        if (
+          !event.target?.closest?.(".sm-inner") ||
+          event.target.closest("button,input,textarea")
+        ) {
+          return;
+        }
+        mapPointers.set(event.pointerId, {
+          x: event.clientX,
+          y: event.clientY,
+        });
+        const nodeTarget = event.target.closest(".sm-node");
+        const nodeId = nodeTarget?.getAttribute("data-node-id") || "";
+        if (nodeId && nodeId !== "root" && mapPointers.size === 1) {
+          dragCandidate = {
+            pointerId: event.pointerId,
+            nodeId,
+            startX: event.clientX,
+            startY: event.clientY,
+          };
+          if (dragTimer) clearTimeout(dragTimer);
+          dragTimer = setTimeout(() => {
+            if (
+              dragCandidate?.pointerId === event.pointerId &&
+              !dragState
+            ) {
+              beginNodeDrag(dragCandidate);
+            }
+          }, 320);
+        }
+        if (mapPointers.size === 1) {
+          panStart = {
+            id: event.pointerId,
+            x: event.clientX,
+            y: event.clientY,
+            scrollLeft: dom.scrollLeft,
+            moved: false,
+          };
+          pinchStart = null;
+        } else if (mapPointers.size === 2) {
+          if (dragTimer) {
+            clearTimeout(dragTimer);
+            dragTimer = 0;
+          }
+          dragCandidate = null;
+          const points = [...mapPointers.values()];
+          pinchStart = {
+            distance: Math.max(1, pointerDistance(points[0], points[1])),
+            zoom,
+          };
+          panStart = null;
+          suppressMapClickUntil = Date.now() + 350;
+        }
+      });
+      const moveMapPointer = (event) => {
+        if (!mapPointers.has(event.pointerId)) return;
+        mapPointers.set(event.pointerId, {
+          x: event.clientX,
+          y: event.clientY,
+        });
+        if (dragState?.pointerId === event.pointerId) {
+          moveNodeDrag(event);
+          return;
+        }
+        if (dragCandidate?.pointerId === event.pointerId) {
+          const moved = Math.hypot(
+            event.clientX - dragCandidate.startX,
+            event.clientY - dragCandidate.startY,
+          );
+          if (moved > 7) {
+            if (dragTimer) clearTimeout(dragTimer);
+            dragTimer = 0;
+            dragCandidate = null;
+          }
+        }
+        if (mapPointers.size >= 2 && pinchStart) {
+          const points = [...mapPointers.values()];
+          const nextZoom = Math.max(
+            0.55,
+            Math.min(
+              1.4,
+              pinchStart.zoom *
+                (pointerDistance(points[0], points[1]) /
+                  pinchStart.distance),
+            ),
+          );
+          if (Math.abs(nextZoom - zoom) >= 0.005) {
+            const inner = dom.querySelector(".sm-inner");
+            const midpointX = (points[0].x + points[1].x) / 2;
+            const previousZoom = zoom;
+            const anchorX = inner
+              ? (midpointX - inner.getBoundingClientRect().left) /
+                previousZoom
+              : 0;
+            applyZoom(nextZoom);
+            if (inner) {
+              dom.scrollLeft +=
+                inner.getBoundingClientRect().left +
+                anchorX * zoom -
+                midpointX;
+            }
+          }
+          suppressMapClickUntil = Date.now() + 350;
+          event.preventDefault();
+          return;
+        }
+        if (
+          panStart &&
+          panStart.id === event.pointerId &&
+          mapPointers.size === 1
+        ) {
+          const dx = event.clientX - panStart.x;
+          const dy = event.clientY - panStart.y;
+          if (
+            !panStart.moved &&
+            Math.abs(dx) > 7 &&
+            Math.abs(dx) >= Math.abs(dy)
+          ) {
+            panStart.moved = true;
+          }
+          if (panStart.moved) {
+            dom.scrollLeft = panStart.scrollLeft - dx;
+            suppressMapClickUntil = Date.now() + 350;
+            event.preventDefault();
+          }
+        }
+      };
+      const releaseMapPointer = (event) => {
+        if (!mapPointers.has(event.pointerId)) return;
+        const wasPinching = mapPointers.size >= 2 || !!pinchStart;
+        const wasPanning = panStart?.moved === true;
+        let wasDragging = false;
+        if (dragState?.pointerId === event.pointerId) {
+          wasDragging = true;
+          if (event.type === "pointercancel") cleanupNodeDrag();
+          else finishNodeDrag(event);
+        } else if (dragCandidate?.pointerId === event.pointerId) {
+          if (dragTimer) {
+            clearTimeout(dragTimer);
+            dragTimer = 0;
+          }
+          dragCandidate = null;
+        }
+        mapPointers.delete(event.pointerId);
+        if (mapPointers.size === 1) {
+          const [id, point] = mapPointers.entries().next().value;
+          panStart = {
+            id,
+            x: point.x,
+            y: point.y,
+            scrollLeft: dom.scrollLeft,
+            moved: false,
+          };
+          pinchStart = null;
+        } else if (mapPointers.size === 0) {
+          panStart = null;
+          pinchStart = null;
+        }
+        if (wasPinching || wasPanning || wasDragging) {
+          suppressMapClickUntil = Date.now() + 350;
+        }
+      };
+      window.addEventListener("pointermove", moveMapPointer);
+      window.addEventListener("pointerup", releaseMapPointer);
+      window.addEventListener("pointercancel", releaseMapPointer);
+
+      dom.addEventListener("click", (event) => {
+        if (
+          reviewPreview &&
+          event.target?.closest?.(".sm-inner")
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        if (
+          Date.now() < suppressMapClickUntil &&
+          event.target?.closest?.(".sm-inner")
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        const taskToggle = event.target?.closest?.(
+          "[data-mind-map-task]",
+        );
+        if (taskToggle) {
+          event.preventDefault();
+          event.stopPropagation();
+          toggleTask(
+            taskToggle.getAttribute("data-mind-map-task") || "",
+          );
+          return;
+        }
+        const toggle = event.target?.closest?.(
+          "[data-mind-map-toggle]",
+        );
+        if (toggle) {
+          event.preventDefault();
+          event.stopPropagation();
+          toggleCollapse(
+            toggle.getAttribute("data-mind-map-toggle") || "",
+          );
+          return;
+        }
+        if (
+          event.target?.closest?.(
+            ".sm-dock,.sm-editor,.sm-node-input,.sm-zoom",
+          )
+        ) {
+          return;
+        }
+        const element = event.target?.closest?.(".sm-node");
+        if (!element || !dom.contains(element)) return;
+        const id = element.getAttribute("data-node-id") || "";
+        if (!id) return;
+        if (movingNodeId) {
+          moveNodeToParent(movingNodeId, id);
+          return;
+        }
+        const link = event.target?.closest?.("a.sm-link");
+        if (link) {
+          if (selectedId === id) return;
+          event.preventDefault();
+        }
+        if (editingNodeId) {
+          const input = dom.querySelector(".sm-node-input");
+          commitNodeEdit(editingNodeId, input?.value || "");
+          return;
+        }
+        metaMode = "";
+        metaNodeId = "";
+        metaError = "";
+        exportOpen = false;
+        if (selectedId === id) {
+          editingNodeId = id;
+          editingOutline = false;
+          render();
+          focusNodeInput();
+        } else {
+          selectedId = id;
+          render();
+        }
+      });
+      render();
+      return {
+        dom,
+        destroy() {
+          document.removeEventListener(
+            "xy-mind-map-import-loaded",
+            onImportLoaded,
+          );
+          document.removeEventListener(
+            "xy-mind-map-image-loaded",
+            onImageLoaded,
+          );
+          window.removeEventListener("pointermove", moveMapPointer);
+          window.removeEventListener("pointerup", releaseMapPointer);
+          window.removeEventListener("pointercancel", releaseMapPointer);
+          document.removeEventListener(
+            "fullscreenchange",
+            onFullscreenChange,
+          );
+          cleanupNodeDrag();
+          if (document.fullscreenElement === dom) {
+            void document.exitFullscreen?.().catch(() => {});
+          }
+        },
+        update(updated) {
+          if (updated.type !== node.type) return false;
+          currentTree = normalizeMindMap(updated.attrs.tree);
+          if (metaMode === "review") {
+            reviewData = mindMapReview(currentTree);
+            reviewPreview = null;
+          }
+          if (!findNode(selectedId)) selectedId = "root";
+          if (editingNodeId && !findNode(editingNodeId)) {
+            editingNodeId = "";
+          }
+          if (movingNodeId && !findNode(movingNodeId)) {
+            movingNodeId = "";
+          }
+          if (metaNodeId && !findNode(metaNodeId)) {
+            metaMode = "";
+            metaNodeId = "";
+            metaError = "";
+          }
+          render();
+          return true;
+        },
+        stopEvent(event) {
+          return Boolean(
+            event.target?.closest?.(
+              ".sm-node,.sm-dock,.sm-editor,.sm-templates,.sm-zoom",
+            ),
+          );
+        },
+        ignoreMutation() {
+          return true;
+        },
+      };
+    };
+  },
+});
+
 const InlineHtmlSnippet = Node.create({
   name: "inlineHtmlSnippet",
   group: "inline",
@@ -3124,6 +5483,20 @@ export function mount(root, options = {}) {
   if (!root) throw new Error("Editor root is required");
   root.classList.add("xy-editor-v2-content", "xy-editor-v2-host");
   let slashMenu = null;
+  const suppliedDocument = options.document;
+  const hasSuppliedDocument =
+    suppliedDocument !== undefined &&
+    suppliedDocument !== null &&
+    (typeof suppliedDocument !== "string" ||
+      suppliedDocument.trim().length > 0);
+  const initialDocument = hasSuppliedDocument
+    ? migrateSakuraDocument(suppliedDocument)
+    : { ok: false };
+  const initialContent =
+    initialDocument.ok &&
+    isEditorCompatibleSakuraDocument(initialDocument.document)
+      ? initialDocument.document.content
+      : ensureBlockIdsInHtml(sanitizeHtml(options.html || ""));
   const editor = new Editor({
     element: root,
     extensions: [
@@ -3155,11 +5528,10 @@ export function mount(root, options = {}) {
       JournalAccessory,
       MediaGallery,
       HtmlSnippet,
+      MindMapBlock,
       InlineHtmlSnippet,
     ],
-    content: ensureBlockIdsInHtml(
-      sanitizeHtml(options.html || ""),
-    ),
+    content: initialContent,
     editorProps: {
       attributes: {
         class: "xy-editor-v2-prose",
@@ -3477,6 +5849,27 @@ export function mount(root, options = {}) {
     },
     getMarkdown() {
       return htmlToMarkdown(expandSnippetHtml(editor.getHTML()));
+    },
+    getDocument() {
+      return createSakuraDocument(editor.getJSON());
+    },
+    setDocument(document) {
+      const migrated = migrateSakuraDocument(document);
+      if (!migrated.ok) return migrated;
+      if (!isEditorCompatibleSakuraDocument(migrated.document)) {
+        return {
+          ok: false,
+          code: "unsupported_node",
+          error: "This document contains a node this editor cannot render.",
+        };
+      }
+      editor.commands.setContent(migrated.document.content, {
+        emitUpdate: false,
+      });
+      return {
+        ok: true,
+        document: api.getDocument(),
+      };
     },
     currentPolishState() {
       const selection = editor.state.selection;
@@ -4118,6 +6511,74 @@ export function mount(root, options = {}) {
       }
       return inserted;
     },
+    insertMindMap(input = defaultMindMap()) {
+      const tree = normalizeMindMap(input);
+      const inserted = editor
+        .chain()
+        .focus()
+        .insertContent({
+          type: "mindMap",
+          attrs: {
+            blockId: createBlockId(),
+            tree: mindMapStorage(tree),
+          },
+        })
+        .run();
+      if (inserted) {
+        editor.commands.setTextSelection(editor.state.selection.to);
+      }
+      return inserted;
+    },
+    updateMindMap(position, operations) {
+      const node = editor.state.doc.nodeAt(position);
+      if (!node || node.type.name !== "mindMap") {
+        return {
+          ok: false,
+          error: "The selected mind map is unavailable.",
+        };
+      }
+      const result = applyMindMapOperations(
+        node.attrs.tree,
+        operations,
+      );
+      if (!result.ok) return result;
+      editor.view.dispatch(
+        editor.state.tr.setNodeMarkup(
+          position,
+          undefined,
+          {
+            ...node.attrs,
+            tree: mindMapStorage(result.tree),
+          },
+        ),
+      );
+      return {
+        ok: true,
+        tree: result.tree,
+        changes: result.changes,
+      };
+    },
+    setMindMapOutline(position, title, outline) {
+      const node = editor.state.doc.nodeAt(position);
+      if (!node || node.type.name !== "mindMap") {
+        return {
+          ok: false,
+          error: "The selected mind map is unavailable.",
+        };
+      }
+      const tree = mindMapFromOutline(title, outline);
+      editor.view.dispatch(
+        editor.state.tr.setNodeMarkup(
+          position,
+          undefined,
+          {
+            ...node.attrs,
+            tree: mindMapStorage(tree),
+          },
+        ),
+      );
+      return { ok: true, tree };
+    },
     appendPagePart(html) {
       const part = sanitizeSnippetInnerHtml(html);
       if (!part) return false;
@@ -4335,6 +6796,8 @@ const publicApi = {
   APP_ACCESSORIES,
   APP_ACCESSORY_CSS,
   APP_ACCESSORY_STYLE_KEY,
+  SAKURA_DOCUMENT_SCHEMA,
+  SAKURA_DOCUMENT_VERSION,
   DEFAULT_PORTRAIT_SIZE,
   DEFAULT_PORTRAIT_ALIGNMENT,
   COMMON_SYMBOLS,
@@ -4364,6 +6827,7 @@ const publicApi = {
   cssQuickAction,
   createBlockId,
   createAiCommandController,
+  createSakuraDocument,
   collectRichMediaCatalogFromHtml,
   createPolishId,
   defaultPolishTab,
@@ -4383,10 +6847,14 @@ const publicApi = {
   insertPageTemplateImages,
   mergeCssDeclarations,
   htmlToMarkdown,
+  hydrateSakuraDocumentMedia,
+  inspectSakuraDocument,
+  isEditorCompatibleSakuraDocument,
   markdownToHtml,
   markdownToHtmlSync,
   mediaCardHtml,
   mount,
+  migrateSakuraDocument,
   localEditorCommandPlan,
   normalizePolishContext,
   normalizeDraftAttachmentPayload,
@@ -4410,6 +6878,7 @@ const publicApi = {
   snippetCategories,
   upsertSnippetCss,
   validateRichMediaReferences,
+  validateSakuraDocument,
   validatePolishCss,
   wrapPortraitSnippets,
   wrapSnippetHtml,

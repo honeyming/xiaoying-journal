@@ -114,6 +114,79 @@ class YingProviderRouterTest {
     }
 
     @Test
+    fun fallsBackFromProseToAProviderWithAValidDecision() {
+        val router = YingProviderRouter(
+            listOf(
+                YingProviderAttempt(
+                    name = "deepseek",
+                    request = { _, _ ->
+                        YingModelReply("I can help with that.")
+                    },
+                    validate = {
+                        YingProtocol.parseDecision(it.content)
+                    },
+                ),
+                YingProviderAttempt(
+                    name = "minimax",
+                    request = { _, _ ->
+                        YingModelReply(
+                            """{"kind":"answer","message":"ok"}""",
+                        )
+                    },
+                    validate = {
+                        YingProtocol.parseDecision(it.content)
+                    },
+                ),
+            ),
+        )
+
+        val result = router.step(messages)
+
+        assertEquals("minimax", result.provider)
+        assertTrue(
+            result.degradations.any {
+                it.contains("no JSON decision")
+            },
+        )
+    }
+
+    @Test
+    fun returnsMalformedReplyForAgentLoopCorrectionWhenNoProviderIsValid() {
+        val router = YingProviderRouter(
+            listOf(
+                YingProviderAttempt(
+                    name = "deepseek",
+                    request = { _, _ ->
+                        YingModelReply("Plain prose instead of JSON.")
+                    },
+                    validate = {
+                        YingProtocol.parseDecision(it.content)
+                    },
+                ),
+                YingProviderAttempt(
+                    name = "minimax",
+                    request = { _, _ ->
+                        YingModelReply("""{"message":"Missing kind"}""")
+                    },
+                    validate = {
+                        YingProtocol.parseDecision(it.content)
+                    },
+                ),
+            ),
+        )
+
+        val result = router.step(messages)
+
+        assertEquals("deepseek", result.provider)
+        assertEquals("Plain prose instead of JSON.", result.content)
+        assertTrue(
+            result.degradations.any {
+                it.contains("without kind")
+            },
+        )
+    }
+
+    @Test
     fun skipsProvidersWithoutVisionCapabilityForImageMessages() {
         val imageMessages = JSONArray().put(
             JSONObject()

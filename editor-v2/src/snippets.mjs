@@ -11,6 +11,7 @@ export const HTML_INSERT_ACTIONS = Object.freeze([
   { id: "table", label: "Table 2×2", kind: "insert", group: "Structure" },
   { id: "table-3x3", label: "Table 3×3", kind: "insert", group: "Structure" },
   { id: "table-4x3", label: "Table 4×3", kind: "insert", group: "Structure" },
+  { id: "mind-map", label: "Mind map", kind: "insert", group: "Structure" },
   { id: "divider", label: "Divider", kind: "divider", group: "Structure" },
   { id: "quote-card", label: "Quote card", kind: "insert", group: "Emphasis" },
   { id: "callout", label: "Callout", kind: "insert", group: "Emphasis" },

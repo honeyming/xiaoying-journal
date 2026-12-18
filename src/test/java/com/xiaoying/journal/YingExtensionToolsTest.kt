@@ -330,6 +330,73 @@ class YingExtensionToolsTest {
     }
 
     @Test
+    fun memoryConsolidationPreviewApplyAndUndoUseOneTransaction() {
+        val personal = YingPersonalContextStore(
+            Files.createTempDirectory("ying-memory-consolidation-tool")
+                .toFile(),
+        )
+        val first = personal.remember(
+            "preference",
+            "Prefers concise project summaries.",
+            importance = 5,
+        )
+        val second = personal.remember(
+            "preference",
+            "Prefers detailed project summaries.",
+            importance = 3,
+        )
+        val tools = YingExtensionTools(personal = personal)
+        val preview = tools.execute(
+            validated(
+                "memory_consolidation_preview",
+                JSONObject(),
+                YingToolEffect.READ,
+            ),
+        )
+        val merge = preview.getJSONArray("merges").getJSONObject(0)
+        assertEquals(first.getString("id"), merge.getString("keepId"))
+        assertEquals(second.getString("id"), merge.getString("removeId"))
+
+        val applied = tools.execute(
+            validated(
+                "memory_consolidation_apply",
+                JSONObject()
+                    .put("watermark", preview.getString("watermark"))
+                    .put(
+                        "merges",
+                        JSONArray().put(
+                            JSONObject()
+                                .put("keepId", first.getString("id"))
+                                .put("removeId", second.getString("id")),
+                        ),
+                    ),
+                YingToolEffect.DANGEROUS,
+            ),
+        )
+        assertTrue(applied.getBoolean("ok"))
+        assertEquals(1, personal.list().length())
+        assertTrue(
+            tools.execute(
+                validated(
+                    "memory_consolidation_status",
+                    JSONObject(),
+                    YingToolEffect.READ,
+                ),
+            ).getBoolean("canUndo"),
+        )
+
+        val undone = tools.execute(
+            validated(
+                "memory_consolidation_undo",
+                JSONObject(),
+                YingToolEffect.ARTIFACT,
+            ),
+        )
+        assertTrue(undone.getBoolean("ok"))
+        assertEquals(2, personal.list().length())
+    }
+
+    @Test
     fun readsAndUpdatesExplicitWorkingExperience() {
         val root = Files.createTempDirectory("ying-experience").toFile()
         val personal = YingPersonalContextStore(root)
