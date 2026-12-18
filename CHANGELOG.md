@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Make About expose one in-app Update action instead of an external GitHub
+  Releases link. Check the public release channel, download the APK and
+  SHA-256 manifest, verify package identity, version and signing certificate,
+  then open Android's installer.
+- Fall back to the public release list if GitHub's latest-release shortcut is
+  unavailable, and show retry guidance inside About without navigating away.
+
 ## 0.1.0 - 2026-12-18
 
 - Create the sanitized public Android baseline from the private 0.35.0 feature

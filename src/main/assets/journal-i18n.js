@@ -221,7 +221,9 @@
     "Version":{zh:"版本",en:"Version"},
     "A phone-first journal. Notes, media and Ying work stay on this phone unless you explicitly connect an online service.":{zh:"手机优先的随记。除非你明确连接在线服务，否则笔记、媒体和 Ying 工作都留在这台手机上。",en:"A phone-first journal. Notes, media and Ying work stay on this phone unless you explicitly connect an online service."},
     "Check for updates":{zh:"检查更新",en:"Check for updates"},
+    "Update":{zh:"更新",en:"Update"},
     "Download & verify":{zh:"下载并校验",en:"Download & verify"},
+    "Install update":{zh:"安装更新",en:"Install update"},
     "GitHub releases":{zh:"GitHub Releases",en:"GitHub releases"},
 
     "Local-first · Private by default":{zh:"本地优先 · 默认私密",en:"Local-first · Private by default"},
