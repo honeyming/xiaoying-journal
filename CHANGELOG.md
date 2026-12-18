@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.0 - 2026-12-19
+
+- Bring the public edition up to the latest general feature set with
+  Jotsy-style mind maps embedded directly inside posts: starter templates,
+  branch controls, compact node images, notes, links, tasks, labels, progress,
+  tones, structural layouts, pinch zoom, drag ordering, full-screen editing
+  and structured review.
+- Add mind-map import and export for modern XMind, legacy XMind 8, OPML,
+  FreeMind, Markdown and JSON, plus PNG, PDF and SVG image export.
+- Add SakuraDocument v1 as the shared block document model for existing
+  posts, drafts, backups, previews, HTML/Markdown export and the rich editor.
+- Upgrade Ying long-term memory with hybrid RRF retrieval, authority,
+  lifecycle and type-aware decay, a bounded context budget, undoable memory
+  consolidation batches and local semantic recall.
+- Guard AI edits with document editing leases and snapshot checks so stale
+  plans cannot overwrite newer changes, while preserving review and Undo.
+- Request native JSON output from supported Ying providers, keep provider
+  fallback, feed malformed replies into bounded correction retries and show a
+  clear format error only after retries are exhausted.
+
 ## 0.1.1 - 2026-12-19
 
 - Make About expose one in-app Update action instead of an external GitHub
