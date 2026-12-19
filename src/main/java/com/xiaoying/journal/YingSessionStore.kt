@@ -64,6 +64,8 @@ interface YingRunStore {
 
     fun deleteSession(sessionId: String)
 
+    fun deleteSessionsForEntry(entryId: String): Int = 0
+
     fun deleteAllSessions()
 
     fun markToolEventUndone(eventId: Long, resultJson: String) = Unit
@@ -748,6 +750,28 @@ class YingSessionStore(
         } finally {
             database.endTransaction()
         }
+    }
+
+    override fun deleteSessionsForEntry(entryId: String): Int {
+        val cleanId = entryId.trim()
+        if (cleanId.isBlank()) return 0
+        val sessionIds = buildList {
+            outbox.readableDatabase.query(
+                "ying_sessions",
+                arrayOf("id"),
+                "entry_id=?",
+                arrayOf(cleanId),
+                null,
+                null,
+                null,
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    add(cursor.getString(0))
+                }
+            }
+        }
+        sessionIds.forEach(::deleteSession)
+        return sessionIds.size
     }
 
     override fun deleteAllSessions() {

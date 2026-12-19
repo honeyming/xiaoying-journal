@@ -77,14 +77,20 @@ class JournalLocalServer(
     )
 
     init {
-        PhoneSemanticRag.start(appContext, ::localTimeline)
+        PhoneSemanticRag.start(appContext) {
+            JournalAiAccessPolicy.safePayload(localTimeline())
+        }
     }
 
     private val mcpServer by lazy {
         JournalMcpServer(
             timelineProvider = ::localTimeline,
             calendarProvider = calendarEventStore::asJson,
-            tasksProvider = { manualTaskStore.tasks(localTimeline()) },
+            tasksProvider = {
+                manualTaskStore.tasks(
+                    JournalAiAccessPolicy.safePayload(localTimeline()),
+                )
+            },
             version = appVersion(),
             draftStore = agentDraftStore,
             conversationStore = aiConversationStore,

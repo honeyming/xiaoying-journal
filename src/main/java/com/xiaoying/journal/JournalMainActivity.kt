@@ -485,7 +485,7 @@ class JournalMainActivity : FragmentActivity() {
             File(filesDir, "ying-runtime"),
         )
         runCatching { syncInstalledBuiltinSkills() }
-        PhoneSemanticRag.start(this, ::localTimelinePayload)
+        PhoneSemanticRag.start(this, ::aiTimelinePayload)
         PhoneSemanticRag.subscribe(semanticStatusListener)
         yingKnowledgeStore = YingKnowledgeStore(
             File(filesDir, "ying-runtime"),
@@ -517,7 +517,7 @@ class JournalMainActivity : FragmentActivity() {
         yingMemoryReviewService = YingMemoryReviewService(
             personal = yingPersonalContextStore,
             runEvidence = yingSessionStore::runEvidence,
-            journalEntry = ::findLocalTimelineEntry,
+            journalEntry = ::findAiAllowedTimelineEntry,
         )
         yingExtensionTools = YingExtensionTools(
             skills = yingSkillStore,
@@ -580,11 +580,11 @@ class JournalMainActivity : FragmentActivity() {
             ),
             localSkillRunner = YingLocalSkillRunner(
                 skills = yingSkillStore,
-                timeline = ::localTimelinePayload,
+                timeline = ::aiTimelinePayload,
             ),
             readTools = YingLocalReadTools(
-                timeline = ::localTimelinePayload,
-                entry = ::findLocalTimelineEntry,
+                timeline = ::aiTimelinePayload,
+                entry = ::findAiAllowedTimelineEntry,
                 tasks = manualTaskStore::tasks,
                 calendarEvents = calendarEventStore::asJson,
                 semantic = PhoneSemanticRag,
@@ -627,7 +627,7 @@ class JournalMainActivity : FragmentActivity() {
             },
             localAsk = { prompt ->
                 JournalLocalMemory.ask(
-                    localTimelinePayload(),
+                    aiTimelinePayload(),
                     prompt,
                     semantic = PhoneSemanticRag,
                 )
@@ -4958,6 +4958,13 @@ class JournalMainActivity : FragmentActivity() {
         task: String,
         prompt: String,
     ) {
+        if (isAttachmentOwnedByAiExcludedEntry(id, path)) {
+            emitImageAi(
+                requestId,
+                error = "AI is off for this note.",
+            )
+            return
+        }
         if (task in setOf("describe", "summarize", "translate")) {
             processImageLocally(
                 id = id,
@@ -6681,6 +6688,69 @@ class JournalMainActivity : FragmentActivity() {
                             ),
                     )
                 }
+            }
+        }
+    }
+
+    private fun setJournalEntryAiExcluded(
+        entryId: String,
+        excluded: Boolean,
+        requestId: String,
+    ) {
+        ioExecutor.execute {
+            val result = runCatching {
+                val existing = findLocalTimelineEntry(entryId)
+                    ?: throw IllegalArgumentException("Note was not found.")
+                val clientEntryId = existing.optString("client_entry_id")
+                localMetadataStore.setAiExcluded(
+                    entryId,
+                    clientEntryId,
+                    excluded,
+                )
+                val localPending = outbox.setLocalAiExcluded(
+                    clientEntryId,
+                    excluded,
+                )
+                if (localPending == null && !entryId.startsWith("local-")) {
+                    outbox.queueAiExcluded(
+                        entryId,
+                        excluded,
+                        existing.optString("markdown_revision"),
+                    )
+                }
+                val evidenceIds = listOf(entryId, clientEntryId)
+                    .map(String::trim)
+                    .filter(String::isNotBlank)
+                    .distinct()
+                evidenceIds.forEach { id ->
+                    if (excluded) {
+                        yingPersonalContextStore.suppressMemoriesForEntry(id)
+                        yingSessionStore.deleteSessionsForEntry(id)
+                    } else {
+                        yingPersonalContextStore.restoreMemoriesForEntry(id)
+                    }
+                }
+                val snapshot = localEntrySnapshot(entryId)
+                PhoneSemanticRag.refresh(aiTimelinePayload())
+                snapshot
+            }
+            mainHandler.post {
+                val payload = JSONObject()
+                    .put("requestId", requestId)
+                    .put("entryId", entryId)
+                    .put("aiExcluded", excluded)
+                result.onSuccess { entry ->
+                    payload
+                        .put("entry", entry)
+                        .put("error", "")
+                    loadTimeline()
+                }.onFailure { error ->
+                    payload.put(
+                        "error",
+                        error.message ?: "AI access could not be saved.",
+                    )
+                }
+                emit("onJournalEntryAiExcluded", payload)
             }
         }
     }
@@ -10363,11 +10433,15 @@ class JournalMainActivity : FragmentActivity() {
     private fun askJournalMemory(question: String, cloud: Boolean) {
         ioExecutor.execute {
             val settings = JournalSettings.load(this)
-            val local = localTimelinePayload()
+            val raw = localTimelinePayload()
+            val local = JournalAiAccessPolicy.safePayload(raw)
+            val cloudAllowed =
+                JournalAiAccessPolicy.excludedCount(raw) == 0
             val result = if (
                 settings.aiEnabled &&
                 settings.isConfigured &&
-                backendOnline != false
+                backendOnline != false &&
+                cloudAllowed
             ) {
                 runCatching {
                     JournalApiClient(settings).memoryAsk(question, cloud)
@@ -10409,11 +10483,15 @@ class JournalMainActivity : FragmentActivity() {
     ) {
         ioExecutor.execute {
             val settings = JournalSettings.load(this)
-            val local = localTimelinePayload()
+            val raw = localTimelinePayload()
+            val local = JournalAiAccessPolicy.safePayload(raw)
+            val cloudAllowed =
+                JournalAiAccessPolicy.excludedCount(raw) == 0
             val result = if (
                 settings.aiEnabled &&
                 settings.isConfigured &&
-                backendOnline != false
+                backendOnline != false &&
+                cloudAllowed
             ) {
                 runCatching {
                     JournalApiClient(settings).memorySummary(
@@ -10451,7 +10529,10 @@ class JournalMainActivity : FragmentActivity() {
     ) {
         reviewExecutor.execute {
             val settings = JournalSettings.load(this)
-            val local = localTimelinePayload()
+            val raw = localTimelinePayload()
+            val local = JournalAiAccessPolicy.safePayload(raw)
+            val cloudAllowed =
+                JournalAiAccessPolicy.excludedCount(raw) == 0
             if (JournalReviewPolicy.useLocalFirst()) {
                 val localResult = runCatching {
                     JournalLocalMemory.review(
@@ -10480,7 +10561,7 @@ class JournalMainActivity : FragmentActivity() {
             }
             if (
                 !JournalReviewPolicy.refreshRemote(
-                    settings.aiEnabled && settings.isConfigured,
+                    settings.aiEnabled && settings.isConfigured && cloudAllowed,
                     backendOnline,
                 )
             ) {
@@ -10555,8 +10636,15 @@ class JournalMainActivity : FragmentActivity() {
     private fun listJournalMemoryEntities(cloud: Boolean) {
         ioExecutor.execute {
             val settings = JournalSettings.load(this)
-            val local = localTimelinePayload()
-            val result = if (settings.isConfigured && backendOnline != false) {
+            val raw = localTimelinePayload()
+            val local = JournalAiAccessPolicy.safePayload(raw)
+            val cloudAllowed =
+                JournalAiAccessPolicy.excludedCount(raw) == 0
+            val result = if (
+                settings.isConfigured &&
+                backendOnline != false &&
+                cloudAllowed
+            ) {
                 runCatching {
                     JournalApiClient(settings).memoryEntities(cloud)
                 }.getOrElse {
@@ -10585,6 +10673,21 @@ class JournalMainActivity : FragmentActivity() {
     ) {
         ioExecutor.execute {
             val settings = JournalSettings.load(this)
+            val localEntry = findLocalTimelineEntry(entryId)
+            if (
+                localEntry != null &&
+                JournalAiAccessPolicy.isExcluded(localEntry)
+            ) {
+                mainHandler.post {
+                    emit(
+                        "onEntryInsight",
+                        JSONObject()
+                            .put("requestId", requestId)
+                            .put("error", "AI is off for this note."),
+                    )
+                }
+                return@execute
+            }
             val remote = if (
                 settings.aiEnabled &&
                 settings.isConfigured &&
@@ -10599,7 +10702,6 @@ class JournalMainActivity : FragmentActivity() {
             } else {
                 null
             }
-            val localEntry = findLocalTimelineEntry(entryId)
             val directAiEndpoint = if (
                 remote == null &&
                 settings.aiEnabled &&
@@ -10633,7 +10735,7 @@ class JournalMainActivity : FragmentActivity() {
             }
             val payload = remote ?: directAi ?: runCatching {
                 JournalLocalMemory.entryInsight(
-                    localTimelinePayload(),
+                    aiTimelinePayload(),
                     entryId,
                 ).apply {
                     if (cloud) {
@@ -12634,9 +12736,10 @@ class JournalMainActivity : FragmentActivity() {
         val filtered = outbox.withoutPendingDeletes(cached)
         val edited = outbox.applyPendingEdits(filtered)
         val privacyUpdated = outbox.applyPendingPrivacy(edited)
+        val aiUpdated = outbox.applyPendingAiExcluded(privacyUpdated)
         val merged = withCachedAttachmentPaths(
             JournalProtocol.mergePendingItems(
-                privacyUpdated,
+                aiUpdated,
                 pending,
             ),
         )
@@ -12657,6 +12760,32 @@ class JournalMainActivity : FragmentActivity() {
             .put("cached", true)
             .put("offline", backendOnline != true)
     }
+
+    private fun aiTimelinePayload(): JSONObject =
+        JournalAiAccessPolicy.safePayload(localTimelinePayload())
+
+    private fun isAttachmentOwnedByAiExcludedEntry(
+        attachmentId: String,
+        path: String,
+    ): Boolean = JournalAiAccessPolicy.items(localTimelinePayload())
+        .asSequence()
+        .filter(JournalAiAccessPolicy::isExcluded)
+        .flatMap { entry ->
+            val files = entry.optJSONArray("attachments") ?: JSONArray()
+            (0 until files.length()).asSequence()
+                .mapNotNull(files::optJSONObject)
+        }
+        .any { file ->
+            val id = file.optString("id").trim()
+            val localPath = file.optString("local_path").trim()
+            (attachmentId.isNotBlank() && id == attachmentId) ||
+                (path.isNotBlank() && localPath == path)
+        }
+
+    private fun findAiAllowedTimelineEntry(entryId: String): JSONObject? =
+        findLocalTimelineEntry(entryId)?.takeUnless(
+            JournalAiAccessPolicy::isExcluded,
+        )
 
     private fun yingDocumentImage(source: String): YingDocumentImage? {
         val value = source.trim()
@@ -16936,6 +17065,21 @@ class JournalMainActivity : FragmentActivity() {
                 this@JournalMainActivity.setJournalEntryMood(
                     entryId,
                     mood,
+                    requestId,
+                )
+            }
+        }
+
+        @JavascriptInterface
+        fun setJournalEntryAiExcluded(
+            entryId: String,
+            excluded: Boolean,
+            requestId: String,
+        ) {
+            mainHandler.post {
+                this@JournalMainActivity.setJournalEntryAiExcluded(
+                    entryId,
+                    excluded,
                     requestId,
                 )
             }

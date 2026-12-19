@@ -662,7 +662,7 @@ class JournalMcpServer(
         require(query.isNotBlank()) { "query is required" }
         val limit = boundedLimit(arguments.optInt("limit", 12))
         val search = JournalLocalMemory.search(
-            timelineProvider(),
+            JournalAiAccessPolicy.safePayload(timelineProvider()),
             query,
             limit,
             semantic = semantic,
@@ -1284,7 +1284,8 @@ class JournalMcpServer(
         items().firstOrNull { it.optString("id") == entryId }
 
     private fun items(): List<JSONObject> {
-        val source = timelineProvider().optJSONArray("items")
+        val source = JournalAiAccessPolicy.safePayload(timelineProvider())
+            .optJSONArray("items")
             ?: return emptyList()
         return buildList {
             for (index in 0 until source.length()) {

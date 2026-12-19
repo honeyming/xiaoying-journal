@@ -7,7 +7,8 @@ import org.json.JSONObject
 object JournalContextualReflection {
     fun build(payload: JSONObject, request: JSONObject): JSONObject {
         val mode = request.optString("mode").ifBlank { "day" }
-        val all = items(payload)
+        val sourceItems = items(payload)
+        val all = sourceItems.filterNot(JournalAiAccessPolicy::isExcluded)
         val date = request.optString("date")
             .takeIf { it.isNotBlank() }
             ?.let { runCatching { LocalDate.parse(it).toString() }.getOrNull() }
@@ -63,16 +64,38 @@ object JournalContextualReflection {
         val candidates = selected
             .filter { entryText(it).isNotBlank() }
             .sortedBy { it.optString("created_at_utc") }
-        val withText = candidates
-            .take(MAX_ENTRIES)
+        val restricted = sourceItems
+            .filter(JournalAiAccessPolicy::isExcluded)
+            .filter { entryText(it).isNotBlank() }
+            .filter { entry -> inScope(entry, mode, request, startDate, endDate) }
+        val withText = selectEvidence(candidates, mode)
+        val totalCount = candidates.size + restricted.size
         if (withText.isEmpty()) {
             return JSONObject()
                 .put("mode", mode)
-                .put("entry_count", 0)
+                .put("entry_count", totalCount)
+                .put("eligible_count", candidates.size)
+                .put("included_count", 0)
+                .put("omitted_count", candidates.size)
+                .put("restricted_count", restricted.size)
+                .put("source_count", 0)
+                .put("selection_strategy", "none")
                 .put("start_date", startDate)
                 .put("end_date", endDate)
                 .put("empty", true)
-                .put("message", "No text notes in this range.")
+                .put(
+                    "message",
+                    if (restricted.isNotEmpty() && candidates.isEmpty()) {
+                        if (mode == "note") {
+                            "AI is off for this note."
+                        } else {
+                            "No AI-visible text notes in this range; " +
+                                "${restricted.size} AI-off omitted."
+                        }
+                    } else {
+                        "No text notes in this range."
+                    },
+                )
                 .put("citations", JSONArray())
                 .put("go_deeper", JSONArray())
         }
@@ -98,7 +121,7 @@ object JournalContextualReflection {
         )
         val tagCounts = linkedMapOf<String, Int>()
         val placeCounts = linkedMapOf<String, Int>()
-        withText.forEach { entry ->
+        candidates.forEach { entry ->
             val tags = entry.optJSONArray("tags") ?: JSONArray()
             for (index in 0 until tags.length()) {
                 val tag = tags.optString(index).trim()
@@ -111,7 +134,7 @@ object JournalContextualReflection {
                 placeCounts[place] = (placeCounts[place] ?: 0) + 1
             }
         }
-        val activeDays = withText
+        val activeDays = candidates
             .map { it.optString("local_date") }
             .filter(String::isNotBlank)
             .distinct()
@@ -191,10 +214,90 @@ object JournalContextualReflection {
             Scope: $scopeLabel
             $evidence
         """.trimIndent()
+        val localReview = if (mode == "week") {
+            val countsByDate = candidates.groupingBy {
+                it.optString("local_date")
+            }.eachCount()
+            val days = JSONArray()
+            var cursor = runCatching { LocalDate.parse(startDate) }.getOrNull()
+            val end = runCatching { LocalDate.parse(endDate) }.getOrNull()
+            while (cursor != null && end != null && !cursor.isAfter(end)) {
+                val key = cursor.toString()
+                val weekday = cursor.dayOfWeek.name
+                    .lowercase()
+                    .replaceFirstChar { it.uppercase() }
+                days.put(
+                    JSONObject()
+                        .put("date", key)
+                        .put("weekday", weekday)
+                        .put("count", countsByDate[key] ?: 0),
+                )
+                cursor = cursor.plusDays(1)
+            }
+            JSONObject()
+                .put("note_count", candidates.size)
+                .put("active_days", activeDays)
+                .put("days", days)
+                .put(
+                    "top_tags",
+                    JSONArray().apply {
+                        tagCounts.entries
+                            .sortedWith(
+                                compareByDescending<Map.Entry<String, Int>> {
+                                    it.value
+                                }.thenBy { it.key },
+                            )
+                            .take(4)
+                            .forEach { (name, count) ->
+                                put(
+                                    JSONObject()
+                                        .put("name", name)
+                                        .put("count", count),
+                                )
+                            }
+                    },
+                )
+                .put(
+                    "top_places",
+                    JSONArray().apply {
+                        placeCounts.entries
+                            .sortedWith(
+                                compareByDescending<Map.Entry<String, Int>> {
+                                    it.value
+                                }.thenBy { it.key },
+                            )
+                            .take(3)
+                            .forEach { (name, count) ->
+                                put(
+                                    JSONObject()
+                                        .put("name", name)
+                                        .put("count", count),
+                                )
+                            }
+                    },
+                )
+                .put("restricted_count", restricted.size)
+        } else {
+            null
+        }
         return JSONObject()
             .put("mode", mode)
-            .put("entry_count", candidates.size)
+            .put("entry_count", totalCount)
+            .put("eligible_count", candidates.size)
+            .put("included_count", withText.size)
+            .put("omitted_count", candidates.size - withText.size)
+            .put("restricted_count", restricted.size)
             .put("source_count", withText.size)
+            .put(
+                "selection_strategy",
+                if (candidates.size <= MAX_ENTRIES) {
+                    "all"
+                } else if (mode == "week") {
+                    "week-daily-plus-recent"
+                } else {
+                    "even-with-latest"
+                },
+            )
             .put("start_date", startDate)
             .put("end_date", endDate)
             .put("scope_label", scopeLabel)
@@ -203,6 +306,9 @@ object JournalContextualReflection {
             .put("citations", citations)
             .put("markdown", markdown)
             .put("ai_prompt", aiPrompt)
+            .apply {
+                if (localReview != null) put("local_review", localReview)
+            }
     }
 
     private fun highlight(entries: List<JSONObject>): JSONObject {
@@ -241,6 +347,66 @@ object JournalContextualReflection {
             }
         }
     }
+
+    private fun selectEvidence(
+        candidates: List<JSONObject>,
+        mode: String,
+    ): List<JSONObject> {
+        if (candidates.size <= MAX_ENTRIES) return candidates
+        if (mode != "week") {
+            return (0 until MAX_ENTRIES)
+                .map { index ->
+                    val position = (
+                        index.toDouble() *
+                            (candidates.lastIndex.toDouble()) /
+                            (MAX_ENTRIES - 1).toDouble()
+                        ).toInt()
+                    candidates[position.coerceIn(candidates.indices)]
+                }
+                .distinctBy { entryIdentity(it) }
+                .sortedBy { it.optString("created_at_utc") }
+        }
+        val chosen = mutableListOf<JSONObject>()
+        val chosenIds = mutableSetOf<String>()
+        candidates
+            .groupBy { it.optString("local_date") }
+            .toSortedMap()
+            .values
+            .forEach { day ->
+                if (chosen.size >= MAX_ENTRIES) return@forEach
+                val latest = day.last()
+                val id = entryIdentity(latest)
+                if (chosenIds.add(id)) chosen += latest
+            }
+        candidates.asReversed().forEach { entry ->
+            if (chosen.size >= MAX_ENTRIES) return@forEach
+            if (chosenIds.add(entryIdentity(entry))) chosen += entry
+        }
+        return chosen.sortedBy { it.optString("created_at_utc") }
+    }
+
+    private fun inScope(
+        entry: JSONObject,
+        mode: String,
+        request: JSONObject,
+        startDate: String,
+        endDate: String,
+    ): Boolean = when (mode) {
+        "note" -> entry.optString("id") == request.optString("entryId")
+        "selection" -> {
+            val ids = request.optJSONArray("entryIds")
+            (0 until (ids?.length() ?: 0)).any { index ->
+                ids?.optString(index) == entry.optString("id")
+            }
+        }
+        else -> entry.optString("local_date") in startDate..endDate
+    }
+
+    private fun entryIdentity(entry: JSONObject): String =
+        entry.optString("id").ifBlank {
+            entry.optString("created_at_utc") + "|" +
+                entry.optString("body").take(24)
+        }
 
     private fun entryText(entry: JSONObject): String {
         val attachmentText = entry.optJSONArray("attachments")

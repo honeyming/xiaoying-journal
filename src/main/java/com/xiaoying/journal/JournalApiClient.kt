@@ -280,6 +280,27 @@ class JournalApiClient(
         return response
     }
 
+    fun setEntryAiExcluded(
+        entryId: String,
+        aiExcluded: Boolean,
+        expectedRevision: String,
+    ): JSONObject {
+        val payload = JSONObject()
+            .put("ai_excluded", aiExcluded)
+            .put("expected_revision", expectedRevision)
+        val encodedId = URLEncoder.encode(entryId, Charsets.UTF_8.name())
+        val response = request(
+            method = "PATCH",
+            path = "/v1/journal/entries/$encodedId/ai-access",
+            contentType = "application/json; charset=utf-8",
+            bodyWriter = { output ->
+                output.write(payload.toString().toByteArray(Charsets.UTF_8))
+            },
+        )
+        ensureSuccess(response)
+        return response
+    }
+
     fun transcribe(audio: File): String {
         val boundary = "Xiaoying${UUID.randomUUID().toString().replace("-", "")}"
         val response = request(

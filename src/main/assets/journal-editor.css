@@ -893,6 +893,20 @@
 .editor-v2-details-field input:disabled{
   color:var(--muted);opacity:.65
 }
+.editor-v2-details-ai-toggle{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  min-height:48px;padding:8px 11px;border:1px solid var(--line);
+  border-radius:10px;background:var(--control-bg);color:var(--text)
+}
+.editor-v2-details-ai-toggle>span{display:grid;gap:2px;min-width:0}
+.editor-v2-details-ai-toggle strong{font-size:12.5px;font-weight:680}
+.editor-v2-details-ai-toggle small{
+  color:var(--muted);font-size:11px;line-height:1.35
+}
+.editor-v2-details-ai-toggle input{
+  flex:0 0 auto;width:21px;height:21px;margin:0;accent-color:var(--pink)
+}
+.editor-v2-details-ai-toggle input:disabled{opacity:.45}
 .editor-v2-details-empty,
 .editor-v2-details-meta,
 .editor-v2-details-error{

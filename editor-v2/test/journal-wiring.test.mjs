@@ -8095,3 +8095,71 @@ test("offers system Chinese and English UI language plus onboarding", () => {
   assert.match(activitySource, /fun saveLanguage\(language: String\): Boolean/);
   assert.match(activitySource, /\.put\("language", settings\.language\)/);
 });
+
+test("keeps per-note AI off private across local and online AI boundaries", async () => {
+  const policySource = await readFile(
+    new URL(
+      "../../src/main/java/com/xiaoying/journal/JournalAiAccessPolicy.kt",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const assemblerSource = await readFile(
+    new URL(
+      "../../src/main/java/com/xiaoying/journal/YingContextAssembler.kt",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const semanticSource = await readFile(
+    new URL(
+      "../../src/main/java/com/xiaoying/journal/PhoneSemanticRag.kt",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  assert.match(html, /id="editorV2DetailsAiExcluded"/);
+  assert.match(html, /Keep this note away from local and online AI/);
+  assert.match(html, /aiExcluded:!!\(entry&&\(/);
+  assert.match(html, /native\.setJournalEntryAiExcluded/);
+  assert.match(html, /onJournalEntryAiExcluded:function/);
+  assert.match(html, /class="entry-ai-off"/);
+  assert.match(html, /AI-off omitted/);
+  assert.match(html, /included\+" of "\+eligible\+" read"/);
+  assert.match(html, /id="reflectionWeekBlock"/);
+  assert.match(html, /This week, locally/);
+  assert.match(html, /function renderReflectionWeekOverview/);
+  assert.match(
+    html,
+    /\.reflection-week-days\{[^}]*grid-template-columns:repeat\(7/,
+  );
+  assert.match(editorCss, /\.editor-v2-details-ai-toggle\{/);
+  assert.match(editorCss, /accent-color:var\(--pink\)/);
+  assert.match(activitySource, /fun setJournalEntryAiExcluded\(/);
+  assert.match(
+    activitySource,
+    /PhoneSemanticRag\.refresh\(aiTimelinePayload\(\)\)/,
+  );
+  assert.match(activitySource, /suppressMemoriesForEntry/);
+  assert.match(activitySource, /restoreMemoriesForEntry/);
+  assert.match(activitySource, /private fun aiTimelinePayload\(\)/);
+  assert.match(
+    activitySource,
+    /JournalAiAccessPolicy\.excludedCount\(raw\) == 0/,
+  );
+  assert.match(policySource, /entry\.optBoolean\("is_private", false\)/);
+  assert.match(policySource, /entry\.has\("ai_excluded"\)/);
+  assert.match(
+    assemblerSource,
+    /JournalAiAccessPolicy\.safePayload\(rawPayload\)/,
+  );
+  assert.match(
+    assemblerSource,
+    /\.put\("aiAccess", if \(excludedTarget\) "excluded" else "allowed"\)/,
+  );
+  assert.match(
+    semanticSource,
+    /if \(JournalAiAccessPolicy\.isExcluded\(entry\)\) continue/,
+  );
+  assert.match(semanticSource, /fun refresh\(timeline: JSONObject\)/);
+});

@@ -144,7 +144,9 @@ object PhoneSemanticRag : JournalSemanticRetriever {
                         File(modelDir, TOKENIZER_FILE),
                     )
                     createdEncoder = localEncoder
-                    val documents = semanticDocuments(timeline())
+                    val documents = semanticDocuments(
+                        JournalAiAccessPolicy.safePayload(timeline()),
+                    )
                     publish(
                         SemanticState(
                             mode = "indexing",
@@ -217,6 +219,27 @@ object PhoneSemanticRag : JournalSemanticRetriever {
             .put("indexed", current.indexed)
             .put("total", current.total)
             .put("model", MODEL_ID)
+    }
+
+    fun refresh(timeline: JSONObject) {
+        executor.execute {
+            val localEncoder = encoder ?: return@execute
+            val localIndex = vectors ?: return@execute
+            val documents = semanticDocuments(
+                JournalAiAccessPolicy.safePayload(timeline),
+            )
+            runCatching {
+                val indexed = localIndex.ensure(documents, localEncoder)
+                publish(
+                    SemanticState(
+                        mode = "ready",
+                        message = "Semantic ready",
+                        indexed = indexed.size,
+                        total = documents.size,
+                    ),
+                )
+            }
+        }
     }
 
     override fun retrieve(
@@ -322,6 +345,7 @@ fun semanticDocuments(payload: JSONObject): List<SemanticDocument> {
     return buildList {
         for (index in 0 until items.length()) {
             val entry = items.optJSONObject(index) ?: continue
+            if (JournalAiAccessPolicy.isExcluded(entry)) continue
             val id = entry.optString("id").trim()
             if (id.isBlank()) continue
             add(SemanticDocument(id, semanticEntryText(entry)))
