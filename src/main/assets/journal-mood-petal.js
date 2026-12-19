@@ -69,6 +69,40 @@
     }
   }
 
+  function wrappedLineCount(text,maxTextWidth,fontSize,letterSpacing){
+    var words=String(text==null?"":text).trim().split(/\s+/).filter(Boolean);
+    if(!words.length||maxTextWidth<=0)return 1;
+    var lines=1;
+    var current="";
+    words.forEach(function(word){
+      var joined=current?current+" "+word:word;
+      if(textWidth(joined,fontSize,letterSpacing)<=maxTextWidth){
+        current=joined;
+        return;
+      }
+      if(current){
+        lines+=1;
+        current="";
+      }
+      if(textWidth(word,fontSize,letterSpacing)<=maxTextWidth){
+        current=word;
+        return;
+      }
+      Array.from(word).forEach(function(char){
+        if(
+          current&&
+          textWidth(current+char,fontSize,letterSpacing)>maxTextWidth
+        ){
+          lines+=1;
+          current=char;
+        }else{
+          current+=char;
+        }
+      });
+    });
+    return lines;
+  }
+
   function superellipseR(theta,rx,ry,n){
     var c=Math.abs(Math.cos(theta));
     var s=Math.abs(Math.sin(theta));
@@ -161,7 +195,7 @@
 
   function layout(text,options){
     options=options||{};
-    var height=Math.max(24,Number(options.height)||TAG32.height);
+    var baseHeight=Math.max(24,Number(options.height)||TAG32.height);
     var fontSize=Math.max(9,Number(options.fontSize)||TAG32.fontSize);
     var padX=Math.max(8,Number(options.padX)||TAG32.padX);
     var letterSpacing=options.letterSpacing===undefined
@@ -173,10 +207,23 @@
     if(maxWidth>0){
       width=Math.min(width,Math.max(40,Math.floor(maxWidth)));
     }
+    var wraps=!hasChinese(text)&&natural>width+.5;
+    var lines=wraps
+      ?wrappedLineCount(
+        text,
+        Math.max(1,width-padX*2),
+        fontSize,
+        letterSpacing
+      )
+      :1;
+    var height=options.height
+      ?baseHeight
+      :Math.max(baseHeight,lines*15+16);
     var paths=geometry(width,height);
     return {
       width:paths.width,
       height:paths.height,
+      lines:lines,
       fontSize:fontSize,
       padX:padX,
       letterSpacing:letterSpacing,

@@ -3383,6 +3383,19 @@ test("opens an English-only Mood time and value chart with compact controls", ()
   assert.match(html, /\.mood-trail-link\{[^}]*flex:0 0 24px/);
   assert.match(html, /\.mood-pin-note\.mood-trail-note\{/);
   assert.match(html, /mood-trail-day-label/);
+  assert.match(html, /\.mood-trail-day\{[^}]*display:block/);
+  assert.match(
+    html,
+    /\.mood-trail-day-label\{[^}]*display:flex[^}]*align-items:baseline/,
+  );
+  assert.match(html, /function moodRevealTrailSelection/);
+  assert.match(html, /moodRevealTrailSelection\(host\)/);
+  assert.match(html, /var trailMax=Math\.max\(156,Math\.min\(336/);
+  assert.match(
+    html,
+    /\.mood-pin-note\.is-multiline \.mood-pin-note-text\{[^}]*overflow-wrap:anywhere/,
+  );
+  assert.match(html, /petalLayout\.lines>1/);
   assert.match(html, /function moodOpenNoteComposer/);
   assert.match(html, /function moodSaveNoteComposer/);
   assert.match(html, /\.mood-note-trigger\{[^}]*font-size:13px/);
