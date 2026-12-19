@@ -949,6 +949,7 @@
   if(appPages&&appPages.templates){
     Object.keys(appPages.templates).forEach(function(id){
       var template=appPages.templates[id];
+      if(id==="sakura-daybook")return;
       if(TEMPLATES.some(function(item){return item.id===id;}))return;
       TEMPLATES.push({
         id:id,
@@ -978,6 +979,17 @@
       pageTemplate:true,
       html:window.XiaoyingSakuraFusionV2.blankHtml({}),
       fullPageCss:window.XiaoyingSakuraFusionV2.pageCss()
+    });
+  }
+  if(appPages&&appPages.templates&&appPages.templates["sakura-daybook"]){
+    var daybookPage=appPages.templates["sakura-daybook"];
+    TEMPLATES.push({
+      id:"sakura-daybook",
+      label:daybookPage.label,
+      pageStyleId:daybookPage.pageStyleId,
+      pageTemplate:true,
+      html:daybookPage.html,
+      fullPageCss:daybookPage.fullPageCss
     });
   }
 
@@ -1482,7 +1494,11 @@
         options||{}
       );
     }
-    if(templateId==="daily-leaf"||templateId==="roadbook"){
+    if(
+      templateId==="daily-leaf"||
+      templateId==="roadbook"||
+      templateId==="sakura-daybook"
+    ){
       return adaptAppPageTemplate(sourceHtml,templateId,options);
     }
     if(typeof DOMParser==="undefined"){

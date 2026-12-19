@@ -325,6 +325,7 @@ const ALLOWED_TAGS = new Set([
   "TD",
   "TH",
   "THEAD",
+  "TIME",
   "TR",
   "UL",
   "VIDEO",
@@ -513,12 +514,14 @@ const SNIPPET_ATTRIBUTES = {
   TABLE: new Set(["class", "id"]),
   TD: new Set(["class", "colspan", "rowspan"]),
   TH: new Set(["class", "colspan", "rowspan"]),
+  TIME: new Set(["class", "id", "datetime"]),
   TR: new Set(["class"]),
   UL: new Set(["class", "id"]),
 };
 
 const PAGE_TEMPLATE_DATA_ATTRIBUTES = new Set([
   "data-attachment-id",
+  "data-daily-leaf-block",
   "data-editor-only",
   "data-editor-placeholder",
   "data-fusion-block",
@@ -539,6 +542,9 @@ const PAGE_TEMPLATE_DATA_ATTRIBUTES = new Set([
   "data-speech",
   "data-theme",
   "data-timeline-item",
+  "data-roadbook-block",
+  "data-sakura-daybook-block",
+  "data-sakura-daybook-root",
   "data-accessory-align",
   "data-inline-snippet",
   "data-snippet-id",
@@ -1264,6 +1270,7 @@ const PAGE_TEMPLATE_CSS_ROOTS = [
   ".xy-littleh-page",
   ".xy-fused-page",
   ".xy-sakura-fusion-v2",
+  ".xy-sakura-daybook",
 ];
 
 function validatePageTemplateCssRules(source, options = {}) {

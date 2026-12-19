@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 
 import {
   applyGalleryItemPolishIdJson,
@@ -857,6 +858,36 @@ test("keeps dashed route paths and route nodes in page templates", () => {
   assert.match(clean, /stroke-dasharray="5 4\.5"/);
   assert.match(clean, /<circle\b[^>]*cx="16"/);
   assert.match(clean, /<circle\b[^>]*cx="284"/);
+});
+
+test("preserves Sakura Daybook block metadata and time labels", () => {
+  const clean = sanitizeSnippetInnerHtml(
+    '<div class="xy-littleh-page app-page xy-sakura-daybook" ' +
+      'data-sakura-daybook-root="sakura-daybook">' +
+      '<div data-sakura-daybook-block="scene">' +
+      '<time class="sdb-time">09:10</time><p>阳台的风</p></div></div>',
+  );
+  assert.match(clean, /data-sakura-daybook-root="sakura-daybook"/);
+  assert.match(clean, /data-sakura-daybook-block="scene"/);
+  assert.match(clean, /<time class="sdb-time">09:10<\/time>/);
+});
+
+test("retains Sakura Daybook scoped full-page CSS", () => {
+  const asset = readFileSync(
+    new URL(
+      "../../src/main/assets/journal-sakura-daybook-data.js",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const context = { window: {} };
+  runInNewContext(asset, context);
+  const css = context.window.XiaoyingSakuraDaybookData.css;
+  const block = buildJournalThemeStyleBlock("sakura-daybook", css, true);
+  const parsed = parseJournalThemeStyleBlock(block);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.themeId, "sakura-daybook");
+  assert.equal(parsed.scopedCss, css.trim());
 });
 
 test("scopes snippet component CSS inside one post", () => {
