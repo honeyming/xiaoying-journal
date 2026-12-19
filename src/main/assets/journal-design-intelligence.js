@@ -128,44 +128,75 @@
       id:"daily-leaf",
       family:"App",
       label:"Daily leaf",
-      purpose:"compact everyday entries with one clear memory",
-      avoidWhen:"the post is a long multi-section narrative",
+      purpose:"soft one-day diary page with leaf rhythm, timed moments, one framed photo and a small reflection",
+      avoidWhen:"the post is a route log, a long travelogue or a multi-place journey",
       density:"compact",
       warmth:"intimate",
       elements:[
         ["info","weather, mood or place metadata exists"],
         ["lead","one sentence can orient the day"],
         ["photo","a photo belongs to the memory"],
-        ["timeline","several time-based moments exist"],
-        ["points","two or three conclusions are scannable"],
+        ["moments","two or three timed fragments carry the day"],
+        ["points","two or three small realizations are scannable"],
+        ["quote","one sentence is worth isolating"],
+        ["word","one word can be glossed briefly"],
+        ["recall","a then-versus-now note fits"],
         ["fold","secondary detail can stay quiet"]
       ],
       rules:[
-        "Keep the page short and readable.",
-        "Use one accent at most.",
-        "No contents block or large decorative scene."
+        "Use the soft Daily Leaf language: leaf cover, tinted moments, framed photo, word card and before/after note.",
+        "Keep the day short and personal; do not reuse Roadbook's route strip, metrics or receipt.",
+        "End with the closing note only; no signature or footer."
       ]
     },
     roadbook:{
       id:"roadbook",
       family:"App",
       label:"Roadbook",
-      purpose:"motorcycle, bicycle and walking route records",
+      purpose:"field-notebook route records with route strip, metrics, stop log, conditions, gear and cost receipt",
       avoidWhen:"there is no route, movement or road context",
       density:"compact",
       warmth:"precise",
       elements:[
         ["route","two or more places form a route"],
-        ["stats","distance, time or stops are known"],
-        ["timeline","departure and return define the ride"],
+        ["stats","distance, duration, stops or riders are known"],
+        ["log","departure, stops and return define the ride"],
+        ["photos","roadside moments form a three-frame strip"],
         ["condition","weather, road or traffic matters"],
-        ["gear","equipment is useful to remember"],
-        ["warning","there is a safety lesson"]
+        ["gear","equipment and preparation are useful to remember"],
+        ["receipt","fuel, food or supply cost should be retained"],
+        ["warning","there is a safety or next-time lesson"]
       ],
       rules:[
-        "Prioritize route clarity and useful facts.",
-        "Do not add a quote unless the post already contains one.",
-        "Keep photos secondary to route and conditions."
+        "Use the angular Roadbook language: route strip, four metrics, stop log, gear checks and dashed receipt.",
+        "Keep it operational; do not reuse Daily Leaf's soft diary cards or leaf motif.",
+        "Do not add a quote unless the ride already contains one."
+      ]
+    },
+    "sakura-daybook":{
+      id:"sakura-daybook",
+      family:"Sakura",
+      label:"Sakura Daybook",
+      purpose:"common life-record pages built from mixed short scenes: food, cafés, walks, shopping, home and small gatherings",
+      avoidWhen:"the post is a route-only ride log or a very long single narrative",
+      density:"compact",
+      warmth:"gentle",
+      elements:[
+        ["scene","two to four short parts of the day can be separated"],
+        ["photos","two or three memories form a small photo row"],
+        ["quote","one line can anchor the mood"],
+        ["aside-brace","one short aside adds rhythm"],
+        ["dialogue","an actual exchange exists in the day"],
+        ["list","two to four light items can be checked"],
+        ["budget","two to four small costs exist"],
+        ["ticks","weather, pace or small measures exist"],
+        ["details","secondary notes can fold away"],
+        ["closing","one short sentence closes the page"]
+      ],
+      rules:[
+        "Use only facts, photos and short quotes already in the post.",
+        "Mix text, photo row, aside, dialogue, checklist and receipt deliberately; remove unused blocks.",
+        "End with the original three-blossom divider centered at the bottom; no signature or footer."
       ]
     }
   };
@@ -356,6 +387,16 @@
       if(metrics.media<=3)score+=5;
       if(metrics.chars>1400)score-=8;
       if(metrics.route)reasons.push("route-first content");
+    }else if(profile.id==="sakura-daybook"){
+      if(metrics.chars>=140&&metrics.chars<=1200)score+=18;
+      if(metrics.media>=1&&metrics.media<=4)score+=10;
+      if(metrics.chronology)score+=8;
+      if(metrics.dialogue||metrics.quotes)score+=6;
+      if(metrics.headings>=2)score+=5;
+      if(metrics.route)score-=10;
+      if(metrics.chars>1600)score-=14;
+      if(metrics.media)reasons.push("mixed everyday scenes");
+      if(metrics.chronology)reasons.push("small timed fragments");
     }
     var bias=preferenceBias(profile.id,preferences);
     score+=bias;

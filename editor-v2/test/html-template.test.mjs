@@ -21,6 +21,13 @@ const appPageSource = await readFile(
   ),
   "utf8",
 );
+const daybookSource = await readFile(
+  new URL(
+    "../../src/main/assets/journal-sakura-daybook-data.js",
+    import.meta.url,
+  ),
+  "utf8",
+);
 const fusedSource = await readFile(
   new URL(
     "../../src/main/assets/journal-fused-template.js",
@@ -44,6 +51,7 @@ const fusionV2Source = await readFile(
 );
 const browser = {};
 runInNewContext(pageSource, { window: browser });
+runInNewContext(daybookSource, { window: browser });
 runInNewContext(appPageSource, { window: browser });
 runInNewContext(fusedSource, { window: browser });
 runInNewContext(fusionV2DataSource, { window: browser });
@@ -203,6 +211,7 @@ test("offers restrained style variants on one stable document structure", () => 
       "littleh-travel-story",
       "app-daily-leaf",
       "app-roadbook",
+      "sakura-daybook",
       "fused-journal",
       "sakura-fusion-v2",
     ],
@@ -248,12 +257,18 @@ test("keeps original Little H CSS and appends reading typography overrides", () 
   assert.match(document, /--reading-base-font-size/);
 });
 
-test("registers Daily Leaf and Roadbook page styles", () => {
-  for (const id of ["app-daily-leaf", "app-roadbook"]) {
+test("registers Daily Leaf, Roadbook and Sakura Daybook page styles", () => {
+  for (const id of ["app-daily-leaf", "app-roadbook", "sakura-daybook"]) {
     const variant = template.styleVariants.find((item) => item.id === id);
     assert.ok(variant);
     assert.equal(variant.pageTemplate, true);
     assert.equal(template.pageCssForStyle(id), variant.css);
-    assert.match(variant.css, /\.xy-littleh-page[^{]*\.app-page/);
+    if (id !== "sakura-daybook") {
+      assert.match(variant.css, /\.xy-littleh-page[^{]*\.app-page/);
+    }
   }
+  assert.match(
+    template.pageCssForStyle("sakura-daybook"),
+    /\.xy-sakura-daybook/,
+  );
 });

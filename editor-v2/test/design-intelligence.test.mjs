@@ -53,11 +53,12 @@ test("registers one DesignProfile for every page template", () => {
       "fused-journal",
       "long-journal",
       "roadbook",
+      "sakura-daybook",
       "sakura-fusion-v2",
       "travel-story",
     ],
   );
-  assert.equal(intelligence.guides().length, 6);
+  assert.equal(intelligence.guides().length, 7);
   assert.equal(
     intelligence.guide("fused-journal").family,
     "Sakura Fusion",

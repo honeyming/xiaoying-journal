@@ -21,6 +21,13 @@ const appPageSource = await readFile(
   ),
   "utf8",
 );
+const daybookSource = await readFile(
+  new URL(
+    "../../src/main/assets/journal-sakura-daybook-data.js",
+    import.meta.url,
+  ),
+  "utf8",
+);
 const fusedSource = await readFile(
   new URL(
     "../../src/main/assets/journal-fused-template.js",
@@ -44,6 +51,7 @@ const fusionV2Source = await readFile(
 );
 const browser = {};
 runInNewContext(pageSource, { window: browser });
+runInNewContext(daybookSource, { window: browser });
 runInNewContext(appPageSource, { window: browser });
 runInNewContext(fusedSource, { window: browser });
 runInNewContext(fusionV2DataSource, { window: browser });
@@ -87,6 +95,7 @@ test("ships structurally different writing templates", () => {
       "roadbook",
       "fused-journal",
       "sakura-fusion-v2",
+      "sakura-daybook",
     ],
   );
   const academic = canvas.templateById("academic").html;
@@ -106,12 +115,16 @@ test("ships structurally different writing templates", () => {
     ) continue;
     assert.ok(template.html.split("\n").length >= 18);
     if (template.pageTemplate) {
+      const appModules =
+        template.html.match(
+          /<(?:section|figure|div|details|blockquote|header)[^>]*data-(?:sakura-daybook|daily-leaf|roadbook)-block=/g,
+        ) || [];
+      const pageModules =
+        template.html.match(
+          /class="(?:cover|polaroid|route-card|stats|timeline|vlog|reflect|capsule|relics|gear)"/g,
+        ) || [];
       assert.ok(
-        (
-          template.html.match(
-            /class="(?:cover|polaroid|route-card|stats|timeline|vlog|reflect|capsule|relics|gear)"/g,
-          ) || []
-        ).length >= 2,
+        appModules.length >= 2 || pageModules.length >= 2,
       );
     } else {
       assert.ok(
@@ -272,21 +285,33 @@ test("adapts the current post into a Little H template instead of demo content",
 test("ships compact app templates with complete deletable modules", () => {
   const daily = canvas.templateById("daily-leaf");
   const roadbook = canvas.templateById("roadbook");
+  const daybook = canvas.templateById("sakura-daybook");
   assert.ok(daily.pageTemplate);
   assert.ok(roadbook.pageTemplate);
+  assert.ok(daybook.pageTemplate);
   assert.match(daily.html, /data-app-body/);
-  assert.match(daily.html, /语音摘录/);
-  assert.match(daily.html, /词义卡/);
-  assert.match(daily.html, /class="[^"]*\brecall\b/);
-  assert.match(roadbook.html, /柳岸小区/);
-  assert.match(roadbook.html, /class="[^"]*\bstats\b/);
-  assert.match(roadbook.html, /class="[^"]*\bgear\b/);
-  assert.match(roadbook.html, /class="[^"]*\bwarning\b/);
-  assert.match(daily.fullPageCss, /--xy-page-pad:12px/);
-  assert.match(daily.fullPageCss, /--xy-header-gap:10px/);
-  assert.match(daily.fullPageCss, /--xy-para-gap:7px/);
+  assert.match(daily.html, /dl-kicker/);
+  assert.match(daily.html, /dl-moments/);
+  assert.match(daily.html, /dl-photo/);
+  assert.match(daily.html, /dl-word/);
+  assert.match(daily.html, /dl-recall/);
+  assert.match(roadbook.html, /渠阳新苑/);
+  assert.match(roadbook.html, /rb-route/);
+  assert.match(roadbook.html, /rb-log/);
+  assert.match(roadbook.html, /rb-gear/);
+  assert.match(roadbook.html, /rb-receipt/);
+  assert.match(roadbook.html, /rb-warning/);
+  assert.match(daybook.html, /xy-sakura-daybook/);
+  assert.match(daybook.html, /data-sakura-daybook-block="scene"/);
+  assert.match(daybook.html, /sdb-divider/);
+  assert.notEqual(daily.fullPageCss, roadbook.fullPageCss);
+  assert.match(daily.fullPageCss, /--reading-base-font-size/);
+  assert.match(roadbook.fullPageCss, /--reading-line-height/);
   assert.match(source, /function adaptAppPageTemplate\(/);
-  assert.match(source, /templateId==="daily-leaf"\|\|templateId==="roadbook"/);
+  assert.match(
+    source,
+    /templateId==="daily-leaf"\|\|\s*templateId==="roadbook"\|\|\s*templateId==="sakura-daybook"/,
+  );
 });
 
 test("recommends a template from the current post shape", () => {

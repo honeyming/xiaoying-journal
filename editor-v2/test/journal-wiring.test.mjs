@@ -4478,6 +4478,10 @@ test("opens the full MA template chooser from Write instead of hardcoding one", 
     html,
     /applyPageTemplateToCurrentEditor\([\s\S]*?\{openEditor:false\}/,
   );
+  assert.match(
+    html,
+    /\$\("editorV2PreviewToggle"\)\.setAttribute\("aria-pressed","true"\);\s*applyEditorV2Theme\(\);\s*renderEditorV2Preview\(\);/,
+  );
   const studio = html.slice(
     html.indexOf("async function openNoteCanvas"),
     html.indexOf("function closeNoteCanvas"),

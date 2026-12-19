@@ -11331,6 +11331,7 @@
 <script src="journal-style-library.js"></script>
 <script src="journal-sakura-style.js"></script>
 <script src="journal-littleh-page-templates.js"></script>
+<script src="journal-sakura-daybook-data.js"></script>
 <script src="journal-app-page-templates.js"></script>
 <script src="journal-fused-template.js"></script>
 <script src="journal-sakura-fusion-v2-data.js"></script>
@@ -40099,7 +40100,8 @@
       "long-journal",
       "travel-story",
       "daily-leaf",
-      "roadbook"
+      "roadbook",
+      "sakura-daybook"
     ];
   }
   function editorV2AiPageTemplateGuides(){
@@ -40226,6 +40228,11 @@
           {id:"word",useWhen:"a term needs a concise gloss"},
           {id:"recall",useWhen:"the post compares then and now"},
           {id:"fold",useWhen:"secondary detail would interrupt the main flow"}
+        ],
+        layoutRules:[
+          "Use the soft Daily Leaf rhythm: leaf cover, tinted moments, one framed photo, word card and before/after note",
+          "Keep the day short and personal; do not turn it into a route log",
+          "Remove only trailing chrome; keep its own CSS"
         ]
       },
       {
@@ -40243,6 +40250,35 @@
           {id:"cost",useWhen:"fuel, food or supply cost should be retained"},
           {id:"warning",useWhen:"there is a safety or next-time lesson"},
           {id:"quote",useWhen:"one sentence captures the ride"}
+        ],
+        layoutRules:[
+          "Use the Roadbook visual language: route strip, four metrics, stop log, gear checks and receipt",
+          "Keep it angular and operational; do not reuse Daily Leaf's soft diary cards",
+          "Remove only trailing chrome; keep its own CSS"
+        ]
+      },
+      {
+        id:"sakura-daybook",
+        label:"Sakura Daybook",
+        bestFor:"ordinary days, weekends, cafés, food, walks, shopping and small gatherings with mixed media",
+        avoidWhen:"the post is a very long travelogue or a route-only ride log",
+        elements:[
+          {id:"head",useWhen:"the day has a short title and one-line summary"},
+          {id:"meta",useWhen:"weather, mood, place or spend exists"},
+          {id:"scene",useWhen:"two to four short scenes can be separated"},
+          {id:"photos",useWhen:"two or three small memories benefit from a photo row"},
+          {id:"quote",useWhen:"one line is worth isolating"},
+          {id:"aside-brace",useWhen:"a short aside adds rhythm"},
+          {id:"dialogue",useWhen:"the post contains an exchange"},
+          {id:"list",useWhen:"two to four light items can be checked"},
+          {id:"budget",useWhen:"two to four small costs exist"},
+          {id:"details",useWhen:"secondary detail can fold away"},
+          {id:"closing",useWhen:"the day needs a short closing"}
+        ],
+        layoutRules:[
+          "Use Sakura Daybook's varied life-page blocks; keep 12 to 16 real sections",
+          "End with the original three-blossom divider centered at the bottom; no signature or footer",
+          "Keep all content short and every block removable"
         ]
       }
     ];
@@ -43611,9 +43647,11 @@
     }
     if(/\bdata-fusion-v2-page="true"/i.test(value))return "sakura-fusion-v2";
     if(/\bdata-fused-page="true"/i.test(value))return "fused-journal";
+    if(/\bxy-sakura-daybook\b/i.test(value))return "sakura-daybook";
     if(/\bapp-daily-leaf\b/i.test(value))return "daily-leaf";
     if(/\bapp-roadbook\b/i.test(value))return "roadbook";
     var style=String(themeId||"");
+    if(style==="sakura-daybook")return "sakura-daybook";
     if(style==="littleh-long-journal")return "long-journal";
     if(style==="littleh-travel-story")return "travel-story";
     return "";
@@ -44858,7 +44896,10 @@
         }
       );
     }
-    if(/\bxy-sakura-fusion-v2\b/i.test(value)){
+    if(
+      /\bxy-sakura-fusion-v2\b/i.test(value)||
+      /\bxy-sakura-daybook\b/i.test(value)
+    ){
       if(/\bdata-theme="[^"]*"/i.test(value)){
         value=value.replace(
           /\bdata-theme="[^"]*"/i,
@@ -44866,7 +44907,7 @@
         );
       }else{
         value=value.replace(
-          /<[^>]*\bclass="[^"]*\bxy-sakura-fusion-v2\b[^"]*"[^>]*>/i,
+          /<[^>]*\bclass="[^"]*\b(?:xy-sakura-fusion-v2|xy-sakura-daybook)\b[^"]*"[^>]*>/i,
           function(tag){
             return tag.replace(/>$/,' data-theme="'+next+'">');
           }
@@ -46019,7 +46060,8 @@
       "long-journal":["Long journal","Reflective"],
       "travel-story":["Travel story","Journey"],
       "daily-leaf":["Daily leaf","Short daily"],
-      "roadbook":["Roadbook","Route log"]
+      "roadbook":["Roadbook","Route log"],
+      "sakura-daybook":["Sakura Daybook","Life mix"]
     };
     return labels[String(template&&template.id||"")]||[
       String(template&&template.label||"Template"),
@@ -47976,6 +48018,7 @@
       $("editorV2ThemePicker").hidden=true;
       $("editorV2PreviewToggle").textContent="Edit";
       $("editorV2PreviewToggle").setAttribute("aria-pressed","true");
+      applyEditorV2Theme();
       renderEditorV2Preview();
       scheduleEditorV2Draft();
       editorV2CanvasUndo=previousState;
