@@ -1132,10 +1132,16 @@ class YingAgentLoop(
             first. Apply a page template only when the user says the draft is
             ready or asks to use a template. The available page designs are
             fused-journal (Sakura Fusion, the preferred general-purpose phone
-            journal page for long mixed prose, reflections and media),
-            long-journal (Hermes reflective long-form diary), travel-story and
-            roadbook (journey and route focused), and daily-leaf (compact
-            everyday entries). After a template is applied, review changes
+            journal page for mixed prose, reflections and media),
+            sakura-fusion-v2 (rich long-form stories that benefit from many
+            varied sections), long-journal (reflective long-form diary),
+            travel-story (journey storytelling), roadbook (practical ride or
+            route log with stops, distance, gear or conditions), daily-leaf
+            (soft single-day diary with a few moments and one photo), and
+            sakura-daybook (everyday life mixes such as food, cafés, walks,
+            shopping and small gatherings). Respect an explicitly requested
+            newer template and never substitute fused-journal for it. After a
+            template is applied, review changes
             against the template preview and keep publishing as a separate
             user-approved step.
             Use pageTemplateGuides from the editor snapshot to decide which

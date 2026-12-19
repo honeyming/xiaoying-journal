@@ -17516,12 +17516,12 @@
         ["title","Title"],
         ["summary","Summary"],
         ["polish-post","Polish post"],
-        ["smart-page","Smart page"],
-        ["fused-journal","Sakura page"],
-        ["sakura-fusion-v2","Sakura page v2"],
-        ["long-journal","Long journal"],
-        ["travel-story","Travel story"]
-      ];
+        ["smart-page","Smart page"]
+      ].concat(
+        editorV2AiAvailablePageTemplates().map(function(id){
+          return [id,postStudioTemplateLabel({id:id})[0]];
+        })
+      );
     host.innerHTML=actions.map(function(action){
       return '<button type="button" data-ying-editor-action="'+
         escapeHtml(action[0])+'">'+escapeHtml(action[1])+'</button>';
@@ -17560,9 +17560,13 @@
       return "智能排版。Act as Ying Layout Director for this post. "+
         "Analyze its length, section structure, quotations, media, chronology, route facts and emotional tone. "+
         "Choose the single most appropriate available page template. "+
-        "Prefer fused-journal (Sakura Fusion) for long mixed prose-and-media journal posts, "+
-        "and sakura-fusion-v2 when the user asks for the supplied 31-block fusion story, "+
-        "long-journal for reflective narrative, travel-story or roadbook for journeys, and daily-leaf for compact everyday entries. "+
+        "Prefer fused-journal (Sakura Fusion) for general phone-first mixed prose-and-media posts; "+
+        "sakura-fusion-v2 for rich long-form stories that benefit from many varied sections; "+
+        "long-journal for reflective narrative; travel-story for journey storytelling; "+
+        "roadbook for a practical ride or route log with stops, distance, gear or conditions; "+
+        "daily-leaf for a soft single-day diary with a few moments and one photo; "+
+        "and sakura-daybook for everyday life mixes such as food, cafés, walks, shopping and small gatherings. "+
+        "Use availablePageTemplates, pageTemplateGuides and designRecommendations together; never substitute fused-journal for an explicitly requested newer template. "+
         "Use the compact Hermes/Codex page direction: tight spacing, restrained but attractive decoration, and no oversized empty areas. "+
         "Keep hierarchy clear, paragraphs scannable and decoration restrained for the post length. "+
         "Add only one to three evidence-based elements that improve this article, such as a lead, quote, timeline, route, or closing; "+
@@ -17592,6 +17596,15 @@
     }
     if(action==="travel-story"){
       return "内容写好了。请把当前帖子自动套用 Travel story 游记浅色模板，保留标题、正文、图片和全部事实，不要使用模板里的示例文章。";
+    }
+    if(action==="daily-leaf"){
+      return "内容写好了。请把当前帖子自动套用 Daily Leaf 浅色模板：柔和叶片封面、开篇、带时间胶囊的时刻片段、相框照片、叶片编号要点、引言、今日词卡、当时/后来、折叠补充与短收尾。只使用正文和媒体中已有的事实，不要使用示例内容；没有证据的元素不要添加，返回可审阅的 apply_page_template 计划。";
+    }
+    if(action==="roadbook"){
+      return "内容写好了。请把当前帖子自动套用 Roadbook 浅色模板：路线条、里程/用时/停留/人数指标、时间地点日志、沿途画面、路况天气、装备勾选、花费小票、安全提醒与路线归档。只有正文确实提供路线、数字或装备等证据时才保留对应模块，不要编造，返回可审阅的 apply_page_template 计划。";
+    }
+    if(action==="sakura-daybook"){
+      return "内容写好了。请把当前帖子自动套用 Sakura Daybook 浅色模板：紧凑标题、轻量状态、短段落、两到四段生活切片、两三张小照片、旁注、真实对话、轻清单、小花费、折叠补充与短收尾，底部保留居中的三樱花。只使用正文、媒体和真实数据中已有的内容，删除不合适或空白的模块，不要使用示例文章，返回可审阅的 apply_page_template 计划。";
     }
     return "";
   }

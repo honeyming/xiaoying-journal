@@ -463,26 +463,36 @@ object YingLocalActionPlanner {
             ?: return null
         val available = snapshot.optJSONArray("availablePageTemplates")
             ?: return null
-        val requested = Regex(
-            """(?i)(?:fused[\s-]*journal|融合模板|融合日记|""" +
-                """小樱模板|小樱排版|sakura\s*(?:page|template)|""" +
-                """long[\s-]*journal|长日记|长随记|杂志日记|""" +
-                """travel[\s-]*story|旅行故事|游记|旅行日记)""",
-        ).find(prompt)?.value ?: return null
         if (
             !Regex("""(?i)套用|应用|使用|换成|模板|template|apply|use""")
                 .containsMatchIn(prompt)
         ) return null
-        val lower = requested.lowercase()
         val templateId = when {
-            lower.contains("fused") ||
-                requested.contains("融合") ||
-                requested.contains("小樱") ||
-                lower.contains("sakura") -> "fused-journal"
-            lower.contains("travel") ||
-                requested.contains("旅行") ||
-                requested.contains("游记") -> "travel-story"
-            else -> "long-journal"
+            Regex(
+                """(?i)sakura[\s-]*fusion[\s-]*v?\s*2|""" +
+                    """fusion\s*v2|融合[^，。]{0,8}(?:v2|2)|31\s*(?:个)?区块""",
+            ).containsMatchIn(prompt) -> "sakura-fusion-v2"
+            Regex(
+                """(?i)sakura[\s-]*daybook|daybook|樱日手札|日常手札""",
+            ).containsMatchIn(prompt) -> "sakura-daybook"
+            Regex(
+                """(?i)daily[\s-]*leaf|叶片日记|叶片模板""",
+            ).containsMatchIn(prompt) -> "daily-leaf"
+            Regex(
+                """(?i)roadbook|路线手帐|路线手账|路书""",
+            ).containsMatchIn(prompt) -> "roadbook"
+            Regex(
+                """(?i)travel[\s-]*story|旅行故事|游记|旅行日记""",
+            ).containsMatchIn(prompt) -> "travel-story"
+            Regex(
+                """(?i)long[\s-]*journal|长日记|长随记|杂志日记""",
+            ).containsMatchIn(prompt) -> "long-journal"
+            Regex(
+                """(?i)fused[\s-]*journal|融合模板|融合日记|""" +
+                    """小樱模板|小樱排版|sakura[\s-]*fusion|""" +
+                    """sakura\s*(?:page|template)""",
+            ).containsMatchIn(prompt) -> "fused-journal"
+            else -> return null
         }
         val allowed = buildSet {
             for (index in 0 until available.length()) {
@@ -522,6 +532,9 @@ object YingLocalActionPlanner {
         templateOperation: JSONObject,
     ): JSONArray {
         val operations = JSONArray().put(templateOperation)
+        if (templateOperation.optString("templateId") != "fused-journal") {
+            return operations
+        }
         val source = snapshot.optJSONArray("blocks") ?: return operations
         val blocks = buildList {
             for (index in 0 until source.length()) {

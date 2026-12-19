@@ -527,6 +527,37 @@ class YingLocalActionPlannerTest {
     }
 
     @Test
+    fun explicitNewTemplateNamesUseTheirOwnAdapters() {
+        val cases = linkedMapOf(
+            "内容写好了，请套用 Sakura Fusion v2 模板" to "sakura-fusion-v2",
+            "内容写好了，请套用 Sakura Daybook 模板" to "sakura-daybook",
+            "内容写好了，请套用 Daily Leaf 模板" to "daily-leaf",
+            "内容写好了，请套用 Roadbook 路线手帐模板" to "roadbook",
+            "内容写好了，请套用 31 区块融合模板" to "sakura-fusion-v2",
+        )
+        cases.forEach { (prompt, expected) ->
+            val request = JSONObject()
+                .put("prompt", prompt)
+                .put("page", "editor")
+                .put("editorSnapshot", editorSnapshot())
+
+            val action = YingLocalActionPlanner.plan(request, context())
+            val operations = action?.arguments
+                ?.getJSONObject("plan")
+                ?.getJSONArray("operations")
+            val operation = operations?.optJSONObject(0)
+
+            assertEquals(prompt, "apply_page_template", operation?.optString("op"))
+            assertEquals(prompt, expected, operation?.optString("templateId"))
+            assertEquals(
+                "$expected should rely on its own page adapter",
+                1,
+                operations?.length(),
+            )
+        }
+    }
+
+    @Test
     fun smartLayoutUsesSakuraFusionWhenAvailable() {
         val request = JSONObject()
             .put("prompt", "帮我智能排版")
@@ -762,8 +793,12 @@ class YingLocalActionPlannerTest {
                 "availablePageTemplates",
                 org.json.JSONArray()
                     .put("fused-journal")
+                    .put("sakura-fusion-v2")
                     .put("long-journal")
-                    .put("travel-story"),
+                    .put("travel-story")
+                    .put("daily-leaf")
+                    .put("roadbook")
+                    .put("sakura-daybook"),
             )
             .put("currentPageTemplateId", "fused-journal")
             .put(

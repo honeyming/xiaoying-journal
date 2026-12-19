@@ -381,6 +381,15 @@ class YingAgentLoopTest {
         assertTrue(systemPrompt.contains("call stage_editor_plan now"))
         assertTrue(systemPrompt.contains("wechatDesign"))
         assertTrue(systemPrompt.contains("two dark cards"))
+        assertTrue(systemPrompt.contains("sakura-fusion-v2"))
+        assertTrue(systemPrompt.contains("sakura-daybook"))
+        assertTrue(systemPrompt.contains("daily-leaf"))
+        assertTrue(systemPrompt.contains("roadbook"))
+        assertTrue(
+            systemPrompt.contains(
+                "never substitute fused-journal for it",
+            ),
+        )
         assertTrue(systemPrompt.contains("formulaic phrases"))
         assertTrue(systemPrompt.contains("actual sentence change"))
         assertTrue(systemPrompt.contains("quality self-check"))

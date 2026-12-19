@@ -1366,13 +1366,24 @@ test("applies Little H page templates without flattening their original design",
   assert.match(html, /id:"fused-journal"/);
   assert.match(html, /label:"Sakura Fusion"/);
   assert.match(html, /\["smart-page","Smart page"\]/);
-  assert.match(html, /\["fused-journal","Sakura page"\]/);
-  assert.match(html, /\["long-journal","Long journal"\]/);
-  assert.match(html, /\["travel-story","Travel story"\]/);
+  assert.match(
+    html,
+    /editorV2AiAvailablePageTemplates\(\)\.map\(function\(id\)\{\s*return \[id,postStudioTemplateLabel\(\{id:id\}\)\[0\]\];\s*\}\)/,
+  );
   assert.match(html, /Act as Ying Layout Director/);
+  assert.match(html, /never substitute fused-journal for an explicitly requested newer template/);
+  assert.match(html, /roadbook for a practical ride or route log/);
+  assert.match(html, /daily-leaf for a soft single-day diary/);
+  assert.match(html, /sakura-daybook for everyday life mixes/);
   assert.match(html, /apply_page_template 计划/);
   assert.match(html, /自动套用 Long journal 浅色模板/);
   assert.match(html, /自动套用 Travel story 游记浅色模板/);
+  assert.match(html, /action==="daily-leaf"/);
+  assert.match(html, /action==="roadbook"/);
+  assert.match(html, /action==="sakura-daybook"/);
+  assert.match(html, /自动套用 Daily Leaf 浅色模板/);
+  assert.match(html, /自动套用 Roadbook 浅色模板/);
+  assert.match(html, /自动套用 Sakura Daybook 浅色模板/);
   assert.match(
     editorSource,
     /function updatePageTemplateImages\(media, preferredSlot = -1\)/,
@@ -8136,7 +8147,6 @@ test("offers a local passcode lock without plaintext storage", () => {
 });
 
 test("teaches Ying the supplied 31-block Fusion v2 page", () => {
-  assert.match(html, /\["sakura-fusion-v2","Sakura page v2"\]/);
   assert.match(html, /action==="sakura-fusion-v2"/);
   assert.match(html, /这是用户提供的 31 区块融合模板/);
   assert.match(html, /绝不使用模板自带的示例文字/);
