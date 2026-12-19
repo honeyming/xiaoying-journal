@@ -63,6 +63,13 @@ test("ships all 31 fusion blocks with a scoped app stylesheet", () => {
   assert.match(template.pageCss(), /--fs:calc\(var\(--reading-base-font-size,20px\)/);
   assert.match(template.pageCss(), /--lh:var\(--reading-line-height,1\.68\)/);
   assert.match(template.pageCss(), /--pad-bottom:14px/);
+  assert.match(
+    template.pageCss(),
+    /\.quote\.big,\.quote:not\(\.bar\):not\(\.verse\)\{[\s\S]*?var\(--accent-soft\)/,
+  );
+  assert.match(template.pageCss(), /\.dialog \.line:nth-child\(even\) \.say/);
+  assert.match(template.pageCss(), /\.budget\{[\s\S]*?border:1px dashed/);
+  assert.match(template.pageCss(), /\.photos\.polaroid\{[\s\S]*?repeat\(3/);
   assert.doesNotMatch(template.pageCss(), /html,body|(?:^|\n)body\s*\{/);
   assert.match(template.spec(), /31 种区块/);
 });
@@ -112,18 +119,25 @@ test("opens a blank post with the full subtractable 31-type showcase", () => {
     html.matchAll(/data-fusion-v2-block="([^"]+)"/g),
     (match) => match[1],
   );
-  assert.equal(blockTypes.length, 31);
-  assert.equal(new Set(blockTypes).size, 28);
+  assert.equal(blockTypes.length, 36);
+  assert.equal(new Set(blockTypes).size, 29);
   for (const block of template.blocks()) {
-    if (["divider", "sign", "footer"].includes(block.type)) continue;
+    if (["sign", "footer"].includes(block.type)) continue;
     assert.ok(blockTypes.includes(block.type), `missing ${block.type}`);
   }
   assert.match(html, /class="sec hero"/);
   assert.match(html, /prose drop/);
   assert.match(html, /photos polaroid/);
+  assert.match(html, /photos film/);
+  assert.match(html, /photos grid/);
+  assert.match(html, /photos big/);
+  assert.match(html, /side rev/);
   assert.match(html, /note warn/);
   assert.doesNotMatch(html, /data-editor-placeholder/);
-  assert.doesNotMatch(html, /data-fusion-v2-block="(?:divider|sign|footer)"/);
+  assert.doesNotMatch(html, /data-fusion-v2-block="(?:sign|footer)"/);
+  assert.ok(blockTypes.at(-1) === "divider");
+  assert.match(html, /class="divider"/);
+  assert.match(html, /fill="var\(--accent,#e7a4b7\)"/);
   assert.equal(template.guide().elements.length, 31);
 });
 
@@ -131,7 +145,7 @@ test("uses the rich showcase for empty content but not for a real post", () => {
   const empty = template.adapt("", { date: "2026.12.19" });
   assert.equal(
     (empty.match(/data-fusion-v2-block=/g) || []).length,
-    31,
+    36,
   );
   assert.match(empty, /2026\.12\.19/);
 
