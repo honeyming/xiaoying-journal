@@ -6595,33 +6595,37 @@
     .post-studio-style-chips button[aria-pressed="true"]{
       border-color:var(--pink);background:var(--pink-field);color:var(--pink)
     }
-    .post-studio-media-add{
-      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
-      gap:6px;margin:0 0 8px
+    .post-studio-media-kinds{
+      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;
+      margin:0 0 8px;padding:3px;border-radius:9px;background:var(--control-bg)
     }
-    .post-studio-media-add button{
-      min-height:38px;padding:0 10px;
-      display:flex;align-items:center;justify-content:center;gap:6px;
-      border:1px solid color-mix(in srgb,var(--pink) 50%,var(--line));
-      border-radius:8px;background:var(--pink-field);color:var(--pink);
-      font:inherit;font-size:11.5px;font-weight:720;touch-action:manipulation
+    .post-studio-media-kinds button{
+      min-height:36px;border:0;border-radius:7px;background:transparent;
+      color:var(--muted);font:inherit;font-size:12px;font-weight:700
     }
-    .post-studio-media-add button:active{
-      background:var(--pink);color:var(--send-ink)
+    .post-studio-media-kinds button[aria-pressed="true"]{
+      background:var(--panel);color:var(--pink);
+      box-shadow:0 1px 4px rgba(0,0,0,.08)
     }
-    .post-studio-media-add svg{
-      width:14px;height:14px;fill:none;stroke:currentColor;
-      stroke-width:2;stroke-linecap:round
-    }
+    .post-studio-media-kinds button:disabled{opacity:.55}
     .post-studio-media-layout-label{
       margin:0 0 4px;color:var(--muted);font-size:11px;font-weight:650
     }
     .post-studio-media-layouts{
       grid-template-columns:repeat(5,minmax(0,1fr))
     }
+    .post-studio-media-layouts.is-video{
+      grid-template-columns:repeat(2,minmax(0,1fr))
+    }
     .post-studio-media-layouts button{
       min-height:34px;font-size:11px
     }
+    .post-studio-media-confirm{
+      width:100%;min-height:40px;margin-top:8px;border:0;border-radius:9px;
+      background:var(--pink);color:var(--send-ink);
+      font:inherit;font-size:12px;font-weight:750;touch-action:manipulation
+    }
+    .post-studio-media-confirm:active{filter:brightness(.96)}
     .note-canvas.media-entry .note-canvas-head{
       grid-template-columns:44px minmax(0,1fr);gap:8px
     }
@@ -11733,6 +11737,8 @@
   };
   var noteCanvasPreviewTimer = 0;
   var postStudioTool = "";
+  var postStudioMediaKind = "photo";
+  var postStudioMediaLayout = "wide";
   var postStudioElementCategory = "分隔线";
   var postStudioPortraitSize = "medium";
   var postStudioPortraitAlign = "center";
@@ -39143,18 +39149,27 @@
     }
   };
   $("postStudioMediaTray").onclick=function(event){
-    var add=event.target.closest("[data-media-add]");
-    if(add){
-      applyFusedMediaAdd(
-        add.getAttribute("data-media-add")||"photo"
-      );
+    var kind=event.target.closest("[data-media-kind]");
+    if(kind){
+      if(kind.disabled)return;
+      postStudioMediaKind=
+        kind.getAttribute("data-media-kind")==="video"?"video":"photo";
+      postStudioMediaLayout=
+        postStudioMediaKind==="video"?"video":"wide";
+      renderPostStudioMediaPanel();
       return;
     }
-    var button=event.target.closest("[data-media-preset]");
-    if(!button)return;
-    applyFusedMediaPreset(
-      button.getAttribute("data-media-preset")||"wide"
-    );
+    var preset=event.target.closest("[data-media-preset]");
+    if(preset){
+      postStudioMediaLayout=
+        preset.getAttribute("data-media-preset")||"wide";
+      renderPostStudioMediaPanel();
+      return;
+    }
+    var confirm=event.target.closest("[data-media-confirm]");
+    if(confirm){
+      applyFusedMediaPreset(postStudioMediaLayout);
+    }
   };
   $("postStudioTemplateTray").onclick=function(event){
     var button=event.target.closest("[data-post-studio-template]");
@@ -46216,45 +46231,66 @@
     var tray=$("postStudioMediaTray");
     if(!tray)return false;
     var presets=[
-      {attr:'data-media-preset="wide"',label:"Wide"},
-      {attr:'data-media-preset="pair"',label:"Pair"},
-      {attr:'data-media-preset="strip"',label:"Strip"},
-      {attr:'data-media-preset="collage"',label:"Collage"},
-      {attr:'data-media-preset="polaroids"',label:"Polaroid"},
-      {attr:'data-media-preset="filmstrip"',label:"Filmstrip"},
-      {attr:'data-media-preset="side"',label:"Side image"},
-      {attr:'data-media-preset="video"',label:"Video 16:9"},
-      {attr:'data-media-preset="video-caption"',label:"Video + note"}
+      {attr:'data-media-preset="wide"',preset:"wide",kind:"photo",label:"Single"},
+      {attr:'data-media-preset="pair"',preset:"pair",kind:"photo",label:"Pair"},
+      {attr:'data-media-preset="strip"',preset:"strip",kind:"photo",label:"Strip"},
+      {attr:'data-media-preset="collage"',preset:"collage",kind:"photo",label:"Collage"},
+      {attr:'data-media-preset="polaroids"',preset:"polaroids",kind:"photo",label:"Polaroid"},
+      {attr:'data-media-preset="filmstrip"',preset:"filmstrip",kind:"photo",label:"Filmstrip"},
+      {attr:'data-media-preset="side"',preset:"side",kind:"photo",label:"Side image"},
+      {attr:'data-media-preset="video"',preset:"video",kind:"video",label:"Video 16:9"},
+      {attr:'data-media-preset="video-caption"',preset:"video-caption",kind:"video",label:"Video + note"}
     ];
+    var group=fusedMediaGroup(currentPostStudioTarget());
+    var editing=!!group;
+    if(editing){
+      var groupVideo=!!group.querySelector("video");
+      postStudioMediaKind=groupVideo?"video":"photo";
+      var existing=String(group.getAttribute("data-media-preset")||"");
+      var existingLayout=presets.some(function(item){
+        return item.kind===postStudioMediaKind&&item.preset===existing;
+      });
+      postStudioMediaLayout=existingLayout
+        ?existing
+        :(groupVideo?"video":"wide");
+    }else if(!presets.some(function(item){
+      return item.kind===postStudioMediaKind&&
+        item.preset===postStudioMediaLayout;
+    })){
+      postStudioMediaLayout=
+        postStudioMediaKind==="video"?"video":"wide";
+    }
+    var layouts=presets.filter(function(item){
+      return item.kind===postStudioMediaKind;
+    });
+    var kindLocked=editing;
+    var confirmLabel=editing
+      ?"Apply layout"
+      :(postStudioMediaKind==="video"?"Add video":"Add photos");
     tray.innerHTML=
-      '<div class="post-studio-media-add">'+
-        '<button type="button" data-media-add="photo">'+
-          '<svg viewBox="0 0 24 24" aria-hidden="true">'+
-            '<path d="M12 5v14M5 12h14"></path>'+
-          "</svg>Add photo"+
-        "</button>"+
-        '<button type="button" data-media-add="video">'+
-          '<svg viewBox="0 0 24 24" aria-hidden="true">'+
-            '<path d="M12 5v14M5 12h14"></path>'+
-          "</svg>Add video"+
-        "</button>"+
+      '<div class="post-studio-media-kinds" role="group" '+
+        'aria-label="Media type">'+
+        '<button type="button" data-media-kind="photo" aria-pressed="'+
+          String(postStudioMediaKind==="photo")+'"'+
+          (kindLocked&&postStudioMediaKind!=="photo"?" disabled":"")+
+        ">Photo</button>"+
+        '<button type="button" data-media-kind="video" aria-pressed="'+
+          String(postStudioMediaKind==="video")+'"'+
+          (kindLocked&&postStudioMediaKind!=="video"?" disabled":"")+
+        ">Video</button>"+
       "</div>"+
-      '<p class="post-studio-media-layout-label">Layout</p>'+
-      '<div class="post-studio-style-chips post-studio-media-layouts">'+
-      presets.map(function(item){
-        return '<button type="button" '+item.attr+'>'+
+      '<p class="post-studio-media-layout-label">Choose a layout</p>'+
+      '<div class="post-studio-style-chips post-studio-media-layouts'+
+        (postStudioMediaKind==="video"?" is-video":"")+'">'+
+      layouts.map(function(item){
+        return '<button type="button" '+item.attr+' aria-pressed="'+
+          String(item.preset===postStudioMediaLayout)+'">'+
           escapeHtml(item.label)+"</button>";
       }).join("")+
-      "</div>";
+      "</div>"+
+      '<button type="button" class="post-studio-media-confirm" '+
+        'data-media-confirm>'+confirmLabel+"</button>";
     return true;
-  }
-  function applyFusedMediaAdd(kind){
-    if(!noteCanvasState||!noteCanvasPreviewArticle())return false;
-    var video=String(kind||"")==="video";
-    return startUnifiedPageMediaPick({
-      kind:video?"video":"image",
-      layout:video?"video":"wide"
-    });
   }
   function applyFusedMediaPreset(preset){
     var article=noteCanvasPreviewArticle();
@@ -47109,6 +47145,8 @@
     if(!noteCanvasState)return false;
     $("postStudioPanel").classList.remove("is-media-only");
     clearPostStudioPortraitSelection();
+    postStudioMediaKind="photo";
+    postStudioMediaLayout="wide";
     postStudioElementCategory="分隔线";
     postStudioStyleMode="text";
     postStudioTextSection="format";

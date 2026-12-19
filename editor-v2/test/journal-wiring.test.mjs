@@ -4323,19 +4323,41 @@ test("opens Media directly from ME and keeps it out of the PO panel", () => {
   assert.match(html, /id="noteCanvasTitleLabel"/);
   assert.match(html, /mediaOnly \? "ME" : "MA"|mediaOnly\?"ME":"MA"/);
   assert.match(html, /\.post-studio-sheet\.is-media-only \.post-studio-section/);
-  assert.match(html, /class="post-studio-media-add"/);
-  assert.match(html, /data-media-add="photo"/);
-  assert.match(html, /data-media-add="video"/);
-  assert.match(html, /Add photo/);
-  assert.match(html, /Add video/);
-  assert.match(html, /function applyFusedMediaAdd\(kind\)/);
-  assert.match(html, /kind:video\?"video":"image"/);
+  assert.match(html, /class="post-studio-media-kinds"/);
+  assert.match(html, /data-media-kind="photo"/);
+  assert.match(html, /data-media-kind="video"/);
+  assert.match(html, /data-media-confirm/);
+  assert.match(html, /"Add video":"Add photos"/);
+  assert.match(html, /"Apply layout"/);
+  assert.match(html, /\?existing\s*:\s*\(groupVideo\?"video":"wide"\)/);
+  assert.doesNotMatch(html, /function applyFusedMediaAdd\(kind\)/);
   assert.doesNotMatch(html, /data-studio-tool="media"/);
   assert.match(html, /id="postStudioMediaTray"/);
   assert.match(
     html,
     /\.editor-v2-dock\{[\s\S]*?grid-template-columns:repeat\(7,minmax\(0,1fr\)\)/,
   );
+});
+
+test("ME selects a layout before confirming media insertion", () => {
+  assert.match(html, /var postStudioMediaKind\s*=\s*"photo"/);
+  assert.match(html, /var postStudioMediaLayout\s*=\s*"wide"/);
+  assert.match(
+    html,
+    /var kind=event\.target\.closest\("\[data-media-kind\]"\)[\s\S]*?postStudioMediaLayout=[\s\S]*?renderPostStudioMediaPanel\(\);\s*return;/,
+  );
+  const trayStart = html.indexOf('$("postStudioMediaTray").onclick=function(event){');
+  const trayEnd = html.indexOf('$("postStudioTemplateTray").onclick', trayStart);
+  const handler = html.slice(trayStart, trayEnd);
+  assert.match(handler, /data-media-preset[\s\S]*?postStudioMediaLayout=[\s\S]*?renderPostStudioMediaPanel\(\)/);
+  const presetBranch = handler.slice(
+    handler.indexOf("var preset="),
+    handler.indexOf("var confirm="),
+  );
+  assert.match(presetBranch, /renderPostStudioMediaPanel\(\)/);
+  assert.doesNotMatch(presetBranch, /applyFusedMediaPreset/);
+  assert.match(handler, /data-media-confirm[\s\S]*?applyFusedMediaPreset\(postStudioMediaLayout\)/);
+  assert.match(html, /\.post-studio-media-layouts\.is-video\{\s*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 });
 
 test("sends and closes an existing template post in one action", () => {
