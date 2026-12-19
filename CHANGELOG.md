@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.1 - 2026-12-19
+
+- Connect Mood notes into a time-ordered peony trail below the Today chart,
+  and group the same petals by day under 3 days; tapping a petal highlights
+  its check-in or opens that date for closer review.
+- Move `1× / 2× / 4×` time zoom into the `Today / 3 days` row so the Mood
+  sheet stays compact and the chart keeps the vertical space.
+- Give 3-day date headings their own compact line so four short notes fit on
+  one phone row, keep horizontal scrolling for longer days, and reveal the
+  selected petal automatically when a trail overflows.
+- Wrap long English Mood notes inside taller adaptive peony petals instead of
+  truncating them with an ellipsis; short Chinese notes retain the original
+  single-line 32 px tag shape.
+
 ## 0.2.0 - 2026-12-19
 
 - Bring the public edition up to the latest general feature set with
