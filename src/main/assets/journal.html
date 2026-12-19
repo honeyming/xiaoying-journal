@@ -7659,8 +7659,8 @@
     }
     .editor-v2-dock{
       display:grid;
-      grid-template-columns:repeat(auto-fit,minmax(54px,1fr));
-      gap:6px;padding:4px 6px calc(
+      grid-template-columns:repeat(7,minmax(0,1fr));
+      gap:4px;padding:4px 6px calc(
         4px + var(--composer-safe-bottom,var(--safe-bottom,0px))
       );
       border-top:1px solid var(--line);background:var(--bg)
@@ -10495,6 +10495,7 @@
                 type="button" aria-label="Drag MA tools">
           <span aria-hidden="true"></span>
         </button>
+        <div class="post-studio-tray" id="postStudioMediaTray" hidden></div>
         <section class="post-studio-section">
           <button class="post-studio-section-toggle" type="button"
                   data-studio-tool="beauty" aria-expanded="false"
@@ -10513,21 +10514,12 @@
           </button>
           <div class="post-studio-tray" id="postStudioStyleTray" hidden></div>
         </section>
-        <section class="post-studio-section">
-          <button class="post-studio-section-toggle" type="button"
-                  data-studio-tool="media" aria-expanded="false"
-                  aria-controls="postStudioMediaTray">
-            <span>Media</span><small>Photos &amp; video</small>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-          </button>
-          <div class="post-studio-tray" id="postStudioMediaTray" hidden></div>
-        </section>
         <div class="post-studio-tray" id="postStudioTemplateTray" hidden></div>
       </div>
       <button class="post-studio-sheet-toggle" id="postStudioPanelToggle"
               type="button" aria-expanded="false"
               aria-controls="postStudioPanelBody">
-        <strong>Tools</strong><small id="postStudioPanelHint">Open</small>
+        <strong>PO</strong><small id="postStudioPanelHint">Open</small>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"></path></svg>
       </button>
     </section>
@@ -10766,7 +10758,9 @@
     <button id="editorV2Polish" type="button"
             data-editor-mode="studio">MA</button>
     <button id="editorV2Tools" type="button"
-            aria-label="Open MA tools">Tools</button>
+            aria-label="Open PO tools">PO</button>
+    <button id="editorV2Media" type="button"
+            aria-label="Insert photos and video">ME</button>
     <button id="editorV2Markdown" type="button" data-editor-mode="md">MD</button>
     <button id="editorV2MindMap" type="button"
             aria-label="Insert mind map">MP</button>
@@ -10774,7 +10768,7 @@
             aria-label="Insert HTML and template components"
             hidden>HTML</button>
     <button id="editorV2Export" type="button"
-            aria-label="Publish note">Publish</button>
+            aria-label="Publish note">PB</button>
   </nav>
   <section class="editor-v2-block-sheet" id="editorV2BlockSheet" hidden>
     <header>
@@ -47856,6 +47850,7 @@
     renderNoteCanvasChangeLayer();
     $("noteCanvas").hidden=false;
     if(openOptions.tools===true)setPostStudioPanelOpen(true);
+    if(openOptions.media===true)postStudioSetTool("media");
     setNoteCanvasViewMode();
     $("noteCanvasPreview").onload=bindNoteCanvasPreviewEditing;
     scheduleNoteCanvasPreview();
@@ -48634,6 +48629,20 @@
         error&&error.message
           ?error.message
           :"Tools could not be opened"
+      );
+    });
+  };
+  $("editorV2Media").onclick=function(){
+    openNoteCanvas({
+      pageEdit:true,
+      tools:true,
+      media:true,
+      preserveBlank:true
+    }).catch(function(error){
+      showToast(
+        error&&error.message
+          ?error.message
+          :"Media could not be opened"
       );
     });
   };
