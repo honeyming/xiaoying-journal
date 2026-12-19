@@ -187,6 +187,21 @@ test("renders prose, reversed side and warning note variants", () => {
   assert.match(html, /class="sec note warn"/);
 });
 
+test("keeps side-note text out of the image column", () => {
+  const html = template.render({
+    meta: { title: "Side note" },
+    sections: [
+      {
+        type: "side",
+        emoji: "📻",
+        html: "<div>只出现一次的旁注文字。</div><span class=\"cap\">图注</span>",
+      },
+    ],
+  });
+  assert.equal((html.match(/只出现一次的旁注文字/g) || []).length, 1);
+  assert.match(html, /<div class="pic"><div class="ph">📻<\/div><\/div>/);
+});
+
 test("uses the original three-blossom v2 divider with sized accent paths", () => {
   const html = template.render({
     meta: { title: "Divider" },
