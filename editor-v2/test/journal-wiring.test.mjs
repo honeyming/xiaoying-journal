@@ -1483,6 +1483,30 @@ test("keeps Ying and MA as separate dock entries", () => {
   assert.doesNotMatch(html, /data-polish-panel=/);
 });
 
+test("keeps the Write top bar breathable and the placeholder quiet", () => {
+  assert.match(html, /id="editorV2Find"[^>]*aria-expanded="false" hidden>/);
+  assert.match(html, /id="editorV2Share"[^>]*aria-expanded="false" hidden>/);
+  assert.match(html, /data-editor-more-action="share"/);
+  assert.match(html, /action==="share"\)\{\s*openEditorV2ShareMenu\(\)/);
+  assert.match(html, /\.editor-v2-bar button\[hidden\]\{display:none\}/);
+  assert.match(
+    html,
+    /\.editor-v2-preview-toggle\{[\s\S]*?color:var\(--muted\)!important/,
+  );
+  assert.match(
+    html,
+    /\.editor-v2-preview-toggle\[aria-pressed="true"\]\{\s*color:var\(--pink\)!important/,
+  );
+  assert.match(
+    html,
+    /\.editor-v2-save-draft\{\s*color:var\(--text\)!important/,
+  );
+  assert.match(
+    html,
+    /\.xy-editor-v2-prose p\.is-editor-empty:first-child::before\{[\s\S]*?color:var\(--muted\);pointer-events:none/,
+  );
+});
+
 test("keeps deterministic style actions in the required hierarchy", () => {
   assert.match(
     html,
@@ -4293,8 +4317,19 @@ test("opens Media directly from ME and keeps it out of the PO panel", () => {
   );
   assert.match(
     html,
-    /if\(openOptions\.media===true\)postStudioSetTool\("media"\)/,
+    /if\(mediaOnly\)postStudioSetTool\("media"\)/,
   );
+  assert.match(html, /classList\.toggle\("media-entry",mediaOnly\)/);
+  assert.match(html, /id="noteCanvasTitleLabel"/);
+  assert.match(html, /mediaOnly \? "ME" : "MA"|mediaOnly\?"ME":"MA"/);
+  assert.match(html, /\.post-studio-sheet\.is-media-only \.post-studio-section/);
+  assert.match(html, /class="post-studio-media-add"/);
+  assert.match(html, /data-media-add="photo"/);
+  assert.match(html, /data-media-add="video"/);
+  assert.match(html, /Add photo/);
+  assert.match(html, /Add video/);
+  assert.match(html, /function applyFusedMediaAdd\(kind\)/);
+  assert.match(html, /kind:video\?"video":"image"/);
   assert.doesNotMatch(html, /data-studio-tool="media"/);
   assert.match(html, /id="postStudioMediaTray"/);
   assert.match(
@@ -4460,7 +4495,7 @@ test("keeps v2 endings compact and removes anything after the last divider", () 
 
 test("uses one visible MA surface", () => {
   assert.match(html, /aria-label="MA"/);
-  assert.match(html, /<strong>MA<\/strong>/);
+  assert.match(html, /<strong id="noteCanvasTitleLabel">MA<\/strong>/);
   assert.match(html, /id="postStudioPanel"/);
   assert.match(html, /id="postStudioPanelToggle"/);
   assert.match(html, /id="postStudioPanelBody"[^>]*hidden/);
@@ -5121,7 +5156,7 @@ test("MA keeps one collapsed sheet attached to the bottom", () => {
   assert.match(html, /function setPostStudioPanelHeight\(/);
   assert.match(
     html,
-    /function postStudioPanelDefaultHeight\(\)\{[\s\S]*?body\.scrollHeight[\s\S]*?content\|\|126/,
+    /function postStudioPanelDefaultHeight\(\)\{[\s\S]*?body\.scrollHeight[\s\S]*?content\|\|76/,
   );
   assert.match(
     html,
@@ -6254,7 +6289,7 @@ test("keeps the place panel compact and free of placeholder prose", () => {
 test("keeps the full Write post scrollable", () => {
   assert.match(
     html,
-    /\.editor-v2-scroll\{[\s\S]*?overflow:auto[\s\S]*?padding:4px 12px calc\(120px/,
+    /\.editor-v2-scroll\{[\s\S]*?overflow:auto[\s\S]*?padding:4px 12px calc\(56px/,
   );
 });
 

@@ -5845,6 +5845,7 @@
       min-width:0;min-height:44px;padding:0 5px;border:0;border-radius:9px;
       background:transparent;color:var(--muted);font:inherit;font-size:11.5px
     }
+    .editor-v2-bar button[hidden]{display:none}
     .editor-v2-bar button:active{background:var(--panel)}
     .editor-v2-session-notice{
       margin:0;padding:6px 12px;border-bottom:1px solid var(--line);
@@ -6594,6 +6595,46 @@
     .post-studio-style-chips button[aria-pressed="true"]{
       border-color:var(--pink);background:var(--pink-field);color:var(--pink)
     }
+    .post-studio-media-add{
+      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:6px;margin:0 0 8px
+    }
+    .post-studio-media-add button{
+      min-height:38px;padding:0 10px;
+      display:flex;align-items:center;justify-content:center;gap:6px;
+      border:1px solid color-mix(in srgb,var(--pink) 50%,var(--line));
+      border-radius:8px;background:var(--pink-field);color:var(--pink);
+      font:inherit;font-size:11.5px;font-weight:720;touch-action:manipulation
+    }
+    .post-studio-media-add button:active{
+      background:var(--pink);color:var(--send-ink)
+    }
+    .post-studio-media-add svg{
+      width:14px;height:14px;fill:none;stroke:currentColor;
+      stroke-width:2;stroke-linecap:round
+    }
+    .post-studio-media-layout-label{
+      margin:0 0 4px;color:var(--muted);font-size:11px;font-weight:650
+    }
+    .post-studio-media-layouts{
+      grid-template-columns:repeat(5,minmax(0,1fr))
+    }
+    .post-studio-media-layouts button{
+      min-height:34px;font-size:11px
+    }
+    .note-canvas.media-entry .note-canvas-head{
+      grid-template-columns:44px minmax(0,1fr);gap:8px
+    }
+    .note-canvas.media-entry .note-canvas-icon:not(#noteCanvasClose),
+    .note-canvas.media-entry .note-canvas-save,
+    .note-canvas.media-entry .note-canvas-apply,
+    .note-canvas.media-entry .note-canvas-template-launch{
+      display:none!important
+    }
+    .post-studio-sheet.is-media-only .post-studio-section,
+    .post-studio-sheet.is-media-only .post-studio-sheet-toggle{
+      display:none
+    }
     .post-studio-style-palette{
       display:grid;grid-template-columns:repeat(auto-fit,minmax(30px,1fr));
       gap:5px;margin:1px 0 7px
@@ -7233,9 +7274,12 @@
       font-variant-numeric:tabular-nums;white-space:nowrap
     }
     .editor-v2-preview-toggle{
-      min-width:0!important;padding:0 6px;color:var(--pink)!important;
+      min-width:0!important;padding:0 6px;color:var(--muted)!important;
       font-size:12px!important;font-weight:650!important;
       margin-left:auto
+    }
+    .editor-v2-preview-toggle[aria-pressed="true"]{
+      color:var(--pink)!important
     }
     .editor-v2-save,
     .editor-v2-save-draft{
@@ -7245,7 +7289,7 @@
       font-size:12px!important;font-weight:750!important
     }
     .editor-v2-save-draft{
-      color:var(--pink)!important;font-weight:700!important
+      color:var(--text)!important;font-weight:700!important
     }
     .editor-v2-save::before{
       content:"";position:absolute;z-index:-1;inset:6px 2px;
@@ -7254,7 +7298,7 @@
     .editor-v2-scroll{
       flex:1;min-height:0;overflow:auto;
       overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
-      padding:4px 12px calc(120px + var(--safe-bottom,0px))
+      padding:4px 12px calc(56px + var(--safe-bottom,0px))
     }
     .editor-v2.has-bottom-sheet .editor-v2-scroll{
       padding-bottom:calc(
@@ -7363,7 +7407,7 @@
     .xy-editor-v2-prose a{color:var(--pink)}
     .xy-editor-v2-prose p.is-editor-empty:first-child::before{
       content:attr(data-placeholder);float:left;height:0;
-      color:var(--faint);pointer-events:none
+      color:var(--muted);pointer-events:none
     }
     .editor-v2-preview{font-size:18px;line-height:1.72}
     .editor-v2-preview img,.editor-v2-preview video{
@@ -10335,7 +10379,7 @@
       </svg>
     </button>
     <button class="editor-v2-find-toggle" id="editorV2Find" type="button"
-            aria-label="Find and replace" aria-expanded="false">
+            aria-label="Find and replace" aria-expanded="false" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
            stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
         <circle cx="10.5" cy="10.5" r="6.2"></circle>
@@ -10344,7 +10388,7 @@
     </button>
     <button class="editor-v2-share-toggle" id="editorV2Share" type="button"
             aria-label="Share note" aria-haspopup="dialog"
-            aria-expanded="false">
+            aria-expanded="false" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
            stroke-width="1.7" stroke-linecap="round"
            stroke-linejoin="round" aria-hidden="true">
@@ -10440,6 +10484,14 @@
         Find &amp; replace
       </button>
       <button type="button" role="menuitem"
+              data-editor-more-action="share">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 15V3M8 7l4-4 4 4"></path>
+          <path d="M5 12v8h14v-8"></path>
+        </svg>
+        Share note
+      </button>
+      <button type="button" role="menuitem"
               data-editor-more-action="template">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M5 5h14v14H5z"></path>
@@ -10468,7 +10520,7 @@
         </svg>
       </button>
       <div class="note-canvas-title">
-        <strong>MA</strong>
+        <strong id="noteCanvasTitleLabel">MA</strong>
         <button class="note-canvas-template-launch"
                 id="noteCanvasTemplatesButton" type="button" hidden>
           Template
@@ -35180,6 +35232,8 @@
       openEditorV2Details();
     }else if(action==="find"){
       openEditorV2Find();
+    }else if(action==="share"){
+      openEditorV2ShareMenu();
     }else if(action==="note-canvas"){
       openNoteCanvas();
     }else if(action==="template"){
@@ -39089,6 +39143,13 @@
     }
   };
   $("postStudioMediaTray").onclick=function(event){
+    var add=event.target.closest("[data-media-add]");
+    if(add){
+      applyFusedMediaAdd(
+        add.getAttribute("data-media-add")||"photo"
+      );
+      return;
+    }
     var button=event.target.closest("[data-media-preset]");
     if(!button)return;
     applyFusedMediaPreset(
@@ -46166,13 +46227,34 @@
       {attr:'data-media-preset="video-caption"',label:"Video + note"}
     ];
     tray.innerHTML=
-      '<div class="post-studio-style-chips" style="margin-bottom:8px">'+
+      '<div class="post-studio-media-add">'+
+        '<button type="button" data-media-add="photo">'+
+          '<svg viewBox="0 0 24 24" aria-hidden="true">'+
+            '<path d="M12 5v14M5 12h14"></path>'+
+          "</svg>Add photo"+
+        "</button>"+
+        '<button type="button" data-media-add="video">'+
+          '<svg viewBox="0 0 24 24" aria-hidden="true">'+
+            '<path d="M12 5v14M5 12h14"></path>'+
+          "</svg>Add video"+
+        "</button>"+
+      "</div>"+
+      '<p class="post-studio-media-layout-label">Layout</p>'+
+      '<div class="post-studio-style-chips post-studio-media-layouts">'+
       presets.map(function(item){
         return '<button type="button" '+item.attr+'>'+
           escapeHtml(item.label)+"</button>";
       }).join("")+
       "</div>";
     return true;
+  }
+  function applyFusedMediaAdd(kind){
+    if(!noteCanvasState||!noteCanvasPreviewArticle())return false;
+    var video=String(kind||"")==="video";
+    return startUnifiedPageMediaPick({
+      kind:video?"video":"image",
+      layout:video?"video":"wide"
+    });
   }
   function applyFusedMediaPreset(preset){
     var article=noteCanvasPreviewArticle();
@@ -46799,7 +46881,7 @@
   function postStudioPanelDefaultHeight(){
     var body=$("postStudioPanelBody");
     var content=body&&!body.hidden?Number(body.scrollHeight)||0:0;
-    return Math.max(126,Math.min(postStudioPanelMaxHeight(),content||126));
+    return Math.max(76,Math.min(postStudioPanelMaxHeight(),content||76));
   }
   function syncPostStudioPreviewBottomSpace(){
     var frame=$("noteCanvasPreview");
@@ -47025,6 +47107,7 @@
   }
   function postStudioPrepare(){
     if(!noteCanvasState)return false;
+    $("postStudioPanel").classList.remove("is-media-only");
     clearPostStudioPortraitSelection();
     postStudioElementCategory="分隔线";
     postStudioStyleMode="text";
@@ -47041,8 +47124,11 @@
     if(!noteCanvasState)return false;
     var next=String(tool||"");
     if(["template","media","beauty","style"].indexOf(next)<0)return false;
+    var mediaOnly=noteCanvasState.mediaOnly===true;
+    if(mediaOnly)next="media";
     if(next!=="style")clearPostStudioPortraitSelection();
     postStudioTool=next;
+    $("postStudioPanel").classList.toggle("is-media-only",mediaOnly);
     if(next==="style")postStudioStyleMode="text";
     var savedTarget=postStudioTargetFromRange(
       postStudioPanelCaretRange
@@ -47789,6 +47875,7 @@
       fusedPage;
     var starter=canvasKit.templateById("diary");
     var starterHtml=canvasKit.starter(editorV2TemplateVariables());
+    var mediaOnly=openOptions.media===true;
     noteCanvasState={
       previous:{
         html:current,
@@ -47796,6 +47883,7 @@
         themeCss:editorV2State.themeCss
       },
       primary:openOptions.primary===true,
+      mediaOnly:mediaOnly,
       styleId:styleId,
       templateId:fusedPage
         ?"fused-journal"
@@ -47849,8 +47937,11 @@
     renderNoteCanvasTheme();
     renderNoteCanvasChangeLayer();
     $("noteCanvas").hidden=false;
-    if(openOptions.tools===true)setPostStudioPanelOpen(true);
-    if(openOptions.media===true)postStudioSetTool("media");
+    $("noteCanvas").classList.toggle("media-entry",mediaOnly);
+    $("noteCanvas").setAttribute("aria-label",mediaOnly?"ME":"MA");
+    $("noteCanvasTitleLabel").textContent=mediaOnly?"ME":"MA";
+    if(mediaOnly)postStudioSetTool("media");
+    else if(openOptions.tools===true)setPostStudioPanelOpen(true);
     setNoteCanvasViewMode();
     $("noteCanvasPreview").onload=bindNoteCanvasPreviewEditing;
     scheduleNoteCanvasPreview();
