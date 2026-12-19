@@ -4480,13 +4480,18 @@ test("opens the full MA template chooser from Write instead of hardcoding one", 
   );
 });
 
-test("keeps the compact MA chooser above the editor and cleans it up", () => {
+test("keeps the flat compact MA chooser above the editor and cleans it up", () => {
   assert.match(html, /\.note-canvas\{\s*position:fixed;z-index:165/);
   assert.match(html, /\.ma-template-overlay\{\s*z-index:185/);
-  assert.match(html, /\.ma-template-sheet\{[\s\S]*?max-height:min\(72dvh,520px\)/);
+  assert.match(html, /\.ma-template-sheet\{[\s\S]*?max-height:min\(64dvh,420px\)/);
   assert.match(
     html,
-    /\.ma-template-grid \.post-studio-template-card\{[\s\S]*?min-height:62px/,
+    /\.ma-template-grid \.post-studio-template-card\{[\s\S]*?min-height:38px/,
+  );
+  assert.doesNotMatch(html, /Remove page formatting/);
+  assert.doesNotMatch(
+    html,
+    /"<strong>"\+escapeHtml\(label\[0\]\)\+"<\/strong>"\+\s*"<small>"/,
   );
   assert.match(
     html,
