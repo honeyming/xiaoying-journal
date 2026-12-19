@@ -70,6 +70,9 @@ test("ships all 31 fusion blocks with a scoped app stylesheet", () => {
   assert.match(template.pageCss(), /\.dialog \.line:nth-child\(even\) \.say/);
   assert.match(template.pageCss(), /\.budget\{[\s\S]*?border:1px dashed/);
   assert.match(template.pageCss(), /\.photos\.polaroid\{[\s\S]*?repeat\(3/);
+  assert.match(template.pageCss(), /\.photos::before\{display:none\}/);
+  assert.match(template.pageCss(), /\.photos\.film \.fr\{[\s\S]*?flex:0 0 104px/);
+  assert.match(template.pageCss(), /\.photos\.grid \.cell:nth-child\(4\)\{grid-column:span 2/);
   assert.doesNotMatch(template.pageCss(), /html,body|(?:^|\n)body\s*\{/);
   assert.match(template.spec(), /31 种区块/);
 });
