@@ -642,13 +642,29 @@ object YingLocalActionPlanner {
                     """layout\s*director|auto\s*layout|beautify""",
             ).containsMatchIn(prompt)
         ) {
+            if (
+                snapshot.optJSONObject("designGate")
+                    ?.optBoolean("requiresModelChoice") == true
+            ) {
+                return null
+            }
+            val available = buildSet {
+                val values = snapshot.optJSONArray(
+                    "availablePageTemplates",
+                ) ?: return@buildSet
+                for (index in 0 until values.length()) {
+                    values.optString(index).trim()
+                        .takeIf(String::isNotBlank)
+                        ?.let(::add)
+                }
+            }
             val recommendation = designRecommendations(snapshot)
                 .firstOrNull()
             val templateId = recommendation
                 ?.optString("templateId")
                 .orEmpty()
-                .takeIf { it.isNotBlank() }
-                ?: "fused-journal"
+                .takeIf { it in available }
+                ?: return null
             val label = recommendation
                 ?.optString("label")
                 .orEmpty()

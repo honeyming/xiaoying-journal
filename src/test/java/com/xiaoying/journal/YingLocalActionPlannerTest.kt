@@ -576,6 +576,20 @@ class YingLocalActionPlannerTest {
     }
 
     @Test
+    fun smartLayoutDefersToTheModelWhenTheDesignGateIsClose() {
+        val snapshot = editorSnapshot().put(
+            "designGate",
+            JSONObject().put("requiresModelChoice", true),
+        )
+        val request = JSONObject()
+            .put("prompt", "帮我智能排版")
+            .put("page", "editor")
+            .put("editorSnapshot", snapshot)
+
+        assertNull(YingLocalActionPlanner.plan(request, context()))
+    }
+
+    @Test
     fun naturalBeautifyRequestUsesSakuraFusion() {
         val request = JSONObject()
             .put("prompt", "帮我把这篇帖子自动美化一下")
