@@ -901,6 +901,36 @@
       ].join("")
     }
   ];
+  function trimLittlehTemplateChrome(html){
+    var source=String(html||"");
+    if(typeof DOMParser==="function"){
+      var doc=new DOMParser().parseFromString(source,"text/html");
+      var page=doc.querySelector(".xy-littleh-page");
+      if(page){
+        var wrap=page.querySelector(".wrap")||page;
+        Array.prototype.slice.call(wrap.children).forEach(function(node){
+          if(node.matches(".sign,.foot,footer.sign"))node.remove();
+        });
+        while(
+          wrap.lastElementChild&&
+          wrap.lastElementChild.classList.contains("divider")
+        ){
+          wrap.lastElementChild.remove();
+        }
+        return doc.body.innerHTML;
+      }
+    }
+    return source
+      .replace(
+        /<div class="divider"[^>]*>[\s\S]*?<\/div>\s*(?=<footer\b[^>]*class="sign")/i,
+        ""
+      )
+      .replace(
+        /<footer\b[^>]*class="sign"[^>]*>[\s\S]*?<\/footer>/i,
+        ""
+      )
+      .replace(/<div class="foot"[^>]*>[\s\S]*?<\/div>/i,"");
+  }
   var littlehPages=window.XiaoyingLittleHPageTemplates;
   if(littlehPages&&littlehPages.templates){
     ["long-journal","travel-story"].forEach(function(id){
@@ -909,7 +939,7 @@
         return template.id===id;
       });
       if(!source||!target)return;
-      target.html=source.html;
+      target.html=trimLittlehTemplateChrome(source.html);
       target.fullPageCss=source.fullPageCss;
       target.pageStyleId=source.pageStyleId;
       target.pageTemplate=true;
@@ -1425,6 +1455,14 @@
     var template=templateById(templateId);
     if(!template||!template.pageTemplate){
       return String(sourceHtml||"");
+    }
+    if(
+      !plainText(sourceHtml)&&
+      !/<(?:img|video|audio|table|figure|hr)\b/i.test(String(sourceHtml||""))&&
+      !/\bdata-journal-accessory=/i.test(String(sourceHtml||""))&&
+      !/\bdata-snippet-html\b/i.test(String(sourceHtml||""))
+    ){
+      return template.html;
     }
     if(
       templateId==="fused-journal"&&

@@ -844,6 +844,21 @@ test("retains Sakura Fusion v2 scoped full-page CSS", () => {
   assert.match(clean, /\.sec\{margin:0 0 18px\}/);
 });
 
+test("keeps dashed route paths and route nodes in page templates", () => {
+  const clean = sanitizeSnippetInnerHtml(
+    '<div class="xy-littleh-page xy-sakura-fusion-v2" ' +
+      'data-fusion-v2-page="true"><svg viewBox="0 0 300 76">' +
+      '<path d="M 16 58 L 284 34" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.7" stroke-dasharray="5 4.5"></path>' +
+      '<circle cx="16" cy="58" r="3.4" fill="currentColor"></circle>' +
+      '<circle cx="284" cy="34" r="3.4" fill="currentColor"></circle>' +
+      "</svg></div>",
+  );
+  assert.match(clean, /stroke-dasharray="5 4\.5"/);
+  assert.match(clean, /<circle\b[^>]*cx="16"/);
+  assert.match(clean, /<circle\b[^>]*cx="284"/);
+});
+
 test("scopes snippet component CSS inside one post", () => {
   const scoped = scopeJournalThemeCss(
     ".sp-divider-dot{display:flex;gap:9px}",

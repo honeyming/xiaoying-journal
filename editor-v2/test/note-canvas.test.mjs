@@ -150,7 +150,7 @@ test("maps Little H long journal and travel modules into native blocks", () => {
   assert.match(longJournal, classPattern("relics"));
   assert.match(longJournal, classPattern("points"));
   assert.match(longJournal, /<details/);
-  assert.match(longJournal, classPattern("sign"));
+  assert.doesNotMatch(longJournal, /class="(?:sign|foot|divider)"/);
 
   assert.match(travel, classPattern("route-card"));
   assert.match(travel, classPattern("stats"));
@@ -158,6 +158,8 @@ test("maps Little H long journal and travel modules into native blocks", () => {
   assert.match(travel, classPattern("gear"));
   assert.match(travel, classPattern("vlog"));
   assert.match(travel, classPattern("polaroids"));
+  assert.doesNotMatch(travel, /class="(?:sign|foot|divider)"/);
+  assert.notEqual(longTemplate.fullPageCss, travelTemplate.fullPageCss);
 
   assert.equal(longTemplate.pageStyleId, "littleh-long-journal");
   assert.equal(travelTemplate.pageStyleId, "littleh-travel-story");
@@ -170,6 +172,30 @@ test("maps Little H long journal and travel modules into native blocks", () => {
   assert.match(longJournal, classPattern("cover"));
   assert.match(longJournal, classPattern("polaroid"));
   assert.match(travel, classPattern("route-card"));
+});
+
+test("uses each full Little H template for an empty page", () => {
+  const options = { date: "2026.12.19" };
+  const longJournal = canvas.adaptPageTemplate(
+    "<p></p>",
+    "long-journal",
+    options,
+  );
+  const travel = canvas.adaptPageTemplate(
+    "<p></p>",
+    "travel-story",
+    options,
+  );
+  assert.match(longJournal, classPattern("reflect"));
+  assert.match(longJournal, classPattern("dialog"));
+  assert.match(longJournal, classPattern("capsule"));
+  assert.doesNotMatch(longJournal, classPattern("route-card"));
+  assert.match(travel, classPattern("route-card"));
+  assert.match(travel, classPattern("stats"));
+  assert.match(travel, classPattern("timeline"));
+  assert.match(travel, classPattern("vlog"));
+  assert.doesNotMatch(travel, classPattern("reflect"));
+  assert.notEqual(longJournal, travel);
 });
 
 test("keeps the original Little H page styling behind a scoped boundary", () => {
@@ -403,8 +429,8 @@ test("reapplying a page template keeps one cover and one post body", () => {
 
   assert.equal((twice.match(/class="xy-littleh-page"/g) || []).length, 1);
   assert.equal((twice.match(/class="cover"/g) || []).length, 1);
-  assert.equal((twice.match(/<footer class="sign"/g) || []).length, 1);
-  assert.equal((twice.match(/class="foot"/g) || []).length, 1);
+  assert.equal((twice.match(/<footer class="sign"/g) || []).length, 0);
+  assert.equal((twice.match(/class="foot"/g) || []).length, 0);
   assert.equal((twice.match(/<h1\b/g) || []).length, 1);
   assert.doesNotMatch(twice, /data-component-role="note-meta"/);
   assert.equal(

@@ -390,6 +390,7 @@ const SNIPPET_TAGS = new Set([
   "B",
   "BLOCKQUOTE",
   "BR",
+  "CIRCLE",
   "CODE",
   "DETAILS",
   "DIV",
@@ -438,6 +439,7 @@ const SNIPPET_REMOVED_TAGS = new Set([
 
 const SNIPPET_ATTRIBUTES = {
   A: new Set(["href", "title", "target", "rel"]),
+  CIRCLE: new Set(["cx", "cy", "r", "fill", "opacity", "stroke"]),
   DETAILS: new Set(["open"]),
   DIV: new Set([
     "class",
@@ -475,6 +477,7 @@ const SNIPPET_ATTRIBUTES = {
     "fill",
     "opacity",
     "stroke",
+    "stroke-dasharray",
     "stroke-width",
     "stroke-linecap",
     "stroke-linejoin",

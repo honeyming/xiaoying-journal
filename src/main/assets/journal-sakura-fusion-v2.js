@@ -204,10 +204,7 @@
         {t:"高原药品",note:"红景天"},
         {t:"备用油壶",note:"2L"}
       ]},
-      {type:"quote",variant:"verse",text:"我们都在等一个人，<br>等一个已经不会再回来的人。",from:"某首歌"},
-      {type:"divider"},
-      {type:"sign",name:"~Ma",date:"2026 · 10 · 16 · 稻城"},
-      {type:"footer"}
+      {type:"quote",variant:"verse",text:"我们都在等一个人，<br>等一个已经不会再回来的人。",from:"某首歌"}
     ]
   };
 
@@ -779,10 +776,24 @@
 
   function pageCss(){
     return String(DATA.css||"")+
+      "\n.xy-sakura-fusion-v2{"+
+      "--fs:calc(var(--reading-base-font-size,20px)*var(--reading-font-scale,1));"+
+      "--lh:var(--reading-line-height,1.68);"+
+      "--font-sans:var(--reading-font-family,\"Xiaoying Sans\",\"Noto Sans SC\",sans-serif);"+
+      "--font-serif:var(--reading-font-family,\"Xiaoying Sans\",\"Noto Sans SC\",sans-serif);"+
+      "--font-kai:var(--reading-font-family,\"Xiaoying Sans\",\"Noto Sans SC\",sans-serif);"+
+      "--gap:var(--paragraph-gap,10px);"+
+      "--pad-top:14px;--pad-bottom:14px;"+
+      "font-family:var(--reading-font-family,\"Xiaoying Sans\",\"Noto Sans SC\",sans-serif);"+
+      "line-height:var(--lh)"+
+      "}"+
       "\n@scope (.xy-sakura-fusion-v2){"+
-      ".prose p{margin-bottom:var(--xy-fusion-para-gap,.68em)}"+
-      ".sec{margin-bottom:var(--gap,18px)}"+
-      ".photos,.side,.vlog,.mappin{margin-bottom:var(--xy-fusion-media-gap,var(--gap,18px))}"+
+      ".prose,.side .txt{font-family:var(--reading-font-family,\"Xiaoying Sans\",\"Noto Sans SC\",sans-serif);"+
+      "font-size:var(--fs);line-height:var(--lh)}"+
+      ".prose p{margin:0 0 var(--paragraph-gap,10px)}"+
+      ".side .txt .cap{font-size:var(--fs-small);line-height:1.45}"+
+      ".sec{margin-bottom:var(--gap,10px)}"+
+      ".photos,.side,.vlog,.mappin{margin-bottom:var(--xy-fusion-media-gap,var(--gap,10px))}"+
       "}";
   }
 
@@ -805,10 +816,11 @@
         "Preserve every fact, name, date, number, quotation and attachment.",
         "The blank template is a rich 31-type showcase; keep only the sections the user wants and subtract the rest.",
         "When adapting a real post, use its own content and never import the showcase story.",
+        "Use the app's reading font, current font size, line height and paragraph gap so the page matches the rest of the journal.",
+        "Keep the ending compact: no trailing sakura divider, signature or footer; end with a small bottom padding.",
         "Use 18 to 28 real blocks for a long post; never pad with demo content.",
         "Use one or two dividers at most.",
-        "Do not add a route, stats, budget or timeline without source evidence.",
-        "Keep the supplied compact 20px body, 1.68 line height and 18px section rhythm."
+        "Do not add a route, stats, budget or timeline without source evidence."
       ]
     };
   }

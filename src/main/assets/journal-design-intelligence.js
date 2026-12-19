@@ -34,7 +34,7 @@
       label:"Sakura Fusion",
       purpose:"long phone-first journal pages that mix prose, reflection and media",
       avoidWhen:"a short note needs no page structure",
-      density:"balanced",
+      density:"compact",
       warmth:"gentle",
       elements:[
         ["title","the post has a natural title"],
@@ -52,6 +52,8 @@
         "Use no more than two narrative accents beyond the body.",
         "Use contents only for two or more real sections.",
         "Pair two photos, use a filmstrip for three or more.",
+        "Use the app's current reading font, size, line height and paragraph gap.",
+        "End after the content with compact padding; do not add a signature or footer.",
         "Keep decoration subordinate to reading."
       ]
     },
@@ -61,7 +63,7 @@
       label:"Long journal",
       purpose:"reflective long-form diary with dialogue, memory and quiet conclusions",
       avoidWhen:"the post is a short daily update or route log",
-      density:"airy",
+      density:"compact",
       warmth:"reflective",
       elements:[
         ["reflection","the author explains meaning or change"],
@@ -74,6 +76,8 @@
       rules:[
         "Keep the narrative dominant.",
         "Prefer one strong quote and one reflective aside.",
+        "Match the app's current reading font, size, line height and paragraph gap.",
+        "Keep the distinctive Long Journal long-form modules; remove only trailing signature, footer and divider chrome.",
         "Do not turn every paragraph into a card."
       ]
     },
@@ -90,8 +94,8 @@
         "Use only facts, quotations and media already present in the post.",
         "Choose 18 to 28 real sections for a long post and never pad with demo text.",
         "Add route, stats, timeline, gear, budget or weather only when evidence exists.",
-        "Use one or two dividers at most.",
-        "Keep the supplied 20px body, 1.68 line height and 18px section rhythm."
+        "Use dividers only inside the story, never as a trailing signature/footer device.",
+        "Use the app's current reading font, size, line height and paragraph gap; end with compact padding."
       ]
     },
     "travel-story":{
@@ -100,7 +104,7 @@
       label:"Travel story",
       purpose:"journeys, rides and photo/video-heavy experiential records",
       avoidWhen:"there is no movement, place sequence or journey",
-      density:"balanced",
+      density:"compact",
       warmth:"open",
       elements:[
         ["route","places form a journey"],
@@ -114,6 +118,8 @@
       rules:[
         "Organize by movement, not by decoration.",
         "Use route and statistics only from real content.",
+        "Match the app's current reading font, size, line height and paragraph gap.",
+        "Keep the distinctive Travel Story route, stats, timeline, vlog and photo modules; remove only trailing signature, footer and divider chrome.",
         "Let images mark scenes rather than repeat the prose."
       ]
     },

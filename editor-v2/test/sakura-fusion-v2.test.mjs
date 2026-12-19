@@ -60,6 +60,9 @@ test("ships all 31 fusion blocks with a scoped app stylesheet", () => {
     ],
   );
   assert.match(template.pageCss(), /@scope \(\.xy-sakura-fusion-v2\)/);
+  assert.match(template.pageCss(), /--fs:calc\(var\(--reading-base-font-size,20px\)/);
+  assert.match(template.pageCss(), /--lh:var\(--reading-line-height,1\.68\)/);
+  assert.match(template.pageCss(), /--pad-bottom:14px/);
   assert.doesNotMatch(template.pageCss(), /html,body|(?:^|\n)body\s*\{/);
   assert.match(template.spec(), /31 种区块/);
 });
@@ -109,18 +112,18 @@ test("opens a blank post with the full subtractable 31-type showcase", () => {
     html.matchAll(/data-fusion-v2-block="([^"]+)"/g),
     (match) => match[1],
   );
-  assert.equal(blockTypes.length, 34);
-  assert.equal(new Set(blockTypes).size, 31);
+  assert.equal(blockTypes.length, 31);
+  assert.equal(new Set(blockTypes).size, 28);
   for (const block of template.blocks()) {
+    if (["divider", "sign", "footer"].includes(block.type)) continue;
     assert.ok(blockTypes.includes(block.type), `missing ${block.type}`);
   }
   assert.match(html, /class="sec hero"/);
   assert.match(html, /prose drop/);
   assert.match(html, /photos polaroid/);
   assert.match(html, /note warn/);
-  assert.match(html, /data-fusion-v2-block="footer"/);
   assert.doesNotMatch(html, /data-editor-placeholder/);
-  assert.match(html, /data-fusion-v2-block="divider"/);
+  assert.doesNotMatch(html, /data-fusion-v2-block="(?:divider|sign|footer)"/);
   assert.equal(template.guide().elements.length, 31);
 });
 
@@ -128,7 +131,7 @@ test("uses the rich showcase for empty content but not for a real post", () => {
   const empty = template.adapt("", { date: "2026.12.19" });
   assert.equal(
     (empty.match(/data-fusion-v2-block=/g) || []).length,
-    34,
+    31,
   );
   assert.match(empty, /2026\.12\.19/);
 
