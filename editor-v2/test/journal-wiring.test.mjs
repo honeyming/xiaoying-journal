@@ -4313,7 +4313,7 @@ test("sends and closes an existing template post in one action", () => {
   );
   assert.match(
     html,
-    /function closeEditorV2\(\)\{\s*closeNoteCanvas\(\{keepEditor:true\}\)/,
+    /function closeEditorV2\(\)\{\s*closeMaTemplateChooser\(\);\s*closeNoteCanvas\(\{keepEditor:true\}\)/,
   );
 });
 
@@ -4468,6 +4468,25 @@ test("opens the full MA template chooser from Write instead of hardcoding one", 
   assert.match(
     html,
     /"fused-journal":\["Sakura Fusion"[\s\S]*?"sakura-fusion-v2"[\s\S]*?"long-journal"[\s\S]*?"travel-story"[\s\S]*?"daily-leaf"[\s\S]*?"roadbook"/,
+  );
+});
+
+test("keeps the compact MA chooser above the editor and cleans it up", () => {
+  assert.match(html, /\.note-canvas\{\s*position:fixed;z-index:165/);
+  assert.match(html, /\.ma-template-overlay\{\s*z-index:185/);
+  assert.match(html, /\.ma-template-sheet\{[\s\S]*?max-height:min\(72dvh,520px\)/);
+  assert.match(
+    html,
+    /\.ma-template-grid \.post-studio-template-card\{[\s\S]*?min-height:62px/,
+  );
+  assert.match(
+    html,
+    /function closeEditorV2TopmostOverlay\(\)\{\s*if\(!\$\("maTemplateOverlay"\)\.hidden\)\{\s*closeMaTemplateChooser\(\);\s*return true/,
+  );
+  assert.match(html, /function closeEditorV2\(\)\{\s*closeMaTemplateChooser\(\)/);
+  assert.match(
+    html,
+    /async function openNoteCanvas\(options\)\{\s*closeMaTemplateChooser\(\)/,
   );
 });
 

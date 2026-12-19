@@ -6379,7 +6379,7 @@
       .sakura-mind-map *{transition:none!important}
     }
     .note-canvas{
-      position:fixed;z-index:35;
+      position:fixed;z-index:165;
       inset:var(--safe-top,0px) 0 var(--keyboard-bottom,0px);
       display:flex;flex-direction:column;min-height:0;
       background:var(--bg);color:var(--text)
@@ -6746,8 +6746,25 @@
     .post-studio-template-grid{
       display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px
     }
-    .ma-template-sheet{width:min(100%,460px);margin:0 auto}
-    .ma-template-grid{margin-top:10px}
+    .ma-template-overlay{
+      z-index:185;
+      padding:10px 8px calc(8px + var(--safe-bottom,0px))
+    }
+    .ma-template-sheet{
+      width:min(100%,460px);margin:0 auto;
+      max-height:min(72dvh,520px);
+      padding:10px 10px calc(10px + var(--safe-bottom,0px));
+      border-radius:18px
+    }
+    .ma-template-sheet .journal-sheet-head strong{font-size:15px}
+    .ma-template-grid{gap:5px;margin-top:7px}
+    .ma-template-grid .post-studio-template-card{
+      min-height:62px;gap:1px;padding:7px 8px;border-radius:8px
+    }
+    .ma-template-grid .post-studio-template-card strong{font-size:12px}
+    .ma-template-grid .post-studio-template-card small{
+      font-size:10px;line-height:1.25
+    }
     .post-studio-design-review{
       display:flex;align-items:center;gap:8px;margin:0 0 8px;
       padding:7px 9px;border:1px solid var(--line);border-radius:9px;
@@ -34512,6 +34529,10 @@
     if(restoreFocus)restoreEditorV2Focus();
   }
   function closeEditorV2TopmostOverlay(){
+    if(!$("maTemplateOverlay").hidden){
+      closeMaTemplateChooser();
+      return true;
+    }
     if(noteCanvasState){
       closeNoteCanvas();
       return true;
@@ -35258,6 +35279,7 @@
     }
   }
   function closeEditorV2(){
+    closeMaTemplateChooser();
     closeNoteCanvas({keepEditor:true});
     if(unifiedPolishState.open)closeUnifiedPolish();
     if(editorV2State.open&&editorV2State.dirty){
@@ -47545,6 +47567,7 @@
     });
   }
   async function openNoteCanvas(options){
+    closeMaTemplateChooser();
     var openOptions=options||{};
     var htmlKit=window.XiaoyingHtmlTemplate||{};
     var canvasKit=window.XiaoyingNoteCanvas||{};
