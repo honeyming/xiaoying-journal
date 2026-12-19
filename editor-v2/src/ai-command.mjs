@@ -20,6 +20,8 @@ const BLOCK_TYPES = new Set([
 const COMPONENT_ROLES = new Set([
   "",
   "lead",
+  "summary",
+  "contents",
   "highlight",
   "tip",
   "steps",
@@ -31,6 +33,8 @@ const COMPONENT_ROLES = new Set([
 ]);
 const INSERTABLE_COMPONENTS = new Set([
   "lead",
+  "summary",
+  "contents",
   "highlight",
   "tip",
   "steps",
@@ -150,6 +154,12 @@ const ALLOWED_KEYS = {
   ]),
   move_block: new Set(["op", "blockId", "afterBlockId"]),
   insert_title: new Set(["op", "text"]),
+  insert_heading: new Set([
+    "op",
+    "afterBlockId",
+    "text",
+    "level",
+  ]),
   insert_draft: new Set(["op", "text"]),
   replace_text: new Set([
     "op",
@@ -464,21 +474,22 @@ function normalizeComponentPayload(operation, allowEmptyText) {
     };
   }
 
-  if (component === "steps") {
+  if (component === "steps" || component === "contents") {
+    const maxItems = component === "contents" ? 12 : 20;
     if (
       !Array.isArray(operation.items) ||
       operation.items.length < 1 ||
-      operation.items.length > 20
+      operation.items.length > maxItems
     ) {
       return failure(
-        "Steps require between 1 and 20 text items.",
+        `${component === "contents" ? "Contents" : "Steps"} require between 1 and ${maxItems} text items.`,
       );
     }
     const items = operation.items.map((item) =>
       cleanText(item, 2_000)
     );
     if (items.some((item) => !item)) {
-      return failure("Steps cannot contain empty text items.");
+      return failure("Items cannot contain empty text.");
     }
     return {
       ok: true,
@@ -911,6 +922,28 @@ function normalizeOperation(operation, snapshot, blocks) {
     return { ok: true, value: { op, text } };
   }
 
+  if (op === "insert_heading") {
+    const anchor = requireBlock(blocks, operation.afterBlockId);
+    if (!anchor.ok) return failure(anchor.error);
+    const text = cleanText(operation.text, 160);
+    if (!text) return failure("insert_heading requires short heading text.");
+    const level = operation.level === undefined
+      ? 2
+      : Number(operation.level);
+    if (level !== 2 && level !== 3) {
+      return failure("insert_heading level must be 2 or 3.");
+    }
+    return {
+      ok: true,
+      value: {
+        op,
+        afterBlockId: anchor.id,
+        text,
+        level,
+      },
+    };
+  }
+
   if (op === "insert_draft") {
     const text = cleanText(operation.text, 8_000);
     if (!text) return failure("insert_draft requires text.");
@@ -1083,7 +1116,18 @@ export function normalizeCommandPlan(plan, snapshot = {}) {
 
   const blocks = blockMap(snapshot);
   const normalized = [];
-  for (const operation of operations) {
+  for (const rawOperation of operations) {
+    let operation = rawOperation;
+    if (
+      rawOperation &&
+      typeof rawOperation === "object" &&
+      !Array.isArray(rawOperation) &&
+      rawOperation.op === undefined &&
+      typeof rawOperation.type === "string"
+    ) {
+      const { type, ...rest } = rawOperation;
+      operation = { ...rest, op: type };
+    }
     const result = normalizeOperation(operation, snapshot, blocks);
     if (!result.ok) return result;
     normalized.push(result.value);

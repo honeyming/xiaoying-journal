@@ -438,6 +438,102 @@ test("normalizes semantic component insertion and replacement", () => {
   assert.deepEqual(result.plan.operations[1].items, ["First", "Second"]);
 });
 
+test("normalizes grounded summary, contents and inserted subheadings", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "document",
+      operations: [
+        {
+          op: "insert_component",
+          afterBlockId: "blk-title",
+          component: "summary",
+          text: "A short summary grounded in the post.",
+        },
+        {
+          op: "insert_component",
+          afterBlockId: "blk-title",
+          component: "contents",
+          items: ["Morning", "Afternoon"],
+        },
+        {
+          op: "insert_heading",
+          afterBlockId: "blk-title",
+          text: "Morning",
+          level: 2,
+        },
+      ],
+    },
+    snapshot,
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.plan.operations[0].component, "summary");
+  assert.equal(result.plan.operations[1].component, "contents");
+  assert.deepEqual(result.plan.operations[1].items, ["Morning", "Afternoon"]);
+  assert.equal(result.plan.operations[2].op, "insert_heading");
+  assert.equal(result.plan.operations[2].level, 2);
+});
+
+test("accepts type as a compatibility alias for an operation name", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "document",
+      operations: [
+        {
+          type: "insert_heading",
+          afterBlockId: "blk-title",
+          text: "Morning",
+          level: 2,
+        },
+      ],
+    },
+    snapshot,
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.plan.operations[0].op, "insert_heading");
+  assert.equal(result.plan.operations[0].text, "Morning");
+});
+
+test("rejects invalid subheading levels and empty contents", () => {
+  const badLevel = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "document",
+      operations: [
+        {
+          op: "insert_heading",
+          afterBlockId: "blk-title",
+          text: "Morning",
+          level: 5,
+        },
+      ],
+    },
+    snapshot,
+  );
+  const badContents = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "document",
+      operations: [
+        {
+          op: "insert_component",
+          afterBlockId: "blk-title",
+          component: "contents",
+          items: [],
+        },
+      ],
+    },
+    snapshot,
+  );
+  assert.equal(badLevel.ok, false);
+  assert.match(badLevel.error, /level must be 2 or 3/);
+  assert.equal(badContents.ok, false);
+  assert.match(badContents.error, /Contents require/);
+});
+
 test("rejects inserting a photo pair without existing media", () => {
   const result = normalizeCommandPlan(
     {

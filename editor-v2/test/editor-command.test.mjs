@@ -1096,6 +1096,56 @@ test("inserts a semantic tip after the named block", () => {
   assert.equal(result.changedText, true);
 });
 
+test("inserts a grounded summary, contents list and subheading without touching body", () => {
+  const result = planCommand(
+    buildAiSnapshot(beforeState.html),
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "insert_component",
+          afterBlockId: "blk-title",
+          component: "summary",
+          text: "A quiet morning ride.",
+        },
+        {
+          op: "insert_component",
+          afterBlockId: "blk-title",
+          component: "contents",
+          items: ["Morning", "Afternoon"],
+        },
+        {
+          op: "insert_heading",
+          afterBlockId: "blk-title",
+          text: "Morning",
+          level: 2,
+        },
+      ],
+    },
+    beforeState,
+  );
+
+  assert.equal(result.ok, true);
+  assert.match(result.nextHtml, /data-component-role="summary">A quiet morning ride\.<\/p>/);
+  assert.match(result.nextHtml, /<ul data-block-id="blk-[^"]+" data-component-role="contents"><li><p>Morning<\/p><\/li><li><p>Afternoon<\/p><\/li><\/ul>/);
+  assert.match(result.nextHtml, /<h2 data-block-id="blk-[^"]+">Morning<\/h2>/);
+  assert.match(result.nextHtml, /<p data-block-id="blk-body">Body text<\/p>/);
+  assert.ok(
+    result.nextHtml.indexOf('data-component-role="summary"') <
+      result.nextHtml.indexOf('data-component-role="contents"'),
+  );
+  assert.ok(
+    result.nextHtml.indexOf('data-component-role="contents"') <
+      result.nextHtml.indexOf(">Morning</h2>"),
+  );
+  assert.ok(
+    result.nextHtml.indexOf(">Morning</h2>") <
+      result.nextHtml.indexOf('<p data-block-id="blk-body">'),
+  );
+  assert.equal(result.changedText, true);
+});
+
 test("replaces one paragraph with editable steps and keeps siblings", () => {
   const result = planCommand(
     buildAiSnapshot(beforeState.html),

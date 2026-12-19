@@ -323,6 +323,31 @@ html[data-pangu="false"] .ProseMirror{
   font-size:1.04em;
   line-height:1.72
 }
+.journal-document [data-component-role="summary"]{
+  margin:1em 0 1.25em;
+  padding:10px 13px;
+  border:1px solid var(--line,#eadfe1);
+  border-radius:10px;
+  background:var(--paper-raised,#faf2f1);
+  color:var(--ink-secondary,#685e61);
+  font-size:.98em;
+  line-height:1.68
+}
+.journal-document [data-component-role="contents"]{
+  margin:1.15em 0 1.3em;
+  padding:10px 12px 10px 30px;
+  border-radius:10px;
+  background:var(--paper-raised,#faf2f1);
+  color:var(--ink-secondary,#685e61);
+  font-size:.94em;
+  line-height:1.62
+}
+.journal-document [data-component-role="contents"]>li+li{
+  margin-top:2px
+}
+.journal-document [data-component-role="contents"]>li>p{
+  margin:0
+}
 .journal-document [data-component-role="highlight"]{
   margin:1.35em 0;
   padding:12px 14px;

@@ -783,6 +783,9 @@ function operationLabel(operation, snapshot) {
   if (operation.op === "insert_title") {
     return "Insert · title";
   }
+  if (operation.op === "insert_heading") {
+    return `Insert · heading ${operation.level || 2}`;
+  }
   if (operation.op === "insert_draft") {
     return "Draft · Insert";
   }
@@ -831,6 +834,7 @@ function operationGroupKey(op) {
       "replace_with_component",
       "insert_table",
       "insert_title",
+      "insert_heading",
       "insert_draft",
       "replace_text",
     ].includes(op)
@@ -889,6 +893,12 @@ function semanticComponentHtml(block, operation) {
       .map((item) => `<li><p>${escapeHtml(item)}</p></li>`)
       .join("");
     return `<ol${blockIdAttribute} data-component-role="steps"${polishIdAttribute}>${items}</ol>`;
+  }
+  if (operation.component === "contents") {
+    const items = operation.items
+      .map((item) => `<li><p>${escapeHtml(item)}</p></li>`)
+      .join("");
+    return `<ul${blockIdAttribute} data-component-role="contents"${polishIdAttribute}>${items}</ul>`;
   }
   if (operation.component === "callout") {
     return (
@@ -1075,6 +1085,7 @@ export function planCommand(
   let removePageFormat = false;
   let runSmartLayout = false;
   let changedText = false;
+  const insertionTails = new Map();
   const polishId =
     typeof options.nextPolishId === "function"
       ? options.nextPolishId
@@ -1226,6 +1237,33 @@ export function planCommand(
       changedSections.push({ kind: "text", id: "title" });
       continue;
     }
+    if (operation.op === "insert_heading") {
+      const anchorId =
+        insertionTails.get(operation.afterBlockId) ||
+        operation.afterBlockId;
+      const anchor = findBlock(nextHtml, anchorId);
+      if (!anchor) {
+        return failure(
+          `Block ${operation.afterBlockId} is not part of this post.`,
+        );
+      }
+      const tag = Number(operation.level) === 3 ? "h3" : "h2";
+      const headingId = createBlockId();
+      const headingHtml =
+        `<${tag} data-block-id="${headingId}">` +
+        `${escapeHtml(operation.text)}</${tag}>`;
+      nextHtml =
+        nextHtml.slice(0, anchor.end) +
+        headingHtml +
+        nextHtml.slice(anchor.end);
+      insertionTails.set(operation.afterBlockId, headingId);
+      changedText = true;
+      changedSections.push({
+        kind: "heading",
+        id: operation.afterBlockId,
+      });
+      continue;
+    }
     if (operation.op === "insert_draft") {
       if (
         plainText(nextHtml).trim() ||
@@ -1321,19 +1359,24 @@ export function planCommand(
       continue;
     }
     if (operation.op === "insert_component") {
-      const anchor = findBlock(nextHtml, operation.afterBlockId);
+      const anchorId =
+        insertionTails.get(operation.afterBlockId) ||
+        operation.afterBlockId;
+      const anchor = findBlock(nextHtml, anchorId);
       if (!anchor) {
         return failure(
           `Block ${operation.afterBlockId} is not part of this post.`,
         );
       }
+      const componentId = createBlockId();
       nextHtml =
         nextHtml.slice(0, anchor.end) +
         semanticComponentHtml(null, {
           ...operation,
-          blockId: createBlockId(),
+          blockId: componentId,
         }) +
         nextHtml.slice(anchor.end);
+      insertionTails.set(operation.afterBlockId, componentId);
       changedText = true;
       changedSections.push({
         kind: "component",
@@ -1581,6 +1624,7 @@ export function planCommand(
       operation.op === "replace_mind_map" ||
       operation.op === "expand_mind_map" ||
       operation.op === "insert_title" ||
+      operation.op === "insert_heading" ||
       operation.op === "insert_draft" ||
       (["insert_component", "replace_with_component"].includes(
         operation.op,

@@ -5615,6 +5615,33 @@ export function mount(root, options = {}) {
     },
   });
 
+  function htmlWithStableBlockIds() {
+    let transaction = editor.state.tr;
+    let changed = false;
+    editor.state.doc.forEach((node, offset) => {
+      if (
+        Object.prototype.hasOwnProperty.call(
+          node.type.attrs || {},
+          "blockId",
+        ) &&
+        !node.attrs.blockId
+      ) {
+        transaction = transaction.setNodeMarkup(
+          offset,
+          node.type,
+          { ...node.attrs, blockId: createBlockId() },
+        );
+        changed = true;
+      }
+    });
+    if (changed) {
+      transaction.setMeta("addToHistory", false);
+      transaction.setMeta("blockIdNormalization", true);
+      editor.view.dispatch(transaction);
+    }
+    return ensureBlockIdsInHtml(editor.getHTML());
+  }
+
   function updatePageTemplateImages(media, preferredSlot = -1) {
     let target = null;
     editor.state.doc.descendants((node, position) => {
@@ -5863,7 +5890,7 @@ export function mount(root, options = {}) {
       return inserted;
     },
     getHtml() {
-      return ensureBlockIdsInHtml(editor.getHTML());
+      return htmlWithStableBlockIds();
     },
     getMarkdown() {
       return htmlToMarkdown(expandSnippetHtml(editor.getHTML()));
@@ -6735,7 +6762,7 @@ export function mount(root, options = {}) {
     },
   };
   const aiCommand = createAiCommandController({
-    getHtml: () => ensureBlockIdsInHtml(editor.getHTML()),
+    getHtml: () => htmlWithStableBlockIds(),
     setHtml: (html) => {
       editor.commands.setContent(
         ensureBlockIdsInHtml(sanitizeHtml(html)),
@@ -6758,7 +6785,7 @@ export function mount(root, options = {}) {
     const blockNode = blockPosition === null
       ? null
       : editor.state.doc.nodeAt(blockPosition);
-    return buildAiSnapshot(ensureBlockIdsInHtml(editor.getHTML()), {
+    return buildAiSnapshot(htmlWithStableBlockIds(), {
       ...options,
       selection: selection.empty
         ? {

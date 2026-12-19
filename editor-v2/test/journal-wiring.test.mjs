@@ -2639,6 +2639,9 @@ test("offers one-step actions for every exposed Ying work tool", () => {
 test("adds review-only AI title, summary and draft actions", () => {
   assert.match(html, /id="editorV2AiSuggestions"/);
   assert.match(html, /function renderEditorV2AiSuggestions/);
+  assert.match(html, /function renderEditorV2AiSuggestions\(suggestions,target\)/);
+  assert.match(html, /ying-result-suggestions/);
+  assert.match(html, /hasInlineEditorChanges/);
   assert.match(html, /function applyEditorV2AiSuggestion/);
   assert.match(html, /data-ai-suggestion-action="copy"/);
   assert.match(html, /data-ai-suggestion-action="apply"/);
@@ -2661,10 +2664,23 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(html, /Shorten the selected text/);
   assert.match(html, /Translate the selected text/);
   assert.match(html, /Suggest one precise title/);
+  assert.match(html, /\["outline","Outline"\]/);
+  assert.match(html, /action==="outline"/);
+  assert.match(html, /component:"summary"/);
+  assert.match(html, /insert_heading/);
+  assert.match(yingAgentLoopSource, /insert_heading \{afterBlockId,text,level=2\|3\}/);
+  assert.match(yingAgentLoopSource, /component=lead\|summary\|contents/);
   assert.match(html, /window\.XiaoyingEditorV2\.suggestTags/);
   assert.match(html, /exclude:editorV2State\.tags/);
   assert.match(html, /function addYingEditorSuggestedTag\(/);
   assert.match(editorSource, /suggestTags/);
+});
+
+test("keeps editor block IDs stable across AI snapshots", () => {
+  assert.match(editorSource, /function htmlWithStableBlockIds\(\)/);
+  assert.match(editorSource, /blockIdNormalization/);
+  assert.match(editorSource, /getHtml: \(\) => htmlWithStableBlockIds\(\)/);
+  assert.match(editorSource, /buildAiSnapshot\(htmlWithStableBlockIds\(\)/);
 });
 
 test("keeps long suggestions compact until expanded", () => {

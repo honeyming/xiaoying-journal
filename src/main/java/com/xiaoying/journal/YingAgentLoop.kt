@@ -1128,6 +1128,10 @@ class YingAgentLoop(
             The staged editor plan must use this schema:
             {"version":1,"scope":"document|block|selection",
              "summary":"short description","operations":[...]}
+            Every operations entry must be an object whose operation name is
+            stored under the key "op", for example
+            {"op":"insert_heading","afterBlockId":"blk-...","text":"...","level":2}.
+            Use the exact "op" key rather than "type" or another alias.
             For content-to-template work, finish writing and content edits
             first. Apply a page template only when the user says the draft is
             ready or asks to use a template. The available page designs are
@@ -1196,8 +1200,13 @@ class YingAgentLoop(
               attachment ids. Use when the owner asks for Plain or to clear
               formatting.
             - set_block_type {blockId,type=paragraph|heading1|heading2|heading3|blockquote|bulletList|orderedList}
-            - set_component_role {blockId,role=lead|highlight|tip|steps|photo-pair|closing|empty}
-            - insert_component {afterBlockId,component=lead|highlight|tip|steps|callout|ornament|media-slot|closing,text?,items?}
+            - set_component_role {blockId,role=lead|summary|highlight|tip|steps|photo-pair|closing|empty}
+            - insert_component {afterBlockId,component=lead|summary|contents|highlight|tip|steps|callout|ornament|media-slot|closing,text?,items?}
+              Use summary for a grounded 1-2 sentence overview card, with text only.
+              Use contents with items for a compact table of contents; each item is
+              a short heading derived from real sections or paragraphs. Put it after
+              the title (or first body block), and never invent chapters or facts.
+              Other text components use text; steps uses items.
             - replace_with_component {blockId,component=lead|highlight|tip|steps|photo-pair|closing,text?,items?}
             - set_gallery_layout {blockId,layout=single|carousel|grid}
             - apply_gallery_item_polish {blockId,itemIndex,css}
@@ -1209,6 +1218,11 @@ class YingAgentLoop(
             - move_block {blockId,afterBlockId}
               preserve the block id and its inner content; the two ids must differ
             - insert_title {text}
+            - insert_heading {afterBlockId,text,level=2|3}
+              Insert a new editable section heading after an existing block from
+              editorSnapshot. Derive it from nearby body text without rewriting or
+              replacing the body. Use level 2 for main sections and level 3 only
+              for genuine subsections. Do not add a duplicate heading.
             - insert_draft {text}
             - replace_text {blockId,text,find?,from?,to?,allowFactChanges?}
               Prefer find for a local edit: find must be the exact literal
@@ -1244,6 +1258,8 @@ class YingAgentLoop(
               standalone map files, not for a map inside the current post.
             - suggest_title {text}
             - suggest_summary {text}
+              A review-only summary suggestion. If the owner asks to put a summary
+              or lead into the post itself, use insert_component summary instead.
             - suggest_draft {text}
             Use only block ids from the editor snapshot. Preserve names, dates,
             numbers, locations and quoted speech unless the user explicitly
