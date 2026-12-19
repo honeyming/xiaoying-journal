@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2 - 2026-12-20
+
+- Schedule the background sync job immediately after an `AI off` toggle is
+  queued, so the per-note access change no longer waits for the next periodic
+  sync or an app restart before it is uploaded when a sync server is configured.
+
 ## 0.3.1 - 2026-12-19
 
 - Move `PO` to the end of the Write dock so the compact order is
