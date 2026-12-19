@@ -11,12 +11,53 @@ const browser = {};
 runInNewContext(source, { window: browser });
 const fused = browser.XiaoyingFusedTemplate;
 
-test("blank template contains only editor-only prompts", () => {
+test("blank template opens as a rich subtractable Sakura Fusion showcase", () => {
   const html = fused.blankHtml({ title: "", date: "2026.12.12" });
   assert.match(html, /data-fused-block="title"/);
-  assert.match(html, /data-editor-placeholder="true"/);
+  assert.match(html, /data-fused-role="contents"/);
+  assert.match(html, /data-fused-role="stats"/);
+  assert.match(html, /data-fused-dropcap="true"/);
+  assert.match(html, /data-media-preset="polaroids"/);
+  assert.match(html, /data-media-preset="collage"/);
+  assert.match(html, /data-fused-role="quote"/);
+  assert.match(html, /data-fused-role="brace-note"/);
+  assert.match(html, /data-fused-role="thumb-note"/);
+  assert.match(html, /data-fused-role="dashed-frame"/);
+  assert.match(html, /data-fused-role="arrow-note"/);
+  assert.match(html, /data-fused-role="dialogue"/);
+  assert.match(html, /data-fused-role="timeline"/);
+  assert.match(html, /data-fused-role="route"/);
+  assert.match(html, /data-fused-role="details"/);
+  assert.match(html, /data-fused-role="callout"/);
+  assert.match(html, /data-fused-role="ornament"/);
+  assert.match(html, /class="sakura-divider"/);
+  assert.match(html, /class="xy-fused-placeholder"/);
+  assert.equal((html.match(/data-fused-block=/g) || []).length, 17);
   assert.doesNotMatch(html, /写下今天的标题/);
   assert.doesNotMatch(html, /向东，沿湖慢行/);
+});
+
+test("empty adaptation opens the rich showcase while real posts stay source-driven", () => {
+  const empty = fused.adapt("", {});
+  assert.equal((empty.match(/data-fused-block=/g) || []).length, 17);
+  assert.match(empty, /data-fused-role="timeline"/);
+
+  const real = fused.adapt(
+    "<h1>潮白河半日游</h1><p>风停了，去河边把冬天看了一遍。</p>",
+    {},
+  );
+  assert.match(real, /潮白河半日游/);
+  assert.doesNotMatch(real, /折多山|稻城|红灯牌收音机/);
+});
+
+test("reapplying Sakura Fusion preserves existing rich modules", () => {
+  const rich = fused.blankHtml({});
+  const kept = fused.adapt(rich, {});
+  assert.equal((kept.match(/data-fused-block=/g) || []).length, 17);
+  assert.match(kept, /data-fused-role="stats"/);
+  assert.match(kept, /data-fused-role="timeline"/);
+  assert.match(kept, /data-fused-role="dialogue"/);
+  assert.match(kept, /data-fused-role="route"/);
 });
 
 test("adapts only source facts and removes date/signature/footer boilerplate", () => {
@@ -130,10 +171,15 @@ test("supports all narrative layouts", () => {
   );
 });
 
-test("strips every editor-only placeholder before save", () => {
+test("keeps the rich showcase clean and strips editor-only prompts before save", () => {
   const blank = fused.blankHtml({});
-  assert.match(blank, /data-editor-placeholder="true"/);
-  assert.doesNotMatch(fused.stripEditorOnly(blank), /data-editor-placeholder/);
+  assert.doesNotMatch(blank, /data-editor-placeholder/);
+  const withPrompt =
+    '<div data-editor-placeholder="true"><p>Prompt only</p></div>' +
+    '<div data-fused-block="body-1"><p>Keep this</p></div>';
+  const clean = fused.stripEditorOnly(withPrompt);
+  assert.doesNotMatch(clean, /Prompt only|data-editor-placeholder/);
+  assert.match(clean, /Keep this/);
 });
 
 test("ends fused posts with the three-sakura divider", () => {

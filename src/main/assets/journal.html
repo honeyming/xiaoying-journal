@@ -38527,7 +38527,7 @@
   };
   $("writeButton").onclick=function(){
     if(editorV2Enabled()){
-      openEditorV2(null,{openMa:true}).catch(function(error){
+      openEditorV2(null).catch(function(error){
         showToast(
           error&&error.message
             ?"Editor could not open: "+error.message
@@ -47684,6 +47684,7 @@
     renderNoteCanvasTheme();
     renderNoteCanvasChangeLayer();
     $("noteCanvas").hidden=false;
+    if(openOptions.tools===true)setPostStudioPanelOpen(true);
     setNoteCanvasViewMode();
     $("noteCanvasPreview").onload=bindNoteCanvasPreviewEditing;
     scheduleNoteCanvasPreview();
@@ -48454,6 +48455,7 @@
   $("editorV2Tools").onclick=function(){
     openNoteCanvas({
       pageEdit:true,
+      tools:true,
       preserveBlank:true
     }).catch(function(error){
       showToast(
