@@ -1059,7 +1059,7 @@ test("contains the compact primary editor actions", () => {
   assert.match(html, /id="editorV2Html"/);
   assert.match(
     html,
-    /editor-v2-ying-mark[\s\S]*>MA<[\s\S]*>PO<[\s\S]*>ME<[\s\S]*>MD<[\s\S]*>MP<[\s\S]*>PB</,
+    /editor-v2-ying-mark[\s\S]*>MA<[\s\S]*>ME<[\s\S]*>MD<[\s\S]*>MP<[\s\S]*>PO<[\s\S]*>PB</,
   );
   assert.match(
     html,
@@ -1477,7 +1477,7 @@ test("keeps Ying and MA as separate dock entries", () => {
   );
   assert.match(
     html,
-    /id="editorV2Insert"[\s\S]*id="editorV2Ying"[\s\S]*id="editorV2Polish"[^>]*>MA<[\s\S]*id="editorV2Tools"[^>]*>PO<[\s\S]*id="editorV2Media"[^>]*>ME<[\s\S]*id="editorV2Markdown"[^>]*>MD<[\s\S]*id="editorV2MindMap"[^>]*>MP<[\s\S]*id="editorV2Export"[^>]*>PB</,
+    /id="editorV2Insert"[\s\S]*id="editorV2Ying"[\s\S]*id="editorV2Polish"[^>]*>MA<[\s\S]*id="editorV2Media"[^>]*>ME<[\s\S]*id="editorV2Markdown"[^>]*>MD<[\s\S]*id="editorV2MindMap"[^>]*>MP<[\s\S]*id="editorV2Tools"[^>]*>PO<[\s\S]*id="editorV2Export"[^>]*>PB</,
   );
   assert.doesNotMatch(html, /data-editor-ai-mode=/);
   assert.doesNotMatch(html, /data-polish-panel=/);
@@ -4275,7 +4275,7 @@ test("opens MA Tools explicitly and returns to the Write editor", () => {
   );
   assert.match(
     html,
-    /id="editorV2Ying"[\s\S]*?id="editorV2Polish"[\s\S]*?id="editorV2Tools"[\s\S]*?id="editorV2Media"[\s\S]*?id="editorV2Markdown"[\s\S]*?id="editorV2MindMap"[\s\S]*?id="editorV2Export"/,
+    /id="editorV2Ying"[\s\S]*?id="editorV2Polish"[\s\S]*?id="editorV2Media"[\s\S]*?id="editorV2Markdown"[\s\S]*?id="editorV2MindMap"[\s\S]*?id="editorV2Tools"[\s\S]*?id="editorV2Export"/,
   );
   const toolsStart = html.indexOf('$("editorV2Tools").onclick=function(){');
   const toolsEnd = html.indexOf('$("editorV2Html").onclick', toolsStart);
