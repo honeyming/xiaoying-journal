@@ -4423,6 +4423,17 @@ test("updates Sakura Fusion v2 light and dark theme attributes", () => {
   );
 });
 
+test("keeps v2 endings compact and removes anything after the last divider", () => {
+  assert.match(
+    html,
+    /html\[data-card-style\] \.entry\.has-page-template\{\s*margin-bottom:1px!important;padding-bottom:0!important/,
+  );
+  assert.match(
+    html,
+    /var lastV2Divider=v2Dividers\[v2Dividers\.length-1\];[\s\S]*?lastV2Divider\.nextSibling[\s\S]*?following\.remove\(\)/,
+  );
+});
+
 test("uses one visible MA surface", () => {
   assert.match(html, /aria-label="MA"/);
   assert.match(html, /<strong>MA<\/strong>/);
