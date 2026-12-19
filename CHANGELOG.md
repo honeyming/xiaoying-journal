@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 - 2026-12-19
+
+- Move `PO` to the end of the Write dock so the compact order is
+  `Y / MA / ME / MD / MP / PO / PB`; PO now sits immediately before PB while
+  keeping the same Beautify and Style panel.
+
 ## 0.3.0 - 2026-12-19
 
 - Add a per-note `AI off` boundary that excludes the note and its media, voice
