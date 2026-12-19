@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.3 - 2026-12-20
+
+- Simplify the Write top bar to Close, Undo, More, Preview, Save and Send:
+  keep Find & replace and Share inside More, prevent Preview from being
+  squeezed on 360dp phones, soften the empty placeholder, and keep only Send
+  as the filled primary action without renaming Save.
+- Turn ME into a dedicated media-only surface with Photo and Video types,
+  selection-only layout choices, and one explicit `Add photos` / `Add video`
+  confirmation that opens the system picker. Editing an existing media block
+  switches the action to `Apply layout`.
+- Fit the collapsed PO panel to its content with no blank area below Style and
+  reduce the extra bottom writing room from 120px to 56px plus the safe area.
+
 ## 0.3.2 - 2026-12-20
 
 - Schedule the background sync job immediately after an `AI off` toggle is
