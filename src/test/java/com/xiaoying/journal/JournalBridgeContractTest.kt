@@ -46,4 +46,23 @@ class JournalBridgeContractTest {
             assertTrue("Missing bridge method: $name", name in methods)
         }
     }
+
+    @Test
+    fun aiAccessToggleSchedulesOutboxSyncImmediately() {
+        val source = File(
+            "src/main/java/com/xiaoying/journal/" +
+                "JournalMainActivity.kt",
+        ).readText()
+        val start = source.indexOf("private fun setJournalEntryAiExcluded(")
+        val end = source.indexOf("private fun setJournalEntryCover(", start)
+        assertTrue("AI access handler should exist.", start >= 0 && end > start)
+        val handler = source.substring(start, end)
+        val queue = handler.indexOf("outbox.queueAiExcluded(")
+        val schedule = handler.indexOf("JournalSyncJobService.schedule(this)")
+        assertTrue("AI access changes should queue an outbox update.", queue >= 0)
+        assertTrue(
+            "AI access changes should schedule sync after queueing.",
+            schedule > queue,
+        )
+    }
 }

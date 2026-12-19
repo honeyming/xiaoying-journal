@@ -6718,6 +6718,7 @@ class JournalMainActivity : FragmentActivity() {
                         existing.optString("markdown_revision"),
                     )
                 }
+                JournalSyncJobService.schedule(this)
                 val evidenceIds = listOf(entryId, clientEntryId)
                     .map(String::trim)
                     .filter(String::isNotBlank)
