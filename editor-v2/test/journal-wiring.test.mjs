@@ -4499,7 +4499,11 @@ test("keeps the flat compact MA chooser above the editor and cleans it up", () =
   );
   assert.match(
     html,
-    /\.ma-template-grid \.post-studio-template-card:last-child\{\s*grid-column:1\/-1/,
+    /\.ma-template-grid>\.post-studio-template-grid\{display:contents\}/,
+  );
+  assert.match(
+    html,
+    /\.ma-template-grid \.post-studio-template-card:last-child:nth-child\(odd\)\{\s*grid-column:1\/-1/,
   );
   assert.match(
     html,
