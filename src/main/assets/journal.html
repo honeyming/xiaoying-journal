@@ -41780,12 +41780,27 @@
     ).map(function(node){
       return String(node.getAttribute("data-attachment-id")||"");
     }).filter(Boolean);
+    var stableIds=Array.from(
+      parsed.querySelectorAll("[data-block-id],[data-fused-block]")
+    ).map(function(node){
+      return String(
+        node.getAttribute("data-block-id")||
+        node.getAttribute("data-fused-block")||""
+      );
+    }).filter(Boolean);
+    var seen={};
+    var duplicateNodeIds=[];
+    stableIds.forEach(function(id){
+      seen[id]=(seen[id]||0)+1;
+      if(seen[id]===2)duplicateNodeIds.push(id);
+    });
     return {
       templateRoots:parsed.querySelectorAll(
         ".xy-littleh-page,.xy-fused-page,[data-fusion-v2-page]"
       ).length,
       mediaCount:parsed.querySelectorAll("img,video,audio").length,
-      attachmentIds:attachmentIds
+      attachmentIds:attachmentIds,
+      duplicateNodeIds:duplicateNodeIds
     };
   }
   function editorV2AiSnapshotStillCurrent(expected,current){
@@ -41807,28 +41822,63 @@
   function verifyEditorV2AppliedIntegrity(beforeSource,afterSource,options){
     var before=editorV2VisualIntegrity(beforeSource);
     var after=editorV2VisualIntegrity(afterSource);
-    var afterIds=new Set(after.attachmentIds);
-    var missingAttachments=before.attachmentIds.filter(function(id){
-      return !afterIds.has(id);
+    function counts(values){
+      var result={};
+      values.forEach(function(value){
+        result[value]=(result[value]||0)+1;
+      });
+      return result;
+    }
+    var beforeMedia=counts(before.attachmentIds);
+    var afterMedia=counts(after.attachmentIds);
+    var missingAttachments=Object.keys(beforeMedia).filter(function(id){
+      return (afterMedia[id]||0)<beforeMedia[id];
+    });
+    var duplicatedAttachments=Object.keys(afterMedia).filter(function(id){
+      return afterMedia[id]>(beforeMedia[id]||0);
     });
     var lostTemplate=!(
       options&&options.allowRemoveTemplate===true
     )&&before.templateRoots>0&&after.templateRoots===0;
+    var duplicatedTemplateRoots=after.templateRoots>
+      Math.max(1,before.templateRoots);
+    var duplicatedNodeIds=after.duplicateNodeIds.filter(function(id){
+      return before.duplicateNodeIds.indexOf(id)<0;
+    });
     var lostMedia=after.mediaCount<before.mediaCount;
     return {
-      ok:!lostTemplate&&!lostMedia&&!missingAttachments.length,
+      ok:!lostTemplate&&
+        !duplicatedTemplateRoots&&
+        !lostMedia&&
+        !missingAttachments.length&&
+        !duplicatedAttachments.length&&
+        !duplicatedNodeIds.length,
       lostTemplate:lostTemplate,
+      duplicatedTemplateRoots:duplicatedTemplateRoots,
       lostMedia:lostMedia,
       missingAttachments:missingAttachments,
+      duplicatedAttachments:duplicatedAttachments,
+      duplicatedNodeIds:duplicatedNodeIds,
       mediaCount:after.mediaCount,
       templateRoots:after.templateRoots
     };
   }
   function editorV2IntegrityError(integrity){
     if(integrity.lostTemplate)return "Template structure would be lost.";
+    if(integrity.duplicatedTemplateRoots){
+      return "Template structure would be wrapped twice.";
+    }
     if(integrity.missingAttachments.length){
       return "Attachments would be lost: "+
         integrity.missingAttachments.slice(0,3).join(", ");
+    }
+    if(integrity.duplicatedAttachments.length){
+      return "Media would be duplicated: "+
+        integrity.duplicatedAttachments.slice(0,3).join(", ");
+    }
+    if(integrity.duplicatedNodeIds.length){
+      return "Block IDs would be duplicated: "+
+        integrity.duplicatedNodeIds.slice(0,3).join(", ");
     }
     if(integrity.lostMedia)return "Post media would be removed.";
     return "The edit did not preserve the post structure.";
@@ -41849,6 +41899,11 @@
       var planned=editorV2PageAiPreviewData;
       var next=String(planned.nextHtml||"");
       var templateId=String(planned.nextPageTemplateId||"");
+      var nextTemplateId=noteCanvasState.templateId;
+      var nextStyleId=noteCanvasState.styleId;
+      var nextStyleValue=$("noteCanvasStyle").value;
+      var nextThemeId=editorV2State.themeId;
+      var nextThemeCss=editorV2State.themeCss;
       if(
         !templateId&&
         noteCanvasIsPageSource(
@@ -41893,14 +41948,14 @@
               planned.nextPageColorMode==="dark"?"dark":"light"
             );
             next=arranged;
-            noteCanvasState.templateId=templateId;
-            noteCanvasState.styleId=String(
-              template.pageStyleId||noteCanvasState.styleId||""
+            nextTemplateId=templateId;
+            nextStyleId=String(
+              template.pageStyleId||nextStyleId||""
             );
             if(template.pageStyleId){
-              $("noteCanvasStyle").value=template.pageStyleId;
-              editorV2State.themeId=template.pageStyleId;
-              editorV2State.themeCss=
+              nextStyleValue=template.pageStyleId;
+              nextThemeId=template.pageStyleId;
+              nextThemeCss=
                 window.XiaoyingHtmlTemplate.pageCssForStyle(
                   template.pageStyleId
                 );
@@ -41916,8 +41971,8 @@
           :"";
         if(plain){
           next=plain;
-          noteCanvasState.templateId="";
-          noteCanvasState.styleId="editorial";
+          nextTemplateId="";
+          nextStyleId="editorial";
         }
       }
       var integrity=verifyEditorV2AppliedIntegrity(
@@ -41931,6 +41986,11 @@
         $("editorV2AiStatus").textContent="Preview blocked";
         return;
       }
+      noteCanvasState.templateId=nextTemplateId;
+      noteCanvasState.styleId=nextStyleId;
+      $("noteCanvasStyle").value=nextStyleValue;
+      editorV2State.themeId=nextThemeId;
+      editorV2State.themeCss=nextThemeCss;
       $("noteCanvasSource").value=next;
       noteCanvasState.pageTheme=noteCanvasPageTheme(next);
       noteCanvasState.selectionStart=0;

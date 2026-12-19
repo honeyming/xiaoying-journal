@@ -3884,6 +3884,20 @@ test("labels the plan source and verifies structure after apply", () => {
   assert.match(html, /missingAttachments/);
   assert.match(html, /lostTemplate/);
   assert.match(html, /lostMedia/);
+  assert.match(html, /duplicatedTemplateRoots/);
+  assert.match(html, /duplicatedAttachments/);
+  assert.match(html, /duplicatedNodeIds/);
+  assert.match(html, /Template structure would be wrapped twice\./);
+  assert.match(html, /Media would be duplicated:/);
+  assert.match(html, /Block IDs would be duplicated:/);
+  assert.match(
+    html,
+    /var nextTemplateId=noteCanvasState\.templateId;[\s\S]*?var nextThemeCss=editorV2State\.themeCss;/,
+  );
+  assert.match(
+    html,
+    /if\(!integrity\.ok\)\{[\s\S]*?Preview blocked[\s\S]*?return;\s*\}\s*noteCanvasState\.templateId=nextTemplateId;/,
+  );
   assert.match(
     html,
     /if\(!integrity\.ok\)\{[\s\S]*?undoLastAiCommand\(\)[\s\S]*?rolled back/,
