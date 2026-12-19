@@ -3225,12 +3225,12 @@
       border-top:1.4px dashed color-mix(in srgb,var(--pink) 42%,var(--line))
     }
     .mood-trail-day{
-      display:grid;grid-template-columns:62px minmax(0,1fr);
-      align-items:center;gap:4px
+      display:block;min-width:0
     }
     .mood-trail-day + .mood-trail-day{margin-top:2px}
     .mood-trail-day-label{
-      display:grid;gap:1px;min-width:0;padding-left:3px
+      display:flex;align-items:baseline;gap:5px;min-width:0;
+      padding:0 3px 1px
     }
     .mood-trail-day-label strong{
       overflow:hidden;color:var(--text);font-size:11.5px;font-weight:680;
@@ -3425,11 +3425,16 @@
     }
     .mood-pin-note-text{
       position:relative;z-index:1;display:block;box-sizing:border-box;
-      width:100%;height:32px;padding:0 15px;overflow:hidden;
+      width:100%;height:100%;padding:0 15px;overflow:hidden;
       color:var(--petal-ink,#8e4d61);text-align:center;
       white-space:nowrap;text-overflow:ellipsis;
       font-family:"Xiaoying Cute","Xiaoying Sans",sans-serif;
       font-size:12px;font-weight:400;line-height:32px;letter-spacing:.04em
+    }
+    .mood-pin-note.is-multiline .mood-pin-note-text{
+      display:flex;align-items:center;justify-content:center;
+      padding:6px 16px;line-height:15px;white-space:normal;
+      overflow-wrap:anywhere;text-overflow:clip
     }
     .mood-pin-note:active{opacity:.94}
     .mood-note-entry{margin-top:5px}
@@ -27818,7 +27823,9 @@
     var time=String(item.local_time||item.localTime||"");
     var pressed=String(moodPanelState.highlightId||"")===id;
     var label="Highlight check-in"+(time?" at "+time:"")+" · "+note;
-    return '<button class="mood-pin-note mood-trail-note" type="button" '+
+    var multiline=layout.lines>1?" is-multiline":"";
+    return '<button class="mood-pin-note mood-trail-note'+multiline+
+      '" type="button" '+
       'data-mood-trail-id="'+escapeHtml(id)+'" data-tone="'+tone+'" '+
       'aria-pressed="'+(pressed?"true":"false")+'" aria-label="'+
       escapeHtml(label)+'" style="width:'+layout.width+'px;height:'+
@@ -27848,6 +27855,31 @@
     return markup;
   }
 
+  function moodRevealTrailSelection(host){
+    var id=String(moodPanelState.highlightId||"");
+    if(!host||!id)return;
+    var button=null;
+    Array.prototype.forEach.call(
+      host.querySelectorAll("[data-mood-trail-id]"),
+      function(node){
+        if(String(node.getAttribute("data-mood-trail-id")||"")===id){
+          button=node;
+        }
+      }
+    );
+    if(!button)return;
+    var scroller=button.closest(".mood-trail-scroll");
+    if(!scroller)return;
+    var scrollerRect=scroller.getBoundingClientRect();
+    var buttonRect=button.getBoundingClientRect();
+    if(!scrollerRect.width||!buttonRect.width)return;
+    var target=scroller.scrollLeft+
+      (buttonRect.left+buttonRect.width/2)-
+      (scrollerRect.left+scrollerRect.width/2);
+    var max=Math.max(0,scroller.scrollWidth-scroller.clientWidth);
+    scroller.scrollLeft=Math.max(0,Math.min(max,target));
+  }
+
   function moodRenderNoteTrail(model,mode){
     var host=$("moodTrail");
     if(!host)return;
@@ -27858,10 +27890,10 @@
       return;
     }
     var viewport=Math.max(320,Number(window.innerWidth)||360);
+    var trailMax=Math.max(156,Math.min(336,viewport-64));
     var samples=[];
     var markup="";
     if(mode==="trend"){
-      var trendMax=Math.max(128,Math.min(212,viewport-154));
       (model&&model.lanes||[]).forEach(function(lane){
         var notes=(lane.points||[]).filter(function(point){
           var note=moodTrailNoteText(point);
@@ -27878,7 +27910,7 @@
             escapeHtml(dayLabel)+'</strong><span>'+
             escapeHtml(dateLabel)+'</span></div>'+
           '<div class="mood-trail-scroll"><div class="mood-trail-track">'+
-            moodTrailTrack(notes,trendMax)+
+            moodTrailTrack(notes,trailMax)+
           '</div></div>'+
         '</div>';
       });
@@ -27891,13 +27923,12 @@
       host.innerHTML=markup;
       host.hidden=false;
     }else{
-      var todayMax=Math.max(136,Math.min(248,viewport-88));
       var events=(model&&model.events||[]).filter(function(item){
         var note=moodTrailNoteText(item);
         if(note)samples.push(note);
         return !!note;
       });
-      var track=moodTrailTrack(events,todayMax);
+      var track=moodTrailTrack(events,trailMax);
       if(!track){
         host.hidden=true;
         host.innerHTML="";
@@ -27910,6 +27941,9 @@
         '</div></div>';
       host.hidden=false;
     }
+    requestAnimationFrame(function(){
+      moodRevealTrailSelection(host);
+    });
     if(samples.length)moodWarmPetalFont(samples.join(" "));
   }
 
@@ -27988,6 +28022,7 @@
     });
     var width=petalLayout.width;
     var height=petalLayout.height;
+    bubble.classList.toggle("is-multiline",petalLayout.lines>1);
     bubble.dataset.tone=moodToneForItem(pinItem);
     $("moodPinNoteText").textContent=note;
     bubble.setAttribute(

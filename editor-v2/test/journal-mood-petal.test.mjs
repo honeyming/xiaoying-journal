@@ -51,8 +51,25 @@ test("clamps oversized legacy notes without changing the petal rhythm", () => {
     maxWidth: 146,
   });
   assert.equal(layout.width, 146);
+  assert.equal(layout.height, 32);
+  assert.equal(layout.lines, 1);
   assert.equal(layout.lobes, 7);
   assert.equal(petal.geometry(146, 32), petal.geometry(146, 32));
+});
+
+test("wraps long English notes into a taller petal instead of truncating them", () => {
+  const short = petal.layout("grateful", { maxWidth: 132 });
+  assert.equal(short.lines, 1);
+  assert.equal(short.height, 32);
+  const long = petal.layout(
+    "grateful but a little tired and still hopeful about tomorrow",
+    { maxWidth: 132 },
+  );
+  assert.equal(long.width, 132);
+  assert.ok(long.lines > 1);
+  assert.ok(long.height > 32);
+  assert.equal((long.outer.match(/ C /g) || []).length, 72);
+  assert.doesNotMatch(long.outer, /NaN|undefined|Infinity/);
 });
 
 test("limits Chinese notes to eight characters but keeps English phrases", () => {
