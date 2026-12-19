@@ -1059,7 +1059,7 @@ test("contains the compact primary editor actions", () => {
   assert.match(html, /id="editorV2Html"/);
   assert.match(
     html,
-    /editor-v2-ying-mark[\s\S]*MD[\s\S]*Polish[\s\S]*Publish/,
+    /editor-v2-ying-mark[\s\S]*>MA<[\s\S]*>PO<[\s\S]*>ME<[\s\S]*>MD<[\s\S]*>MP<[\s\S]*>PB</,
   );
   assert.match(
     html,
@@ -1477,7 +1477,7 @@ test("keeps Ying and MA as separate dock entries", () => {
   );
   assert.match(
     html,
-    /id="editorV2Insert"[\s\S]*id="editorV2Ying"[\s\S]*id="editorV2Polish"[^>]*>MA<[\s\S]*id="editorV2Markdown"[^>]*>MD<[\s\S]*id="editorV2MindMap"[^>]*>MP<[\s\S]*id="editorV2Export"/,
+    /id="editorV2Insert"[\s\S]*id="editorV2Ying"[\s\S]*id="editorV2Polish"[^>]*>MA<[\s\S]*id="editorV2Tools"[^>]*>PO<[\s\S]*id="editorV2Media"[^>]*>ME<[\s\S]*id="editorV2Markdown"[^>]*>MD<[\s\S]*id="editorV2MindMap"[^>]*>MP<[\s\S]*id="editorV2Export"[^>]*>PB</,
   );
   assert.doesNotMatch(html, /data-editor-ai-mode=/);
   assert.doesNotMatch(html, /data-polish-panel=/);
@@ -2291,7 +2291,7 @@ test("keeps the full article template available as a post style", () => {
 });
 
 test("exports the current Write document as HTML or Markdown", () => {
-  assert.match(html, /id="editorV2Export"[^>]*>Publish</);
+  assert.match(html, /id="editorV2Export"[^>]*>PB</);
   assert.match(html, /id="editorV2ExportSheet"/);
   assert.match(html, /id="journalCopyRichText"/);
   assert.match(html, /id="editorV2ExportHtml"/);
@@ -4260,7 +4260,10 @@ test("opens existing posts in MA while Write keeps the full editor dock", () => 
 });
 
 test("opens MA Tools explicitly and returns to the Write editor", () => {
-  assert.match(html, /id="editorV2Tools"[\s\S]*?Open MA tools/);
+  assert.match(
+    html,
+    /id="editorV2Tools"[^>]*aria-label="Open PO tools">PO</,
+  );
   assert.match(
     html,
     /\$\("editorV2Tools"\)\.onclick=function\(\)\{[\s\S]*?pageEdit:true,[\s\S]*?tools:true,[\s\S]*?preserveBlank:true/,
@@ -4272,11 +4275,32 @@ test("opens MA Tools explicitly and returns to the Write editor", () => {
   );
   assert.match(
     html,
-    /id="editorV2Ying"[\s\S]*?id="editorV2Polish"[\s\S]*?id="editorV2Tools"[\s\S]*?id="editorV2Markdown"[\s\S]*?id="editorV2MindMap"[\s\S]*?id="editorV2Export"/,
+    /id="editorV2Ying"[\s\S]*?id="editorV2Polish"[\s\S]*?id="editorV2Tools"[\s\S]*?id="editorV2Media"[\s\S]*?id="editorV2Markdown"[\s\S]*?id="editorV2MindMap"[\s\S]*?id="editorV2Export"/,
   );
   const toolsStart = html.indexOf('$("editorV2Tools").onclick=function(){');
   const toolsEnd = html.indexOf('$("editorV2Html").onclick', toolsStart);
   assert.doesNotMatch(html.slice(toolsStart, toolsEnd), /primary:true/);
+});
+
+test("opens Media directly from ME and keeps it out of the PO panel", () => {
+  assert.match(
+    html,
+    /id="editorV2Media"[^>]*aria-label="Insert photos and video">ME</,
+  );
+  assert.match(
+    html,
+    /\$\("editorV2Media"\)\.onclick=function\(\)\{[\s\S]*?pageEdit:true,[\s\S]*?tools:true,[\s\S]*?media:true,[\s\S]*?preserveBlank:true/,
+  );
+  assert.match(
+    html,
+    /if\(openOptions\.media===true\)postStudioSetTool\("media"\)/,
+  );
+  assert.doesNotMatch(html, /data-studio-tool="media"/);
+  assert.match(html, /id="postStudioMediaTray"/);
+  assert.match(
+    html,
+    /\.editor-v2-dock\{[\s\S]*?grid-template-columns:repeat\(7,minmax\(0,1fr\)\)/,
+  );
 });
 
 test("sends and closes an existing template post in one action", () => {
@@ -4440,9 +4464,11 @@ test("uses one visible MA surface", () => {
   assert.match(html, /id="postStudioPanel"/);
   assert.match(html, /id="postStudioPanelToggle"/);
   assert.match(html, /id="postStudioPanelBody"[^>]*hidden/);
-  for (const tool of ["beauty", "media", "style"]) {
+  for (const tool of ["beauty", "style"]) {
     assert.match(html, new RegExp(`data-studio-tool="${tool}"`));
   }
+  assert.doesNotMatch(html, /data-studio-tool="media"/);
+  assert.match(html, /id="postStudioMediaTray"/);
   assert.doesNotMatch(html, /data-studio-tool="element"/);
   assert.doesNotMatch(html, /data-studio-tool="layout"/);
   assert.match(html, /id="editorV2Polish"[^>]*>MA</);
@@ -4991,10 +5017,17 @@ test("Style combines insertion and selected-text transforms", () => {
   );
 });
 
-test("keeps MA tools compact and places Media below Style", () => {
+test("keeps PO tools compact after lifting Media to ME", () => {
+  assert.ok(html.indexOf('data-studio-tool="beauty"') >= 0);
   assert.ok(
-    html.indexOf('data-studio-tool="style"') <
-      html.indexOf('data-studio-tool="media"'),
+    html.indexOf('data-studio-tool="style"') >
+      html.indexOf('data-studio-tool="beauty"'),
+  );
+  assert.equal(html.indexOf('data-studio-tool="media"'), -1);
+  const panelBody = html.indexOf('id="postStudioPanelBody"');
+  assert.ok(
+    html.indexOf('id="postStudioMediaTray"', panelBody) <
+      html.indexOf('data-studio-tool="beauty"', panelBody),
   );
   assert.match(
     html,
@@ -6048,7 +6081,7 @@ test("inserts embedded mind maps from the rich editor block library", () => {
   assert.match(html, /\$\("editorV2MindMap"\)\.onclick=async function\(\)/);
   assert.match(
     html,
-    /grid-template-columns:repeat\(auto-fit,minmax\(54px,1fr\)\)/,
+    /grid-template-columns:repeat\(7,minmax\(0,1fr\)\)/,
   );
   assert.match(
     html,
@@ -7798,12 +7831,13 @@ test("renders legacy gallery directives instead of exposing them as text", () =>
 
 test("keeps Template out of MA Tools because bottom MA owns template choice", () => {
   const beauty = html.indexOf('data-studio-tool="beauty"');
-  const media = html.indexOf('data-studio-tool="media"');
   const style = html.indexOf('data-studio-tool="style"');
   const template = html.indexOf('data-studio-tool="template"');
-  assert.ok(beauty >= 0 && style > beauty && media > style);
+  assert.ok(beauty >= 0 && style > beauty);
+  assert.equal(html.indexOf('data-studio-tool="media"'), -1);
   assert.equal(template, -1);
   assert.match(html, /id="postStudioTemplateTray"/);
+  assert.match(html, /id="postStudioMediaTray"/);
 });
 
 test("renders saved gallery videos as playable videos instead of images", () => {
