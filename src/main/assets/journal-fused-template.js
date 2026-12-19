@@ -186,6 +186,20 @@
     "font-family:'Noto Sans SC',system-ui,sans-serif;font-size:10px;",
     "line-height:1.4;color:#8c817c;margin:-3px 0 8px;",
     "}",
+    ".xy-fused-page .xy-fused-placeholder{",
+    "display:grid;place-items:center;min-height:72px;background:#f8f4f1;",
+    "color:#9b6a76;font-size:26px;line-height:1;",
+    "}",
+    ".xy-fused-page [data-media-preset='polaroids'] .xy-fused-placeholder{",
+    "width:100%;aspect-ratio:1;min-height:0;border-radius:3px;",
+    "}",
+    ".xy-fused-page [data-media-preset='polaroids'] figcaption{",
+    "font-family:'Noto Sans SC',system-ui,sans-serif;font-size:9px;",
+    "line-height:1.35;color:#6f6460;margin-top:4px;text-align:center;",
+    "}",
+    ".xy-fused-page [data-media-preset='collage'] .xy-fused-placeholder{",
+    "min-height:76px;border-radius:6px;",
+    "}",
     ".xy-fused-page [data-fused-role='quote']{",
     "display:grid;grid-template-columns:32px 1fr;gap:6px;align-items:start;",
     "padding:8px 10px;background:var(--fj-accent-soft);border-radius:9px;",
@@ -225,6 +239,9 @@
     "width:58px;height:58px;object-fit:cover;border-radius:6px;overflow:hidden;",
     "}",
     ".xy-fused-page [data-fused-role='thumb-note'] p{margin:0;}",
+    ".xy-fused-page [data-fused-role='thumb-note']>[data-media-item]{",
+    "display:grid;place-items:center;background:#f5eeeb;color:#9b6a76;font-size:26px;",
+    "}",
     ".xy-fused-page [data-fused-role='dialogue']{display:grid;gap:5px;}",
     ".xy-fused-page [data-speech]{",
     "display:grid;grid-template-columns:32px 1fr;gap:7px;align-items:start;",
@@ -244,6 +261,7 @@
     "padding:8px 10px;font-family:'Noto Sans SC',system-ui,sans-serif;",
     "font-size:11px;font-weight:700;color:#6a5d58;",
     "}",
+    ".xy-fused-page [data-fused-role='details']>div{padding:0 10px 9px;}",
     ".xy-fused-page [data-editor-only='true']{",
     "border:1px dashed #cebfc1;border-radius:9px;background:#fffaf9;",
     "min-height:58px;display:grid;place-items:center;color:#aa6877;",
@@ -258,6 +276,13 @@
     ".xy-fused-page [data-fused-role='stats']>*{",
     "padding:6px 4px;border-radius:8px;background:#f8f4f1;text-align:center;",
     "}",
+    ".xy-fused-page [data-fused-role='stats'] strong{",
+    "display:block;font-size:18px;line-height:1.15;color:var(--fj-accent);",
+    "}",
+    ".xy-fused-page [data-fused-role='stats'] span{",
+    "display:block;font-family:'Noto Sans SC',system-ui,sans-serif;",
+    "font-size:9px;line-height:1.3;color:var(--fj-ink-soft);margin-top:2px;",
+    "}",
     ".xy-fused-page [data-fused-role='timeline']{",
     "position:relative;margin-left:5px;padding-left:14px;",
     "}",
@@ -269,12 +294,18 @@
     "content:'';position:absolute;left:-14px;top:4px;width:5px;height:5px;",
     "border-radius:50%;border:1px solid var(--fj-accent);background:var(--fj-paper);",
     "}",
+    ".xy-fused-page [data-timeline-item] time,",
+    ".xy-fused-page [data-timeline-item] .xy-fused-timeline-time{",
+    "font-family:'Noto Sans SC',system-ui,sans-serif;font-size:9px;",
+    "font-weight:700;color:var(--fj-accent);margin-right:6px;",
+    "}",
     ".xy-fused-page [data-fused-role='callout']{",
     "padding:8px 9px;border-radius:8px;background:#f8f1ed;",
     "font-family:'Noto Sans SC',system-ui,sans-serif;font-size:11px;line-height:1.5;",
     "color:#6f5c57;",
     "}",
-    ".xy-fused-page [data-component-role='ornament']{",
+    ".xy-fused-page [data-component-role='ornament'],",
+    ".xy-fused-page [data-fused-role='ornament']{",
     "display:flex;justify-content:flex-end;margin:2px 0 6px;",
     "color:var(--fj-accent);opacity:.72;",
     "}",
@@ -375,27 +406,92 @@
     );
   }
 
-  function blankHtml(options) {
-    var title = plainText(options && options.title);
-    var titleNode = title
-      ? "<h1>" + escapeHtml(title) + "</h1>"
-      : '<h1 data-editor-placeholder="true">Title</h1>';
+  function starterHtml(options) {
+    var title = plainText(options && options.title) ||
+      "一路向西，再回一趟家";
     return [
       '<div class="xy-littleh-page xy-fused-page" data-fused-page="true" data-littleh-theme="light">',
       '<div class="wrap">',
       '<header data-fused-block="title" data-fused-role="title">',
-      titleNode,
-      '<p class="lead" data-fused-role="lead" data-editor-placeholder="true">Short introduction</p>',
+      "<h1>" + escapeHtml(title) + "</h1>",
+      '<p class="lead" data-fused-role="lead">六天，一千二百公里。从成都的雨，骑到折多山以西的晴天，再拐进那条三年没走过的巷子。</p>',
+      '<div data-fused-role="meta"><span>阴，12℃</span><span>6 天 5 夜</span><span>1,240 km</span><span>3 台车</span></div>',
       "</header>",
-      '<div data-fused-block="body-1" data-fused-role="body" data-editor-placeholder="true">',
-      "<p>Start writing here, or paste your post.</p>",
+      '<nav data-fused-block="contents" data-fused-role="contents"><b>Contents</b><ol>',
+      "<li>出城，雨没停</li><li>折多山，4298 米</li><li>箱子里的相册</li>",
+      "<li>和妈的一段对话</li><li>关于「留着」这件事</li><li>写给一年后的自己</li>",
+      "</ol></nav>",
+      '<div data-fused-block="stats-1" data-fused-role="stats">',
+      "<div><strong>6</strong><span>DAYS</span></div>",
+      "<div><strong>1240</strong><span>MILEAGE</span></div>",
+      "<div><strong>4298</strong><span>MAX ALT</span></div>",
       "</div>",
-      '<button type="button" data-editor-only="true" data-editor-placeholder="true" data-fused-block="media-slot-1">＋ Photo / video</button>',
-      '<button type="button" data-editor-only="true" data-editor-placeholder="true" data-fused-block="element-slot-1">＋ Element</button>',
+      '<div data-fused-block="body-1" data-fused-role="body" data-fused-dropcap="true">',
+      "<h2>DAY 01 · 出城，雨没停</h2>",
+      "<p>出发那天成都下着雨。三环外一个加油站，三台车，三件雨衣，谁也没说话。雨点打在头盔镜片上，很快糊成一片，只能看见前面车尾灯的一团红。</p>",
+      "<p>骑长途的人都懂那种感觉：真正出发的那一刻，心里其实是空的。不是兴奋，是把自己交出去之后的安静。</p>",
+      "</div>",
+      '<div data-fused-block="media-1" data-media-preset="polaroids">',
+      '<figure><div class="xy-fused-placeholder">🌧</div><figcaption>出发那天，成都下雨</figcaption></figure>',
+      '<figure><div class="xy-fused-placeholder">⛰</div><figcaption>二郎山隧道出口</figcaption></figure>',
+      '<figure><div class="xy-fused-placeholder">🍜</div><figcaption>泸定的午饭</figcaption></figure>',
+      "</div>",
+      '<blockquote data-fused-block="quote-1" data-fused-role="quote">',
+      '<span aria-hidden="true">“</span><p>高原上最不缺的就是光。缺的是能停下来，好好看一眼的时间。</p>',
+      "</blockquote>",
+      '<div data-fused-block="brace-1" data-fused-role="brace-note">',
+      '<span aria-hidden="true">{</span><p>有些东西留着不是为了用，是为了记着自己是谁。</p>',
+      "</div>",
+      '<div data-fused-block="thumb-1" data-fused-role="thumb-note">',
+      '<span data-media-item="radio-note">📻</span><p>那台红灯牌收音机是我爸的。旋钮松了，转起来还有沙沙的声。</p>',
+      "</div>",
+      '<div data-fused-block="dashed-1" data-fused-role="dashed-frame">',
+      "<p>我一直以为「扔东西」是件干脆的事。不需要的就扔，腾出地方。</p>",
+      "</div>",
+      '<div data-fused-block="arrow-1" data-fused-role="arrow-note">',
+      '<span aria-hidden="true">→</span><p>要走的时候别急着走，多坐十分钟。</p>',
+      "</div>",
+      '<div data-fused-block="dialogue-1" data-fused-role="dialogue">',
+      '<div data-speech><b>妈</b><p>这些书你还看吗，不看卖废品吧，一毛八一斤。</p></div>',
+      '<div data-speech><b>我</b><p>先放着吧。</p></div>',
+      '<div data-speech><b>妈</b><p>你小时候一天能看一本，看到半夜，我还骂你。</p></div>',
+      '<div data-speech><b>妈</b><p>……现在舍不得了。</p></div>',
+      "</div>",
+      '<div data-fused-block="media-2" data-media-preset="collage">',
+      '<div class="xy-fused-placeholder">🏔</div>',
+      '<div class="xy-fused-placeholder">🛣</div>',
+      '<div class="xy-fused-placeholder">☀</div>',
+      '<div class="xy-fused-placeholder">🍜</div>',
+      "</div>",
+      '<div data-fused-block="timeline-1" data-fused-role="timeline">',
+      '<div data-timeline-item><b class="xy-fused-timeline-time">11:20</b><p>到县城，坐公交回去</p></div>',
+      '<div data-timeline-item><b class="xy-fused-timeline-time">12:40</b><p>到家，妈在门口等</p></div>',
+      '<div data-timeline-item><b class="xy-fused-timeline-time">14:00</b><p>收拾储藏间</p></div>',
+      '<div data-timeline-item><b class="xy-fused-timeline-time">17:30</b><p>坐在门口晒太阳</p></div>',
+      '<div data-timeline-item><b class="xy-fused-timeline-time">21:00</b><p>在原来我的房间里睡</p></div>',
+      "</div>",
+      '<div data-fused-block="route-1" data-fused-role="route">',
+      "<p>成都 → 雅安 → 康定 → 新都桥 → 稻城</p>",
+      "</div>",
+      '<details data-fused-block="details-1" data-fused-role="details">',
+      "<summary>箱子底下还翻到的东西（点开）</summary>",
+      "<div><p>一个铁皮饼干盒，里面是粮票、布票，还有一张 1997 年的火车票，硬座，票价 23 块。</p>",
+      "<p>妈说那是我爸第一次带我出远门。我不记得了，但她连票价都记得。</p></div>",
+      "</details>",
+      '<div data-fused-block="callout-1" data-fused-role="callout">',
+      "<p>路上记一笔：第一天别熬夜，别洗澡，多喝热水。折多山下午三点之后容易起雾。</p>",
+      "</div>",
+      '<div data-fused-block="ornament-1" data-fused-role="ornament">',
+      '<span aria-hidden="true">✦</span>',
+      "</div>",
       endMark(),
       "</div>",
       "</div>"
     ].join("");
+  }
+
+  function blankHtml(options) {
+    return starterHtml(options || {});
   }
 
   function narrativeHtml(kind, text, attachmentId) {
@@ -657,6 +753,18 @@
 
   function adaptWithStrings(sourceHtml, options) {
     var source = String(sourceHtml || "");
+    if (/\bdata-fused-page\s*=\s*["']true["']/i.test(source)) {
+      return normalizeEndMarks(
+        stripEditorOnly(repairDegradedPage(source, options || {}))
+      );
+    }
+    var stripped = stripEditorOnly(source);
+    if (
+      !plainText(stripped) &&
+      !/<(?:img|video|figure|hr)\b/i.test(stripped)
+    ) {
+      return starterHtml(options || {});
+    }
     var titleMatch = source.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
     var title = plainText(titleMatch && titleMatch[1]);
     var headings = collectHeadings(source);

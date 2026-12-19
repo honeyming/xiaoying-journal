@@ -4208,15 +4208,16 @@ test("treats a Ma page selection as the live text target", () => {
   assert.doesNotMatch(html, /viewMode==="code"/);
 });
 
-test("opens new and existing posts in the same MA editor", () => {
+test("opens existing posts in MA while Write keeps the full editor dock", () => {
   assert.match(
     html,
     /openEditorV2\(entry,\{[\s\S]*?pageEditor:true,[\s\S]*?openMa:true/,
   );
   assert.match(
     html,
-    /\$\("writeButton"\)\.onclick=function\(\)\{[\s\S]*?openEditorV2\(null,\{openMa:true\}\)/,
+    /\$\("writeButton"\)\.onclick=function\(\)\{[\s\S]*?openEditorV2\(null\)\.catch/,
   );
+  assert.doesNotMatch(html, /openEditorV2\(null,\{openMa:true\}\)/);
   assert.match(
     html,
     /if\(openOptions\.openMa===true&&editorV2State\.api\)\{[\s\S]*?openNoteCanvas\(\{[\s\S]*?pageEdit:true,[\s\S]*?preserveBlank:true,[\s\S]*?primary:true/,
@@ -4258,17 +4259,24 @@ test("opens new and existing posts in the same MA editor", () => {
   );
 });
 
-test("keeps Tools inside MA without auto-expanding it", () => {
+test("opens MA Tools explicitly and returns to the Write editor", () => {
   assert.match(html, /id="editorV2Tools"[\s\S]*?Open MA tools/);
   assert.match(
     html,
-    /\$\("editorV2Tools"\)\.onclick=function\(\)\{[\s\S]*?pageEdit:true,[\s\S]*?preserveBlank:true/,
+    /\$\("editorV2Tools"\)\.onclick=function\(\)\{[\s\S]*?pageEdit:true,[\s\S]*?tools:true,[\s\S]*?preserveBlank:true/,
   );
   assert.match(html, /var preserveBlank=openOptions\.preserveBlank===true/);
-  assert.doesNotMatch(
+  assert.match(
     html,
     /if\(openOptions\.tools===true\)setPostStudioPanelOpen\(true\)/,
   );
+  assert.match(
+    html,
+    /id="editorV2Ying"[\s\S]*?id="editorV2Polish"[\s\S]*?id="editorV2Tools"[\s\S]*?id="editorV2Markdown"[\s\S]*?id="editorV2MindMap"[\s\S]*?id="editorV2Export"/,
+  );
+  const toolsStart = html.indexOf('$("editorV2Tools").onclick=function(){');
+  const toolsEnd = html.indexOf('$("editorV2Html").onclick', toolsStart);
+  assert.doesNotMatch(html.slice(toolsStart, toolsEnd), /primary:true/);
 });
 
 test("sends and closes an existing template post in one action", () => {
