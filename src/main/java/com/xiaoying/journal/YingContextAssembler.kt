@@ -18,17 +18,23 @@ class YingContextAssembler(
     private val timeline: () -> JSONObject,
 ) {
     fun assemble(request: JSONObject): JSONObject {
-        val payload = timeline()
+        val rawPayload = timeline()
+        val payload = JournalAiAccessPolicy.safePayload(rawPayload)
         val page = request.stringOrBlank("page").ifBlank { "timeline" }
         val now = clock()
         val taskMode = request.stringOrBlank("taskMode")
         val insightMode = taskMode == YingInsightContext.TASK_MODE
         val sessionId = request.stringOrBlank("sessionId")
         val entryId = request.stringOrBlank("entryId")
-        val selection = request.stringOrBlank("selection")
+        val excludedTarget = entryId.isNotBlank() &&
+            JournalAiAccessPolicy.items(rawPayload).any { entry ->
+                entry.stringOrBlank("id") == entryId &&
+                    JournalAiAccessPolicy.isExcluded(entry)
+            }
+        val selection = if (excludedTarget) "" else request.stringOrBlank("selection")
         val blockId = request.stringOrBlank("blockId")
         val postScope = request.stringOrBlank("postScope")
-        val conversationMessages = if (sessionId.isBlank()) {
+        val conversationMessages = if (sessionId.isBlank() || excludedTarget) {
             JSONArray()
         } else {
             boundedConversation(conversation(sessionId))
@@ -50,7 +56,7 @@ class YingContextAssembler(
             .distinct()
             .joinToString(" ")
             .take(MAX_RETRIEVAL_QUERY_CHARS)
-        val conversationSummary = if (sessionId.isBlank()) {
+        val conversationSummary = if (sessionId.isBlank() || excludedTarget) {
             ""
         } else {
             summary(sessionId)
@@ -132,15 +138,23 @@ class YingContextAssembler(
             )
             .put(
                 "editorSnapshot",
-                boundedEditorSnapshot(request) ?: JSONObject.NULL,
+                if (excludedTarget) {
+                    JSONObject.NULL
+                } else {
+                    boundedEditorSnapshot(request) ?: JSONObject.NULL
+                },
             )
             .put(
                 "yiLayout",
-                boundedYiLayout(request) ?: JSONObject.NULL,
+                if (excludedTarget) {
+                    JSONObject.NULL
+                } else {
+                    boundedYiLayout(request) ?: JSONObject.NULL
+                },
             )
             .put(
                 "attachmentContext",
-                boundedAttachmentContext(request),
+                if (excludedTarget) JSONArray() else boundedAttachmentContext(request),
             )
             .put(
                 "conversation",
@@ -152,6 +166,7 @@ class YingContextAssembler(
             .put("citations", citations)
             .put("retrievalMode", retrievalMode)
             .put("taskMode", taskMode)
+            .put("aiAccess", if (excludedTarget) "excluded" else "allowed")
         if (insightMode) {
             context.put(
                 "journalInsight",

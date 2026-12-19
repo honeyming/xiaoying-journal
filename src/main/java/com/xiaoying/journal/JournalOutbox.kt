@@ -32,6 +32,7 @@ data class OutboxItem(
     val status: String,
     val error: String,
     val isPrivate: Boolean = false,
+    val aiExcluded: Boolean = false,
 )
 
 data class JournalPendingDelete(
@@ -51,6 +52,13 @@ data class JournalPendingEdit(
 data class JournalPendingPrivacy(
     val entryId: String,
     val isPrivate: Boolean,
+    val expectedRevision: String,
+    val updatedAt: Long,
+)
+
+data class JournalPendingAiExcluded(
+    val entryId: String,
+    val aiExcluded: Boolean,
     val expectedRevision: String,
     val updatedAt: Long,
 )
@@ -85,7 +93,7 @@ class JournalOutbox(
     context.applicationContext,
     databaseName,
     null,
-    15,
+    16,
 ) {
     private val appFilesRoot = context.applicationContext.filesDir
     private val fileStore = JournalOutboxFileStore(
@@ -104,7 +112,8 @@ class JournalOutbox(
                 files_json TEXT NOT NULL,
                 status TEXT NOT NULL,
                 error TEXT NOT NULL,
-                is_private INTEGER NOT NULL DEFAULT 0
+                is_private INTEGER NOT NULL DEFAULT 0,
+                ai_excluded INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent(),
         )
@@ -112,6 +121,7 @@ class JournalOutbox(
         createPendingDeletes(database)
         createPendingEdits(database)
         createPendingPrivacy(database)
+        createPendingAiExcluded(database)
         createPendingFlags(database)
         createPendingAttachmentBinds(database)
         createTrashedOutbox(database)
@@ -167,6 +177,21 @@ class JournalOutbox(
         }
         if (oldVersion < 8) {
             createPendingPrivacy(database)
+        }
+        if (oldVersion < 16) {
+            addColumnIfMissing(
+                database,
+                "outbox",
+                "ai_excluded",
+                "INTEGER NOT NULL DEFAULT 0",
+            )
+            addColumnIfMissing(
+                database,
+                "trashed_outbox",
+                "ai_excluded",
+                "INTEGER NOT NULL DEFAULT 0",
+            )
+            createPendingAiExcluded(database)
         }
         if (oldVersion < 9) {
             createPendingFlags(database)
@@ -365,6 +390,19 @@ class JournalOutbox(
         )
     }
 
+    private fun createPendingAiExcluded(database: SQLiteDatabase) {
+        database.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS pending_ai_excluded (
+                entry_id TEXT PRIMARY KEY,
+                ai_excluded INTEGER NOT NULL,
+                expected_revision TEXT NOT NULL,
+                updated_at INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+    }
+
     private fun createPendingFlags(database: SQLiteDatabase) {
         database.execSQL(
             """
@@ -393,6 +431,7 @@ class JournalOutbox(
                 status TEXT NOT NULL,
                 error TEXT NOT NULL,
                 is_private INTEGER NOT NULL DEFAULT 0,
+                ai_excluded INTEGER NOT NULL DEFAULT 0,
                 deleted_at TEXT NOT NULL
             )
             """.trimIndent(),
@@ -407,6 +446,7 @@ class JournalOutbox(
         createdAt: String = JournalProtocol.nowIso(),
         clientEntryId: String = UUID.randomUUID().toString(),
         isPrivate: Boolean = false,
+        aiExcluded: Boolean = false,
     ): OutboxItem {
         val id = clientEntryId
         val item = OutboxItem(
@@ -419,6 +459,7 @@ class JournalOutbox(
             status = "pending",
             error = "",
             isPrivate = isPrivate,
+            aiExcluded = aiExcluded,
         )
         writableDatabase.insertOrThrow(
             "outbox",
@@ -440,6 +481,7 @@ class JournalOutbox(
                 put("status", item.status)
                 put("error", item.error)
                 put("is_private", if (item.isPrivate) 1 else 0)
+                put("ai_excluded", if (item.aiExcluded) 1 else 0)
             },
         )
         return item
@@ -602,6 +644,9 @@ class JournalOutbox(
                             error = cursor.getString(cursor.getColumnIndexOrThrow("error")),
                             isPrivate = cursor.getInt(
                                 cursor.getColumnIndexOrThrow("is_private"),
+                            ) != 0,
+                            aiExcluded = cursor.getInt(
+                                cursor.getColumnIndexOrThrow("ai_excluded"),
                             ) != 0,
                         ),
                     )
@@ -876,6 +921,28 @@ class JournalOutbox(
         )
     }
 
+    fun setLocalAiExcluded(
+        itemId: String,
+        aiExcluded: Boolean,
+    ): OutboxItem? {
+        val item = pendingByClientId(itemId) ?: return null
+        writableDatabase.update(
+            "outbox",
+            ContentValues().apply {
+                put("ai_excluded", if (aiExcluded) 1 else 0)
+                put("status", "pending")
+                put("error", "")
+            },
+            "id=?",
+            arrayOf(item.id),
+        )
+        return item.copy(
+            status = "pending",
+            error = "",
+            aiExcluded = aiExcluded,
+        )
+    }
+
     fun resetFailedToPending(): Int {
         val outboxCount = writableDatabase.update(
             "outbox",
@@ -906,6 +973,7 @@ class JournalOutbox(
         } +
             pendingEdits().size +
             pendingPrivacy().size +
+            pendingAiExcluded().size +
             pendingFlags().size +
             pendingAttachmentBindings().count { item ->
                 item.status == "pending" ||
@@ -1073,6 +1141,62 @@ class JournalOutbox(
         )
     }
 
+    fun pendingAiExcluded(): List<JournalPendingAiExcluded> =
+        readableDatabase.query(
+            "pending_ai_excluded",
+            null,
+            null,
+            null,
+            null,
+            null,
+            "updated_at ASC",
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        JournalPendingAiExcluded(
+                            entryId = cursor.string("entry_id"),
+                            aiExcluded = cursor.getInt(
+                                cursor.getColumnIndexOrThrow("ai_excluded"),
+                            ) != 0,
+                            expectedRevision = cursor.string(
+                                "expected_revision",
+                            ),
+                            updatedAt = cursor.getLong(
+                                cursor.getColumnIndexOrThrow("updated_at"),
+                            ),
+                        ),
+                    )
+                }
+            }
+        }
+
+    fun queueAiExcluded(
+        entryId: String,
+        aiExcluded: Boolean,
+        expectedRevision: String,
+    ) {
+        writableDatabase.insertWithOnConflict(
+            "pending_ai_excluded",
+            null,
+            ContentValues().apply {
+                put("entry_id", entryId)
+                put("ai_excluded", if (aiExcluded) 1 else 0)
+                put("expected_revision", expectedRevision)
+                put("updated_at", System.currentTimeMillis())
+            },
+            SQLiteDatabase.CONFLICT_REPLACE,
+        )
+    }
+
+    fun removePendingAiExcluded(entryId: String) {
+        writableDatabase.delete(
+            "pending_ai_excluded",
+            "entry_id=?",
+            arrayOf(entryId),
+        )
+    }
+
     fun applyPendingPrivacy(payload: JSONObject): JSONObject {
         val states = pendingPrivacy().associateBy { it.entryId }
         if (states.isEmpty()) return payload
@@ -1082,6 +1206,19 @@ class JournalOutbox(
             val state = states[item.optString("id")] ?: continue
             item.put("is_private", state.isPrivate)
             item.put("local_privacy_pending", true)
+        }
+        return payload
+    }
+
+    fun applyPendingAiExcluded(payload: JSONObject): JSONObject {
+        val states = pendingAiExcluded().associateBy { it.entryId }
+        if (states.isEmpty()) return payload
+        val items = payload.optJSONArray("items") ?: return payload
+        for (index in 0 until items.length()) {
+            val item = items.optJSONObject(index) ?: continue
+            val state = states[item.optString("id")] ?: continue
+            item.put("ai_excluded", state.aiExcluded)
+            item.put("ai_excluded_pending", true)
         }
         return payload
     }
@@ -1468,6 +1605,7 @@ class JournalOutbox(
             put("status", item.status)
             put("error", item.error)
             put("is_private", if (item.isPrivate) 1 else 0)
+            put("ai_excluded", if (item.aiExcluded) 1 else 0)
             put("deleted_at", JournalProtocol.nowIso())
         }
         writableDatabase.beginTransaction()
@@ -1499,6 +1637,7 @@ class JournalOutbox(
                 "status",
                 "error",
                 "is_private",
+                "ai_excluded",
             ),
             "id=?",
             arrayOf(entryId),
@@ -1522,6 +1661,12 @@ class JournalOutbox(
                         "is_private",
                         cursor.getInt(
                             cursor.getColumnIndexOrThrow("is_private"),
+                        ),
+                    )
+                    put(
+                        "ai_excluded",
+                        cursor.getInt(
+                            cursor.getColumnIndexOrThrow("ai_excluded"),
                         ),
                     )
                 }
@@ -1645,6 +1790,9 @@ class JournalOutbox(
                     error = cursor.string("error"),
                     isPrivate = cursor.getInt(
                         cursor.getColumnIndexOrThrow("is_private"),
+                    ) != 0,
+                    aiExcluded = cursor.getInt(
+                        cursor.getColumnIndexOrThrow("ai_excluded"),
                     ) != 0,
                 )
                 val payload = JournalProtocol.timelineItemJson(
@@ -2037,6 +2185,10 @@ class JournalOutbox(
                                 "is_private",
                                 cursor.optLong("is_private", 0),
                             )
+                            put(
+                                "ai_excluded",
+                                cursor.optLong("ai_excluded", 0),
+                            )
                         },
                     )
                 }
@@ -2129,6 +2281,10 @@ class JournalOutbox(
                                     put(
                                         "is_private",
                                         trashed.optLong("is_private", 0),
+                                    )
+                                    put(
+                                        "ai_excluded",
+                                        trashed.optLong("ai_excluded", 0),
                                     )
                                     put("deleted_at", trashed.string("deleted_at"))
                                 },
@@ -2539,6 +2695,7 @@ object JournalProtocol {
         .put("transcript", if (item.kind == "voice") item.body else "")
         .put("tags", JSONArray(item.tags))
         .put("is_private", item.isPrivate)
+        .put("ai_excluded", item.aiExcluded)
         .put("created_at", item.createdAt)
 
     fun timelineItemJson(
@@ -2566,6 +2723,7 @@ object JournalProtocol {
             .put("transcript", if (item.kind == "voice") item.body else "")
             .put("tags", JSONArray(item.tags))
             .put("is_private", item.isPrivate)
+            .put("ai_excluded", item.aiExcluded)
             .put("is_favorite", false)
             .put("is_pinned", false)
             .put("is_archived", false)

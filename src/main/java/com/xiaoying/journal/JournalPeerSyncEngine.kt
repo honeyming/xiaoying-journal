@@ -304,6 +304,7 @@ object JournalPeerSyncProjection {
                 output,
                 listOf(
                     "is_private",
+                    "ai_excluded",
                     "is_favorite",
                     "is_pinned",
                     "is_archived",

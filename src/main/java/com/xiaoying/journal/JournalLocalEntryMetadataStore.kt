@@ -599,6 +599,42 @@ class JournalLocalEntryMetadataStore(
         }
     }
 
+    fun setAiExcluded(
+        entryId: String,
+        clientEntryId: String,
+        excluded: Boolean,
+    ) {
+        synchronized(lock) {
+            val payload = read()
+            keys(entryId, clientEntryId).forEach { key ->
+                val value = payload.optJSONObject(key) ?: JSONObject()
+                value.put("ai_excluded", excluded)
+                value.put(
+                    "ai_excluded_updated_at",
+                    Instant.now().toString(),
+                )
+                payload.put(key, value)
+            }
+            write(payload)
+        }
+    }
+
+    fun aiExcludedFor(
+        entryId: String,
+        clientEntryId: String,
+    ): Boolean? {
+        val value = synchronized(lock) {
+            val payload = read()
+            keys(entryId, clientEntryId)
+                .firstNotNullOfOrNull(payload::optJSONObject)
+        } ?: return null
+        return if (value.has("ai_excluded")) {
+            value.optBoolean("ai_excluded", false)
+        } else {
+            null
+        }
+    }
+
     fun apply(timeline: JSONObject): JSONObject {
         val metadata = synchronized(lock) { read() }
         val items = timeline.optJSONArray("items") ?: return timeline
@@ -748,6 +784,12 @@ class JournalLocalEntryMetadataStore(
                 entry.put(
                     "journal_cover_attachment_id",
                     value.optString("cover_attachment_id"),
+                )
+            }
+            if (value.has("ai_excluded")) {
+                entry.put(
+                    "ai_excluded",
+                    value.optBoolean("ai_excluded", false),
                 )
             }
             if (value.optBoolean("cleared")) {
@@ -940,6 +982,25 @@ class JournalLocalEntryMetadataStore(
                         existing.put(
                             "cover_updated_at",
                             candidateCoverUpdated,
+                        )
+                    }
+                }
+                val candidateAiExcludedUpdated =
+                    candidate.optString("ai_excluded_updated_at")
+                val existingAiExcludedUpdated =
+                    existing.optString("ai_excluded_updated_at")
+                if (
+                    candidateAiExcludedUpdated >
+                    existingAiExcludedUpdated
+                ) {
+                    existing.put(
+                        "ai_excluded",
+                        candidate.optBoolean("ai_excluded", false),
+                    )
+                    if (candidateAiExcludedUpdated.isNotBlank()) {
+                        existing.put(
+                            "ai_excluded_updated_at",
+                            candidateAiExcludedUpdated,
                         )
                     }
                 }

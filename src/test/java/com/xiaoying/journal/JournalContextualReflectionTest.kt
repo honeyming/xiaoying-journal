@@ -73,6 +73,91 @@ class JournalContextualReflectionTest {
         assertTrue(result.getJSONArray("go_deeper").length() >= 2)
     }
 
+    @Test
+    fun reportsOmittedAndRestrictedNotesWithoutFeedingThemToAi() {
+        val items = JSONArray()
+        for (index in 0 until 20) {
+            items.put(
+                entry(
+                    "e$index",
+                    "2026-12-02",
+                    "第${index + 1}篇正常随记，记录今天的片段。",
+                    listOf("日常"),
+                ).put(
+                    "created_at_utc",
+                    "2026-12-02T00:%02d:00Z".format(index),
+                ),
+            )
+        }
+        items.put(
+            entry(
+                "restricted",
+                "2026-12-02",
+                "AI-OFF-SECRET 不应进入提示词",
+                listOf("私密"),
+            ).put("ai_excluded", true),
+        )
+
+        val result = JournalContextualReflection.build(
+            JSONObject().put("items", items),
+            JSONObject().put("mode", "day").put("date", "2026-12-02"),
+        )
+
+        assertEquals(21, result.getInt("entry_count"))
+        assertEquals(20, result.getInt("eligible_count"))
+        assertEquals(12, result.getInt("included_count"))
+        assertEquals(8, result.getInt("omitted_count"))
+        assertEquals(1, result.getInt("restricted_count"))
+        assertEquals("even-with-latest", result.getString("selection_strategy"))
+        assertTrue(result.getString("ai_prompt").contains("[J12] 2026-12-02"))
+        assertTrue(
+            result.getJSONArray("citations")
+                .getJSONObject(11)
+                .getString("entry_id") == "e19",
+        )
+        assertTrue(!result.toString().contains("AI-OFF-SECRET"))
+
+        val week = JournalContextualReflection.build(
+            JSONObject().put("items", items),
+            JSONObject().put("mode", "week").put("date", "2026-12-02"),
+        )
+        val localReview = week.getJSONObject("local_review")
+        assertEquals(20, localReview.getInt("note_count"))
+        assertEquals(1, localReview.getInt("active_days"))
+        assertEquals(7, localReview.getJSONArray("days").length())
+        assertEquals(
+            20,
+            localReview.getJSONArray("days")
+                .getJSONObject(6)
+                .getInt("count"),
+        )
+        assertEquals(
+            "日常",
+            localReview.getJSONArray("top_tags")
+                .getJSONObject(0)
+                .getString("name"),
+        )
+        assertEquals(1, localReview.getInt("restricted_count"))
+
+        val blocked = JournalContextualReflection.build(
+            JSONObject().put(
+                "items",
+                JSONArray().put(
+                    entry(
+                        "only",
+                        "2026-12-02",
+                        "只给 AI 关闭的便签",
+                        emptyList(),
+                    ).put("ai_excluded", true),
+                ),
+            ),
+            JSONObject().put("mode", "note").put("entryId", "only"),
+        )
+        assertTrue(blocked.getBoolean("empty"))
+        assertEquals(1, blocked.getInt("restricted_count"))
+        assertEquals("AI is off for this note.", blocked.getString("message"))
+    }
+
     private fun payload(): JSONObject = JSONObject().put(
         "items",
         JSONArray()

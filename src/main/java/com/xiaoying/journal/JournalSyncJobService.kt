@@ -72,6 +72,7 @@ object JournalSyncRunner {
             outbox.pending().isEmpty() &&
             outbox.pendingEdits().isEmpty() &&
             outbox.pendingPrivacy().isEmpty() &&
+            outbox.pendingAiExcluded().isEmpty() &&
             outbox.pendingFlags().isEmpty() &&
             outbox.pendingDeletes().isEmpty() &&
             outbox.pendingAttachmentBindings().isEmpty()
@@ -141,6 +142,15 @@ object JournalSyncRunner {
                             updated.optString("markdown_revision"),
                         )
                     }
+                outbox.pendingAiExcluded()
+                    .firstOrNull { it.entryId == edit.entryId }
+                    ?.let { access ->
+                        outbox.queueAiExcluded(
+                            edit.entryId,
+                            access.aiExcluded,
+                            updated.optString("markdown_revision"),
+                        )
+                    }
             } catch (exc: Exception) {
                 val message = exc.message.orEmpty()
                 if ("HTTP 409" in message) {
@@ -204,6 +214,47 @@ object JournalSyncRunner {
                         outbox.queuePrivacy(
                             privacy.entryId,
                             privacy.isPrivate,
+                            revision,
+                        )
+                        needsReschedule = true
+                    }
+                    break
+                }
+                if (JournalSyncPolicy.isRetryable(exc)) {
+                    needsReschedule = true
+                    break
+                }
+            }
+        }
+        for (access in outbox.pendingAiExcluded()) {
+            try {
+                api.setEntryAiExcluded(
+                    access.entryId,
+                    access.aiExcluded,
+                    access.expectedRevision,
+                )
+                outbox.removePendingAiExcluded(access.entryId)
+            } catch (exc: Exception) {
+                val message = exc.message.orEmpty()
+                if ("HTTP 409" in message) {
+                    val revision = runCatching {
+                        val timeline = api.timeline()
+                        val items = timeline.optJSONArray("items")
+                            ?: JSONArray()
+                        for (index in 0 until items.length()) {
+                            val item = items.optJSONObject(index)
+                            if (item?.optString("id") == access.entryId) {
+                                return@runCatching item.optString(
+                                    "markdown_revision",
+                                )
+                            }
+                        }
+                        ""
+                    }.getOrDefault("")
+                    if (revision.isNotBlank()) {
+                        outbox.queueAiExcluded(
+                            access.entryId,
+                            access.aiExcluded,
                             revision,
                         )
                         needsReschedule = true

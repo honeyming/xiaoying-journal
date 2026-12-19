@@ -65,6 +65,10 @@ object JournalPeerRecordBuilder {
             }
             val flags = JSONObject()
                 .put("is_private", entry.optBoolean("is_private", false))
+                .put(
+                    "ai_excluded",
+                    JournalAiAccessPolicy.isExcluded(entry),
+                )
                 .put("is_favorite", entry.optBoolean("is_favorite", false))
                 .put("is_pinned", entry.optBoolean("is_pinned", false))
                 .put("is_archived", entry.optBoolean("is_archived", false))

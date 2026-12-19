@@ -287,7 +287,9 @@ object YingInsightContext {
         val source = payload.optJSONArray("items") ?: return emptyList()
         return buildList {
             for (index in 0 until source.length()) {
-                source.optJSONObject(index)?.let(::add)
+                source.optJSONObject(index)
+                    ?.takeUnless(JournalAiAccessPolicy::isExcluded)
+                    ?.let(::add)
             }
         }
     }

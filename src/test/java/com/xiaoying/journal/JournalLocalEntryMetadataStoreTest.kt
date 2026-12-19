@@ -606,4 +606,45 @@ class JournalLocalEntryMetadataStoreTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun aiOffIsAppliedRestoredAndMergedByNewestToggle() {
+        val root = Files.createTempDirectory("journal-ai-off-test").toFile()
+        try {
+            val sourceFile = root.resolve("source.json")
+            val targetFile = root.resolve("target.json")
+            val timeline = JSONObject().put(
+                "items",
+                JSONArray().put(
+                    JSONObject()
+                        .put("id", "entry-1")
+                        .put("client_entry_id", "client-1"),
+                ),
+            )
+            val source = JournalLocalEntryMetadataStore(sourceFile)
+            source.setAiExcluded("entry-1", "client-1", false)
+            source.apply(timeline)
+            val entry = timeline.getJSONArray("items").getJSONObject(0)
+            assertEquals(false, entry.getBoolean("ai_excluded"))
+            assertEquals(false, source.aiExcludedFor("entry-1", "client-1"))
+
+            val target = JournalLocalEntryMetadataStore(targetFile)
+            target.setAiExcluded("entry-1", "client-1", false)
+            Thread.sleep(2)
+            source.setAiExcluded("entry-1", "client-1", true)
+            target.mergeFrom(sourceFile)
+            val merged = target.apply(timeline)
+                .getJSONArray("items").getJSONObject(0)
+            assertEquals(true, merged.getBoolean("ai_excluded"))
+
+            source.setAiExcluded("entry-1", "client-1", false)
+            Thread.sleep(2)
+            target.mergeFrom(sourceFile)
+            val restored = target.apply(timeline)
+                .getJSONArray("items").getJSONObject(0)
+            assertEquals(false, restored.getBoolean("ai_excluded"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

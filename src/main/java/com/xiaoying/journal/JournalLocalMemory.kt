@@ -338,6 +338,9 @@ object JournalLocalMemory {
         val entry = items(payload)
             .firstOrNull { it.optString("id") == entryId }
             ?: throw IllegalArgumentException("Note was not found")
+        require(!JournalAiAccessPolicy.isExcluded(entry)) {
+            "AI is off for this note."
+        }
         val text = entryText(entry)
         val date = entry.optString("local_date")
         val index = entities(payload)
@@ -418,7 +421,7 @@ object JournalLocalMemory {
         semantic: JournalSemanticRetriever? = null,
     ): JSONObject {
         val all = items(payload).filter {
-            it.optBoolean("is_private", false) != true &&
+            !JournalAiAccessPolicy.isExcluded(it) &&
                 it.optBoolean("is_archived", false) != true
         }
         val target = all.firstOrNull {

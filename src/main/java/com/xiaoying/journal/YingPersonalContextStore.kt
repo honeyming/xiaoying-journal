@@ -1739,6 +1739,67 @@ class YingPersonalContextStore(
         }
     }
 
+    fun suppressMemoriesForEntry(entryId: String): Int =
+        synchronized(lock) {
+            val cleanId = entryId.trim()
+            if (cleanId.isBlank()) return@synchronized 0
+            val token = "ai-off:$cleanId"
+            val now = System.currentTimeMillis()
+            var changed = 0
+            val updated = readMemories().map { memory ->
+                val linked = memory.evidence.any {
+                    it.entryId.trim() == cleanId
+                } || memory.source.contains(cleanId)
+                if (
+                    !linked ||
+                    memory.status !in setOf("confirmed", "proposed") ||
+                    memory.supersededById.startsWith("ai-off:")
+                ) {
+                    return@map memory
+                }
+                changed += 1
+                memory.copy(
+                    status = "retracted",
+                    supersededById = token,
+                    reviewNote = "restricted_source:${memory.status}",
+                    updatedAt = now,
+                )
+            }
+            if (changed > 0) writeMemories(updated)
+            changed
+        }
+
+    fun restoreMemoriesForEntry(entryId: String): Int =
+        synchronized(lock) {
+            val cleanId = entryId.trim()
+            if (cleanId.isBlank()) return@synchronized 0
+            val token = "ai-off:$cleanId"
+            val now = System.currentTimeMillis()
+            var changed = 0
+            val updated = readMemories().map { memory ->
+                if (
+                    memory.status != "retracted" ||
+                    memory.supersededById != token ||
+                    !memory.reviewNote.startsWith("restricted_source:")
+                ) {
+                    return@map memory
+                }
+                changed += 1
+                val original = memory.reviewNote
+                    .removePrefix("restricted_source:")
+                    .takeIf { it in setOf("confirmed", "proposed") }
+                    ?: "confirmed"
+                memory.copy(
+                    status = original,
+                    supersededById = "",
+                    reviewNote = "",
+                    updatedAt = now,
+                )
+            }
+            if (changed > 0) writeMemories(updated)
+            changed
+        }
+
     fun contextFor(
         query: String,
         taskTypes: Set<String> = emptySet(),
@@ -2681,7 +2742,7 @@ class YingPersonalContextStore(
             - 称呼：用户
             - 主要语言：中文
             - 交互偏好：简洁、直接、先确认再执行
-            - 数据原则：核心能力在本机独立可用，重要操作可预览和撤销
+            - 数据原则：核心能力必须在本机独立可用，重要操作可预览和撤销
         """.trimIndent()
 
         private const val DEFAULT_EXPERIENCE = ""
