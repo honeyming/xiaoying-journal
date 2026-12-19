@@ -534,6 +534,7 @@ const PAGE_TEMPLATE_DATA_ATTRIBUTES = new Set([
   "data-media-preset",
   "data-simple-table",
   "data-speech",
+  "data-theme",
   "data-timeline-item",
   "data-accessory-align",
   "data-inline-snippet",
@@ -1259,9 +1260,11 @@ const PAGE_TEMPLATE_CSS_ROOTS = [
   ".journal-document[data-theme] .xy-littleh-page",
   ".xy-littleh-page",
   ".xy-fused-page",
+  ".xy-sakura-fusion-v2",
 ];
 
-function validatePageTemplateCssRules(source) {
+function validatePageTemplateCssRules(source, options = {}) {
+  const scopedV2 = options.scopedV2 === true;
   let index = 0;
   while (index < source.length) {
     while (index < source.length && /\s/.test(source[index])) index += 1;
@@ -1272,20 +1275,25 @@ function validatePageTemplateCssRules(source) {
     const block = readCssBlock(source, brace + 1);
     if (!prelude || !block) return false;
     if (prelude.startsWith("@")) {
-      if (
-        !/^@media\b/i.test(prelude) ||
-        !validatePageTemplateCssRules(block.body)
-      ) {
-        return false;
-      }
+      if (/^@scope\s*\(\s*\.xy-sakura-fusion-v2\s*\)$/i.test(prelude)) {
+        if (!validatePageTemplateCssRules(block.body, { scopedV2: true })) {
+          return false;
+        }
+      } else if (/^@media\b/i.test(prelude)) {
+        if (!validatePageTemplateCssRules(block.body, options)) return false;
+      } else return false;
     } else {
       const selectors = prelude.split(",").map((item) => item.trim());
-      if (
-        selectors.some((selector) =>
-          !selector ||
-          !PAGE_TEMPLATE_CSS_ROOTS.some((root) => selector.startsWith(root))
-        )
-      ) {
+      const valid = scopedV2
+        ? selectors.every(Boolean)
+        : selectors.every(
+          (selector) =>
+            selector &&
+            PAGE_TEMPLATE_CSS_ROOTS.some((root) =>
+              selector.startsWith(root)
+            ),
+        );
+      if (!valid) {
         return false;
       }
     }

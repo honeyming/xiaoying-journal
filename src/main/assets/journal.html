@@ -26946,15 +26946,25 @@
       /\bclass="[^"]*\bxy-littleh-page\b/i.test(source)&&
       !/\bdata-journal-theme-css\b/i.test(source);
     if(pageTemplateCssMissing){
-      var themeId=String(
-        item&&item.theme_id||""
-      ).trim();
+      var isFusionV2=
+        /\bdata-fusion-v2-page(?:\s*=|[\s>])/i.test(source)||
+        /\bxy-sakura-fusion-v2\b/i.test(source);
+      var isFused=
+        /\bdata-fused-page(?:\s*=|[\s>])/i.test(source)||
+        /\bxy-fused-page\b/i.test(source);
+      var themeId=isFusionV2
+        ?"sakura-fusion-v2"
+        :isFused
+        ?"fused-journal"
+        :String(item&&item.theme_id||"").trim();
       if(!themeId){
-        themeId=/\bxy-fused-page\b/i.test(source)
-          ?"fused-journal":"littleh-long-journal";
+        themeId="littleh-long-journal";
       }
       if(
-        /^(?:fused-|littleh-|app-)/.test(themeId)&&
+        (
+          themeId==="sakura-fusion-v2"||
+          /^(?:fused-|littleh-|app-)/.test(themeId)
+        )&&
         window.XiaoyingHtmlTemplate&&
         typeof window.XiaoyingHtmlTemplate.pageCssForStyle==="function"&&
         typeof editor.buildJournalThemeStyleBlock==="function"
@@ -44753,20 +44763,37 @@
     var next=theme==="light"?"light":"dark";
     var value=String(source||"");
     if(/\bdata-littleh-theme="[^"]*"/i.test(value)){
-      return value.replace(
+      value=value.replace(
         /\bdata-littleh-theme="[^"]*"/i,
         'data-littleh-theme="'+next+'"'
       );
+    }else{
+      value=value.replace(
+        /<[^>]*\bclass="[^"]*\bxy-littleh-page\b[^"]*"[^>]*>/i,
+        function(tag){
+          return tag.replace(
+            />$/,
+            ' data-littleh-theme="'+next+'">'
+          );
+        }
+      );
     }
-    return value.replace(
-      /<[^>]*\bclass="[^"]*\bxy-littleh-page\b[^"]*"[^>]*>/i,
-      function(tag){
-        return tag.replace(
-          />$/,
-          ' data-littleh-theme="'+next+'">'
+    if(/\bxy-sakura-fusion-v2\b/i.test(value)){
+      if(/\bdata-theme="[^"]*"/i.test(value)){
+        value=value.replace(
+          /\bdata-theme="[^"]*"/i,
+          'data-theme="'+next+'"'
+        );
+      }else{
+        value=value.replace(
+          /<[^>]*\bclass="[^"]*\bxy-sakura-fusion-v2\b[^"]*"[^>]*>/i,
+          function(tag){
+            return tag.replace(/>$/,' data-theme="'+next+'">');
+          }
         );
       }
-    );
+    }
+    return value;
   }
   function setNoteCanvasPageTheme(theme){
     if(!noteCanvasState)return;
