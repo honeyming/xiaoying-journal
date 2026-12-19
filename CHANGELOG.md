@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.3.0 - 2026-12-19
+
+- Add a per-note `AI off` boundary that excludes the note and its media, voice
+  transcripts and OCR text from local and online AI, clears derived AI state
+  when enabled, and reversibly withdraws supported memories.
+- Show honest reflection coverage with `read X of Y` and `AI-off omitted`
+  counts, keep the newest eligible notes in long AI evidence, and add a quiet
+  local-first Week overview inside Reflect with optional cited Ying follow-up.
+- Unify Write and Edit around MA: the flat template chooser opens from Write,
+  page styles apply correctly on the first selection, and compact editing
+  remains available after choosing a template.
+- Redesign `Sakura Fusion v2` with dense long-form layouts, aligned photo grids
+  and filmstrip, corrected side notes, and the original centered three-blossom
+  bottom divider without footer clutter.
+- Rebuild `Daily Leaf` as a soft leaf-themed day page and `Roadbook` as a
+  distinct route log with metrics, stops, gear, receipt and safety note.
+- Add `Sakura Daybook` to MA with full scoped light/dark styling, removable
+  life-page blocks and the original bottom divider. MA now offers eight
+  templates in a complete 4x2 grid, including the new Design Intelligence
+  profiles for Ying.
+- Simplify the Write dock to `Y / MA / PO / ME / MD / MP / PB`. PO contains
+  Beautify and Style, while ME directly opens the photo/video presets and the
+  system photo or video picker.
+
 ## 0.2.1 - 2026-12-19
 
 - Connect Mood notes into a time-ordered peony trail below the Today chart,
