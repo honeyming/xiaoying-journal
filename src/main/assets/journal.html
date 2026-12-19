@@ -10476,15 +10476,7 @@
           </button>
           <div class="post-studio-tray" id="postStudioMediaTray" hidden></div>
         </section>
-        <section class="post-studio-section">
-          <button class="post-studio-section-toggle" type="button"
-                  data-studio-tool="template" aria-expanded="false"
-                  aria-controls="postStudioTemplateTray">
-            <span>Template</span><small>Apply page style</small>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-          </button>
-          <div class="post-studio-tray" id="postStudioTemplateTray" hidden></div>
-        </section>
+        <div class="post-studio-tray" id="postStudioTemplateTray" hidden></div>
       </div>
       <button class="post-studio-sheet-toggle" id="postStudioPanelToggle"
               type="button" aria-expanded="false"
@@ -15888,7 +15880,8 @@
     closeEditorDraftRecovery();
     openEditorV2(entry||null,{
       draftId:String(item.draftId||""),
-      loadDraft:true
+      loadDraft:true,
+      openMa:true
     }).catch(function(error){
       showToast(
         error&&error.message
@@ -34423,7 +34416,7 @@
     if(restoredDraft)showToast("Draft restored");
     if(openOptions.openMa===true&&editorV2State.api){
       setTimeout(function(){
-        openNoteCanvas({pageEdit:true});
+        openNoteCanvas({pageEdit:true,preserveBlank:true});
       },0);
     }
     return true;
@@ -38527,7 +38520,7 @@
   };
   $("writeButton").onclick=function(){
     if(editorV2Enabled()){
-      openEditorV2(null).catch(function(error){
+      openEditorV2(null,{openMa:true}).catch(function(error){
         showToast(
           error&&error.message
             ?"Editor could not open: "+error.message
@@ -47562,6 +47555,7 @@
       current=window.XiaoyingEditorV2.expandSnippetHtml(current);
     }
     var blankTemplate=openOptions.blankTemplate===true;
+    var preserveBlank=openOptions.preserveBlank===true;
     var fusedTemplate=canvasKit.templateById
       ?canvasKit.templateById("fused-journal")
       :null;
@@ -47619,14 +47613,20 @@
         ?"fused-journal"
         :detectedTemplateId||(hadOriginal?"current":starter.id),
       pageTheme:fusedPage?"light":noteCanvasPageTheme(
-        hadOriginal?studioSource:starterHtml
+        hadOriginal?studioSource:preserveBlank?current:starterHtml
       ),
       hadOriginal:blankTemplate?false:hadOriginal,
       pageEdit:pageEdit,
       designIntent:openOptions.designIntent||"balanced",
       designReview:null,
       viewMode:"preview",
-      originalSource:blankTemplate?"":hadOriginal?current:starterHtml,
+      originalSource:blankTemplate
+        ?""
+        :hadOriginal
+        ?current
+        :preserveBlank
+        ?current
+        :starterHtml,
       selectionStart:0,
       selectionEnd:0,
       history:[],
@@ -47654,6 +47654,8 @@
       ?blankSource
       :hadOriginal
       ?studioSource
+      :preserveBlank
+      ?current
       :starterHtml;
     noteCanvasState.lastStable=noteCanvasSnapshot();
     $("noteCanvasUndo").disabled=true;

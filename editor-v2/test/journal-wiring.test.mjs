@@ -4208,14 +4208,14 @@ test("treats a Ma page selection as the live text target", () => {
   assert.doesNotMatch(html, /viewMode==="code"/);
 });
 
-test("keeps post editing in MA while a new Write still uses the rich editor", () => {
+test("opens MA for post editing and auto-shows Tools for a new Write", () => {
   assert.match(
     html,
     /openEditorV2\(entry,\{[\s\S]*?pageEditor:true,[\s\S]*?openMa:true/,
   );
   assert.match(
     html,
-    /openEditorV2\(null\)\.catch/,
+    /openEditorV2\(null,\{openMa:true\}\)\.catch/,
   );
   const clickStart = html.indexOf(
     'var pageSnippet=event.target.closest(".journal-html-snippet")',
@@ -4453,7 +4453,7 @@ test("declares blank template state inside MA, not article insertion", () => {
 test("offers direct page templates inside MA for an edited post", () => {
   assert.match(html, /id="noteCanvasTemplatesButton"/);
   assert.match(html, /id="postStudioTemplateTray"/);
-  assert.match(html, /data-studio-tool="template"/);
+  assert.doesNotMatch(html, /data-studio-tool="template"/);
   assert.match(html, /id="noteCanvasTemplate"/);
   assert.match(html, /function applyPostStudioTemplate\(/);
   assert.match(html, /function renderPostStudioTemplatePanel\(/);
@@ -4473,6 +4473,23 @@ test("offers direct page templates inside MA for an edited post", () => {
     prepareSource,
     /applyPostStudioTemplate|ensurePostStudioTemplate/,
   );
+});
+
+test("opens compact Tools for new Write notes without injecting starter content", () => {
+  assert.match(
+    html,
+    /\$\("writeButton"\)\.onclick=function\(\)\{[\s\S]*?openEditorV2\(null,\{openMa:true\}\)/,
+  );
+  assert.match(
+    html,
+    /restoredDraft\)showToast\("Draft restored"\)[\s\S]*?openNoteCanvas\(\{pageEdit:true,preserveBlank:true\}\)/,
+  );
+  assert.match(html, /var preserveBlank=openOptions\.preserveBlank===true/);
+  assert.match(
+    html,
+    /:preserveBlank\s*\?\s*current\s*:\s*starterHtml/,
+  );
+  assert.match(html, /loadDraft:true,\s*openMa:true/);
 });
 
 test("keeps MA focused on contextual tools with one beauty shortcut", () => {
@@ -7698,13 +7715,14 @@ test("renders legacy gallery directives instead of exposing them as text", () =>
   );
 });
 
-test("keeps the less-used Template section last in MA Tools", () => {
+test("keeps Template out of MA Tools because bottom MA owns template choice", () => {
   const beauty = html.indexOf('data-studio-tool="beauty"');
   const media = html.indexOf('data-studio-tool="media"');
   const style = html.indexOf('data-studio-tool="style"');
   const template = html.indexOf('data-studio-tool="template"');
   assert.ok(beauty >= 0 && style > beauty && media > style);
-  assert.ok(template > style);
+  assert.equal(template, -1);
+  assert.match(html, /id="postStudioTemplateTray"/);
 });
 
 test("renders saved gallery videos as playable videos instead of images", () => {
