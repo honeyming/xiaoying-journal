@@ -35127,7 +35127,7 @@
     }else if(action==="note-canvas"){
       openNoteCanvas();
     }else if(action==="apply-template"){
-      applyFusedTemplateFromWrite().catch(function(error){
+      openNoteCanvas({pageEdit:true,studio:true}).catch(function(error){
         showToast(
           error&&error.message
             ?error.message
@@ -47584,22 +47584,10 @@
     var hasMedia=/<(?:img|video|audio|table|figure)\b/i.test(current)||
       /\bdata-journal-accessory="portrait"/i.test(current);
     var hadOriginal=!!(hasText||hasMedia);
-    var studioAdapted=
-      !blankTemplate&&
-      openOptions.studio===true&&
-      hadOriginal&&
-      !/\bdata-fused-page="true"/.test(current)&&
-      window.XiaoyingFusedTemplate;
     var studioSource=blankTemplate
       ?blankSource
-      :studioAdapted
-      ?canvasKit.adaptPageTemplate(
-        current,
-        "fused-journal",
-        editorV2TemplateVariables()
-      )
       :current;
-    var fusedPage=blankTemplate||studioAdapted;
+    var fusedPage=blankTemplate;
     var detectedTemplateId=pageSource
       ?noteCanvasTemplateIdForSource(current,editorV2State.themeId)
       :"";
@@ -47674,6 +47662,7 @@
     renderNoteCanvasTheme();
     renderNoteCanvasChangeLayer();
     $("noteCanvas").hidden=false;
+    if(openOptions.studio===true)postStudioSetTool("template");
     setNoteCanvasViewMode();
     $("noteCanvasPreview").onload=bindNoteCanvasPreviewEditing;
     scheduleNoteCanvasPreview();
@@ -47900,29 +47889,6 @@
     );
     showToast("Formatting removed · Plain");
     return true;
-  }
-  async function applyFusedTemplateFromWrite(){
-    if(!editorV2State.open||!editorV2State.api)return false;
-    if(editorV2Mode==="markdown"){
-      await leaveEditorV2MarkdownMode();
-    }
-    editorV2State.html=editorV2State.api.getHtml();
-    editorV2State.markdown=editorV2State.api.getMarkdown();
-    if(
-      !String(editorV2State.markdown||"").trim()&&
-      !(editorV2State.draftFiles||[]).length
-    ){
-      showToast("Write something before applying a template");
-      return false;
-    }
-    var applied=await applyPageTemplateToCurrentEditor(
-      "fused-journal",
-      "light",
-      editorV2State.html,
-      {openEditor:false}
-    );
-    if(!applied)showToast("Template could not be applied");
-    return applied;
   }
   async function applyNoteCanvas(options){
     if(!noteCanvasState||!editorV2State.api)return false;
