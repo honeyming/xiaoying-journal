@@ -6746,6 +6746,8 @@
     .post-studio-template-grid{
       display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px
     }
+    .ma-template-sheet{width:min(100%,460px);margin:0 auto}
+    .ma-template-grid{margin-top:10px}
     .post-studio-design-review{
       display:flex;align-items:center;gap:8px;margin:0 0 8px;
       padding:7px 9px;border:1px solid var(--line);border-radius:9px;
@@ -9611,6 +9613,19 @@
     </section>
   </section>
 </div>
+<div class="journal-sheet-overlay ma-template-overlay"
+     id="maTemplateOverlay" hidden>
+  <section class="journal-sheet ma-template-sheet" role="dialog"
+           aria-modal="true" aria-labelledby="maTemplateTitle">
+    <div class="journal-sheet-head">
+      <strong id="maTemplateTitle">MA templates</strong>
+      <button class="journal-sheet-close" id="maTemplateClose"
+              type="button" aria-label="Close templates">×</button>
+    </div>
+    <div class="post-studio-template-grid ma-template-grid"
+         id="maTemplateGrid"></div>
+  </section>
+</div>
 <div class="journal-sheet-overlay" id="reflectionOverlay" hidden>
   <section class="journal-sheet reflection-sheet" role="dialog"
            aria-modal="true" aria-labelledby="reflectionTitle">
@@ -10386,14 +10401,6 @@
         Find &amp; replace
       </button>
       <button type="button" role="menuitem"
-              data-editor-more-action="apply-template">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M5 5h14v14H5z"></path>
-          <path d="m8.5 12 2.2 2.2 4.8-4.8"></path>
-        </svg>
-        Apply template
-      </button>
-      <button type="button" role="menuitem"
               data-editor-more-action="template">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M5 5h14v14H5z"></path>
@@ -10719,6 +10726,8 @@
     </button>
     <button id="editorV2Polish" type="button"
             data-editor-mode="studio">MA</button>
+    <button id="editorV2Tools" type="button"
+            aria-label="Open MA tools">Tools</button>
     <button id="editorV2Markdown" type="button" data-editor-mode="md">MD</button>
     <button id="editorV2MindMap" type="button"
             aria-label="Insert mind map">MP</button>
@@ -15880,8 +15889,7 @@
     closeEditorDraftRecovery();
     openEditorV2(entry||null,{
       draftId:String(item.draftId||""),
-      loadDraft:true,
-      openMa:true
+      loadDraft:true
     }).catch(function(error){
       showToast(
         error&&error.message
@@ -34416,7 +34424,11 @@
     if(restoredDraft)showToast("Draft restored");
     if(openOptions.openMa===true&&editorV2State.api){
       setTimeout(function(){
-        openNoteCanvas({pageEdit:true,preserveBlank:true});
+        openNoteCanvas({
+          pageEdit:true,
+          preserveBlank:true,
+          primary:true
+        });
       },0);
     }
     return true;
@@ -35119,14 +35131,6 @@
       openEditorV2Find();
     }else if(action==="note-canvas"){
       openNoteCanvas();
-    }else if(action==="apply-template"){
-      openNoteCanvas({pageEdit:true,studio:true}).catch(function(error){
-        showToast(
-          error&&error.message
-            ?error.message
-            :"Template could not be applied"
-        );
-      });
     }else if(action==="template"){
       openEditorV2SaveTemplate();
     }else if(action==="settings"){
@@ -38623,6 +38627,19 @@
       );
     }
   };
+  $("maTemplateClose").onclick=closeMaTemplateChooser;
+  $("maTemplateOverlay").onclick=function(event){
+    if(event.target===this)closeMaTemplateChooser();
+  };
+  $("maTemplateGrid").onclick=async function(event){
+    var button=event.target.closest("[data-post-studio-template]");
+    if(!button||button.disabled)return;
+    var id=button.getAttribute("data-post-studio-template")||"";
+    button.disabled=true;
+    var applied=await applyMaTemplateChoice(id);
+    button.disabled=false;
+    if(applied)closeMaTemplateChooser();
+  };
   $("noteCanvasClose").onclick=function(){
     closeNoteCanvas();
   };
@@ -38631,12 +38648,7 @@
   $("noteCanvasUndo").onclick=noteCanvasUndoStep;
   $("noteCanvasTemplatesButton").onclick=function(){
     if(!noteCanvasState)return;
-    if(postStudioTool==="template"&&!$("postStudioTemplateTray").hidden){
-      postStudioCloseSections();
-      setPostStudioPanelOpen(false);
-      return;
-    }
-    postStudioSetTool("template");
+    openMaTemplateChooser();
   };
   $("noteCanvasPolish").onclick=function(){
     if(!noteCanvasState)return;
@@ -45894,12 +45906,36 @@
     renderPostStudioTemplatePanel();
     return noteCanvasState.designReview;
   }
-  function renderPostStudioTemplatePanel(){
-    var tray=$("postStudioTemplateTray");
-    if(!tray||!noteCanvasState)return false;
+  function postStudioTemplateCardsMarkup(reviewMarkup,activeTemplateId,plainActive){
     var kit=window.XiaoyingNoteCanvas||{};
     var templates=(Array.isArray(kit.templates)?kit.templates:[])
       .filter(function(template){return template.pageTemplate===true});
+    return (reviewMarkup||"")+
+      '<div class="post-studio-template-grid" role="group" '+
+      'aria-label="Page templates">'+
+      '<button type="button" class="post-studio-template-card" '+
+        'data-post-studio-template="plain" aria-pressed="'+
+        String(plainActive)+'">'+
+        "<strong>Plain</strong><small>Remove page formatting</small>"+
+        (plainActive?'<span class="post-studio-template-mark">✓</span>':"")+
+      "</button>"+
+      templates.map(function(template){
+        var label=postStudioTemplateLabel(template);
+        var active=String(template.id||"")===String(
+          activeTemplateId||""
+        );
+        return '<button type="button" class="post-studio-template-card" '+
+          'data-post-studio-template="'+escapeHtml(template.id||"")+'" '+
+          'aria-pressed="'+String(active)+'">'+
+          "<strong>"+escapeHtml(label[0])+"</strong>"+
+          "<small>"+escapeHtml(label[1])+"</small>"+
+          (active?'<span class="post-studio-template-mark">✓</span>':"")+
+          "</button>";
+      }).join("")+"</div>";
+  }
+  function renderPostStudioTemplatePanel(){
+    var tray=$("postStudioTemplateTray");
+    if(!tray||!noteCanvasState)return false;
     var review=noteCanvasState.designReview;
     var plainActive=String(noteCanvasState.templateId||"")==="plain"||(
       String(noteCanvasState.templateId||"")==="current"&&
@@ -45917,28 +45953,11 @@
         )+
         "</span></div>"
       :"";
-    tray.innerHTML=reviewMarkup+
-      '<div class="post-studio-template-grid" role="group" '+
-      'aria-label="Page templates">'+
-      '<button type="button" class="post-studio-template-card" '+
-        'data-post-studio-template="plain" aria-pressed="'+
-        String(plainActive)+'">'+
-        "<strong>Plain</strong><small>Remove page formatting</small>"+
-        (plainActive?'<span class="post-studio-template-mark">✓</span>':"")+
-      "</button>"+
-      templates.map(function(template){
-        var label=postStudioTemplateLabel(template);
-        var active=String(template.id||"")===String(
-          noteCanvasState.templateId||""
-        );
-        return '<button type="button" class="post-studio-template-card" '+
-          'data-post-studio-template="'+escapeHtml(template.id||"")+'" '+
-          'aria-pressed="'+String(active)+'">'+
-          "<strong>"+escapeHtml(label[0])+"</strong>"+
-          "<small>"+escapeHtml(label[1])+"</small>"+
-          (active?'<span class="post-studio-template-mark">✓</span>':"")+
-          "</button>";
-      }).join("")+"</div>";
+    tray.innerHTML=postStudioTemplateCardsMarkup(
+      reviewMarkup,
+      noteCanvasState.templateId,
+      plainActive
+    );
     return true;
   }
   function fusedMediaIds(element){
@@ -47608,6 +47627,7 @@
         themeId:editorV2State.themeId,
         themeCss:editorV2State.themeCss
       },
+      primary:openOptions.primary===true,
       styleId:styleId,
       templateId:fusedPage
         ?"fused-journal"
@@ -47637,10 +47657,7 @@
       editorV2State.entryId
     );
     $("noteCanvasSave").hidden=$("noteCanvasApply").hidden;
-    $("noteCanvasTemplatesButton").hidden=!(
-      editorV2State.pageEditor===true&&
-      editorV2State.entryId
-    );
+    $("noteCanvasTemplatesButton").hidden=false;
     var styles=Array.isArray(htmlKit.styleVariants)
       ?htmlKit.styleVariants
       :[];
@@ -47664,7 +47681,6 @@
     renderNoteCanvasTheme();
     renderNoteCanvasChangeLayer();
     $("noteCanvas").hidden=false;
-    if(openOptions.studio===true)postStudioSetTool("template");
     setNoteCanvasViewMode();
     $("noteCanvasPreview").onload=bindNoteCanvasPreviewEditing;
     scheduleNoteCanvasPreview();
@@ -47676,8 +47692,10 @@
   function closeNoteCanvas(options){
     var closeWholeEditor=!!(
       !(options&&options.keepEditor===true)&&
-      editorV2State.pageEditor===true&&
-      editorV2State.entryId
+      (
+        (editorV2State.pageEditor===true&&editorV2State.entryId)||
+        (noteCanvasState&&noteCanvasState.primary===true)
+      )
     );
     if(!noteCanvasState){
       if(closeWholeEditor)closeEditorV2();
@@ -47840,6 +47858,52 @@
     },60);
     return true;
   }
+  function openMaTemplateChooser(){
+    if(!editorV2State.open||!editorV2State.api)return false;
+    closeEditorV2TopMenus();
+    if(noteCanvasState){
+      postStudioCloseSections();
+      setPostStudioPanelOpen(false);
+    }
+    var current=noteCanvasState
+      ?String($("noteCanvasSource").value||editorV2State.api.getHtml())
+      :editorV2State.api.getHtml();
+    var detected=noteCanvasIsPageSource(current)
+      ?noteCanvasTemplateIdForSource(current,editorV2State.themeId)
+      :"";
+    $("maTemplateGrid").innerHTML=postStudioTemplateCardsMarkup(
+      "",
+      detected||"current",
+      !detected
+    );
+    $("maTemplateOverlay").hidden=false;
+    return true;
+  }
+  function closeMaTemplateChooser(){
+    $("maTemplateOverlay").hidden=true;
+  }
+  async function applyMaTemplateChoice(id){
+    if(!id||!editorV2State.open||!editorV2State.api)return false;
+    var fromCanvas=!!noteCanvasState;
+    if(fromCanvas)noteCanvasSyncPreviewSource();
+    if(editorV2Mode==="markdown")await leaveEditorV2MarkdownMode();
+    editorV2State.html=fromCanvas
+      ?String($("noteCanvasSource").value||editorV2State.api.getHtml())
+      :editorV2State.api.getHtml();
+    editorV2State.markdown=editorV2State.api.getMarkdown();
+    if(id==="plain"){
+      return applyPlainToCurrentEditor(editorV2State.html);
+    }
+    var applied=await applyPageTemplateToCurrentEditor(
+      id,
+      "light",
+      editorV2State.html,
+      {openEditor:false}
+    );
+    if(applied&&fromCanvas)closeNoteCanvas({keepEditor:true});
+    if(!applied)showToast("Template could not be applied");
+    return applied;
+  }
   async function applyPlainToCurrentEditor(baseHtml){
     var api=editorV2State.api;
     var intelligence=window.XiaoyingDesignIntelligence;
@@ -47975,11 +48039,11 @@
     if(applyOptions.keepCanvasOpen===true){
       // Keep MA visible until the native save callback closes the editor.
     }else if(pageTemplate){
-      closeNoteCanvas();
+      closeNoteCanvas({keepEditor:true});
       $("editorV2Preview").hidden=false;
       renderEditorV2Preview();
     }else{
-      closeNoteCanvas();
+      closeNoteCanvas({keepEditor:true});
       $("editorV2Root").hidden=false;
       editorV2State.api.focus();
     }
@@ -48382,7 +48446,19 @@
     revealEditorV2ActiveBlock();
   };
   $("editorV2Polish").onclick=function(){
-    openNoteCanvas({pageEdit:true,studio:true});
+    openMaTemplateChooser();
+  };
+  $("editorV2Tools").onclick=function(){
+    openNoteCanvas({
+      pageEdit:true,
+      preserveBlank:true
+    }).catch(function(error){
+      showToast(
+        error&&error.message
+          ?error.message
+          :"Tools could not be opened"
+      );
+    });
   };
   $("editorV2Html").onclick=function(){
     var tray=$("editorV2Tray");

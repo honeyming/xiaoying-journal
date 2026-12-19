@@ -1094,8 +1094,8 @@ test("exposes Write sharing, MA, details and editor settings", () => {
   assert.match(html, /data-editor-more-action="details"/);
   assert.doesNotMatch(html, /data-editor-more-action="note-canvas"/);
   assert.match(html, /id="editorV2Polish"[^>]*>MA</);
-  assert.match(html, /data-editor-more-action="apply-template"/);
-  assert.match(html, /Apply template/);
+  assert.doesNotMatch(html, /data-editor-more-action="apply-template"/);
+  assert.doesNotMatch(html, /Apply template/);
   assert.match(html, /data-editor-more-action="template"/);
   assert.match(html, /data-editor-more-action="settings"/);
   assert.match(html, /id="editorV2DetailsSheet"/);
@@ -4122,7 +4122,7 @@ test("renders target, tabs and sections from shared state", () => {
   assert.match(html, /runUnifiedPolishAction\(/);
 });
 
-test("routes normal Write MA through note-canvas and the shared adapter", () => {
+test("routes normal Write MA through the dedicated template chooser", () => {
   assert.match(html, /function editorV2UnifiedPolishAdapter\(/);
   assert.match(html, /kind:"prosemirror"/);
   assert.match(html, /applyCss:function\(css,scope\)/);
@@ -4130,7 +4130,7 @@ test("routes normal Write MA through note-canvas and the shared adapter", () => 
   assert.match(html, /wrapSelection:function\(action\)/);
   assert.match(
     html,
-    /\$\("editorV2Polish"\)\.onclick=function\(\)\{[\s\S]*?openNoteCanvas\(\{pageEdit:true,studio:true\}\)/,
+    /\$\("editorV2Polish"\)\.onclick=function\(\)\{[\s\S]*?openMaTemplateChooser\(\)/,
   );
 });
 
@@ -4208,14 +4208,22 @@ test("treats a Ma page selection as the live text target", () => {
   assert.doesNotMatch(html, /viewMode==="code"/);
 });
 
-test("opens MA for post editing and auto-shows Tools for a new Write", () => {
+test("opens new and existing posts in the same MA editor", () => {
   assert.match(
     html,
     /openEditorV2\(entry,\{[\s\S]*?pageEditor:true,[\s\S]*?openMa:true/,
   );
   assert.match(
     html,
-    /openEditorV2\(null,\{openMa:true\}\)\.catch/,
+    /\$\("writeButton"\)\.onclick=function\(\)\{[\s\S]*?openEditorV2\(null,\{openMa:true\}\)/,
+  );
+  assert.match(
+    html,
+    /if\(openOptions\.openMa===true&&editorV2State\.api\)\{[\s\S]*?openNoteCanvas\(\{[\s\S]*?pageEdit:true,[\s\S]*?preserveBlank:true,[\s\S]*?primary:true/,
+  );
+  assert.match(
+    html,
+    /noteCanvasState&&noteCanvasState\.primary===true[\s\S]*?if\(closeWholeEditor\)closeEditorV2\(\)/,
   );
   const clickStart = html.indexOf(
     'var pageSnippet=event.target.closest(".journal-html-snippet")',
@@ -4250,6 +4258,19 @@ test("opens MA for post editing and auto-shows Tools for a new Write", () => {
   );
 });
 
+test("keeps Tools inside MA without auto-expanding it", () => {
+  assert.match(html, /id="editorV2Tools"[\s\S]*?Open MA tools/);
+  assert.match(
+    html,
+    /\$\("editorV2Tools"\)\.onclick=function\(\)\{[\s\S]*?pageEdit:true,[\s\S]*?preserveBlank:true/,
+  );
+  assert.match(html, /var preserveBlank=openOptions\.preserveBlank===true/);
+  assert.doesNotMatch(
+    html,
+    /if\(openOptions\.tools===true\)setPostStudioPanelOpen\(true\)/,
+  );
+});
+
 test("sends and closes an existing template post in one action", () => {
   const closeStart = html.indexOf("function closeNoteCanvas()");
   const closeEnd = html.indexOf(
@@ -4260,7 +4281,7 @@ test("sends and closes an existing template post in one action", () => {
   assert.doesNotMatch(closeSource, /editorV2State\.api\.focus\(\)/);
   assert.match(
     html,
-    /editorV2State\.pageEditor===true&&\s*editorV2State\.entryId[\s\S]*?closeNoteCanvas\(\);[\s\S]*?closeEditorV2\(\)/,
+    /var closeWholeEditor=!!\([\s\S]*?editorV2State\.pageEditor===true&&[\s\S]*?editorV2State\.entryId[\s\S]*?if\(closeWholeEditor\)closeEditorV2\(\)/,
   );
   assert.match(
     html,
@@ -4417,19 +4438,22 @@ test("uses MA instead of a duplicate Start with template action", () => {
 
 test("opens the full MA template chooser from Write instead of hardcoding one", () => {
   assert.doesNotMatch(html, /function applyFusedTemplateFromWrite\(\)/);
+  assert.doesNotMatch(html, /data-editor-more-action="apply-template"/);
+  assert.doesNotMatch(html, /Apply template/);
+  assert.match(html, /id="maTemplateOverlay"/);
+  assert.match(html, /id="maTemplateGrid"/);
+  assert.match(html, /function openMaTemplateChooser\(\)/);
+  assert.match(html, /function applyMaTemplateChoice\(id\)/);
   assert.match(
     html,
-    /action==="apply-template"[\s\S]*?openNoteCanvas\(\{pageEdit:true,studio:true\}\)/,
+    /applyPageTemplateToCurrentEditor\([\s\S]*?\{openEditor:false\}/,
   );
   const studio = html.slice(
     html.indexOf("async function openNoteCanvas"),
     html.indexOf("function closeNoteCanvas"),
   );
   assert.doesNotMatch(studio, /studioAdapted|canvasKit\.adaptPageTemplate\(/);
-  assert.match(
-    studio,
-    /if\(openOptions\.studio===true\)postStudioSetTool\("template"\)/,
-  );
+  assert.doesNotMatch(studio, /openOptions\.studio===true/);
   assert.match(html, /function renderPostStudioTemplatePanel\(/);
   assert.match(
     html,
@@ -4464,7 +4488,11 @@ test("offers direct page templates inside MA for an edited post", () => {
   assert.match(html, /style==="littleh-travel-story"[\s\S]*?"travel-story"/);
   assert.match(
     html,
-    /\$\("noteCanvasTemplatesButton"\)\.hidden=!\([\s\S]*?editorV2State\.pageEditor===true[\s\S]*?editorV2State\.entryId/,
+    /\$\("noteCanvasTemplatesButton"\)\.hidden=false/,
+  );
+  assert.match(
+    html,
+    /\$\("noteCanvasTemplatesButton"\)\.onclick=function\(\)\{[\s\S]*?openMaTemplateChooser\(\)/,
   );
   const prepareStart = html.indexOf("function postStudioPrepare()");
   const prepareEnd = html.indexOf("\n  function postStudioSetTool", prepareStart);
@@ -4473,23 +4501,6 @@ test("offers direct page templates inside MA for an edited post", () => {
     prepareSource,
     /applyPostStudioTemplate|ensurePostStudioTemplate/,
   );
-});
-
-test("opens compact Tools for new Write notes without injecting starter content", () => {
-  assert.match(
-    html,
-    /\$\("writeButton"\)\.onclick=function\(\)\{[\s\S]*?openEditorV2\(null,\{openMa:true\}\)/,
-  );
-  assert.match(
-    html,
-    /restoredDraft\)showToast\("Draft restored"\)[\s\S]*?openNoteCanvas\(\{pageEdit:true,preserveBlank:true\}\)/,
-  );
-  assert.match(html, /var preserveBlank=openOptions\.preserveBlank===true/);
-  assert.match(
-    html,
-    /:preserveBlank\s*\?\s*current\s*:\s*starterHtml/,
-  );
-  assert.match(html, /loadDraft:true,\s*openMa:true/);
 });
 
 test("keeps MA focused on contextual tools with one beauty shortcut", () => {
