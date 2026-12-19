@@ -94,7 +94,8 @@
         "Use only facts, quotations and media already present in the post.",
         "Choose 18 to 28 real sections for a long post and never pad with demo text.",
         "Add route, stats, timeline, gear, budget or weather only when evidence exists.",
-        "Use dividers only inside the story, never as a trailing signature/footer device.",
+        "Use the original three-blossom Sakura Fusion divider once at the bottom center; never add a signature or footer.",
+        "Vary adjacent compositions: media strips, side notes, quote bands, receipt rows, chat bubbles and timelines.",
         "Use the app's current reading font, size, line height and paragraph gap; end with compact padding."
       ]
     },
