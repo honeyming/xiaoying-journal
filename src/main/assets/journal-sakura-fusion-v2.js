@@ -48,10 +48,23 @@
 
   function svgDivider(){
     return '<div class="divider"><span class="ln"></span><span class="ic">'+
-      '<svg viewBox="0 0 84 20" aria-hidden="true">'+
-      '<path d="M12 10C8 8.8 7 6.8 10.3 4.5L12 6.5l1.7-2c3.3 2.3 2.3 4.3-1.7 5.5Z"/>'+
-      '<path d="M45 10c-4-1.2-5-3.2-1.7-5.5L45 6.5l1.7-2c3.3 2.3 2.3 4.3-1.7 5.5Z" opacity=".7"/>'+
-      '<path d="M75 10c-4-1.2-5-3.2-1.7-5.5L75 6.5l1.7-2c3.3 2.3 2.3 4.3-1.7 5.5Z" opacity=".4"/>'+
+      '<svg viewBox="0 0 84 20" aria-hidden="true" '+
+      'style="display:block;width:84px;height:20px">'+
+      '<path d="M 12 10 C 8.03 8.83 7.03 6.77 10.33 4.53 L 12 6.49 L 13.67 4.53 C 16.97 6.77 15.97 8.83 12 10 Z" fill="var(--accent,#e7a4b7)"/>'+
+      '<path d="M 12 10 C 9.11 12.83 7.08 12.83 5.44 9.91 L 10.51 9.2 Z" fill="var(--accent,#e7a4b7)"/>'+
+      '<path d="M 12 10 C 12.29 13.66 11.03 15.19 7.74 15.22 L 10.51 9.2 Z" fill="var(--accent,#e7a4b7)"/>'+
+      '<path d="M 12 10 C 14.89 12.83 14.89 14.86 12 16.53 L 13.49 9.2 Z" fill="var(--accent,#e7a4b7)"/>'+
+      '<path d="M 12 10 C 12.29 6.34 13.81 5.1 16.95 6.21 L 13.49 9.2 Z" fill="var(--accent,#e7a4b7)"/>'+
+      '<path d="M 42 10 C 38.03 8.83 37.03 6.77 40.33 4.53 L 42 6.49 L 43.67 4.53 C 46.97 6.77 45.97 8.83 42 10 Z" fill="var(--accent,#e7a4b7)" opacity="0.7"/>'+
+      '<path d="M 42 10 C 39.11 12.83 37.08 12.83 35.44 9.91 L 40.51 9.2 Z" fill="var(--accent,#e7a4b7)" opacity="0.7"/>'+
+      '<path d="M 42 10 C 42.29 13.66 41.03 15.19 37.74 15.22 L 40.51 9.2 Z" fill="var(--accent,#e7a4b7)" opacity="0.7"/>'+
+      '<path d="M 42 10 C 44.89 12.83 44.89 14.86 42 16.53 L 43.49 9.2 Z" fill="var(--accent,#e7a4b7)" opacity="0.7"/>'+
+      '<path d="M 42 10 C 42.29 6.34 43.81 5.1 46.95 6.21 L 43.49 9.2 Z" fill="var(--accent,#e7a4b7)" opacity="0.7"/>'+
+      '<path d="M 72 10 C 68.03 8.83 67.03 6.77 70.33 4.53 L 72 6.49 L 73.67 4.53 C 76.97 6.77 75.97 8.83 72 10 Z" fill="var(--accent,#e7a4b7)" opacity="0.4"/>'+
+      '<path d="M 72 10 C 69.11 12.83 67.08 12.83 65.44 9.91 L 70.51 9.2 Z" fill="var(--accent,#e7a4b7)" opacity="0.4"/>'+
+      '<path d="M 72 10 C 72.29 13.66 71.03 15.19 67.74 15.22 L 70.51 9.2 Z" fill="var(--accent,#e7a4b7)" opacity="0.4"/>'+
+      '<path d="M 72 10 C 74.89 12.83 74.89 14.86 72 16.53 L 73.49 9.2 Z" fill="var(--accent,#e7a4b7)" opacity="0.4"/>'+
+      '<path d="M 72 10 C 72.29 6.34 73.81 5.1 76.95 6.21 L 73.49 9.2 Z" fill="var(--accent,#e7a4b7)" opacity="0.4"/>'+
       "</svg></span><span class=\"ln\"></span></div>";
   }
 

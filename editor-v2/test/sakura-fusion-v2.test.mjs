@@ -172,3 +172,19 @@ test("renders prose, reversed side and warning note variants", () => {
   assert.match(html, /class="sec side rev"/);
   assert.match(html, /class="sec note warn"/);
 });
+
+test("uses the original three-blossom v2 divider with sized accent paths", () => {
+  const html = template.render({
+    meta: { title: "Divider" },
+    sections: [{ type: "divider" }],
+  });
+  assert.match(
+    html,
+    /style="display:block;width:84px;height:20px"/,
+  );
+  assert.equal((html.match(/<path\b/g) || []).length, 15);
+  assert.equal(
+    (html.match(/fill="var\(--accent,#e7a4b7\)"/g) || []).length,
+    15,
+  );
+});
