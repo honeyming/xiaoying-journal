@@ -4412,6 +4412,15 @@ test("restores missing page-template CSS from the stored theme id", () => {
   assert.match(source, /item&&item\.theme_id/);
   assert.match(source, /pageCssForStyle\(themeId\)/);
   assert.match(source, /buildJournalThemeStyleBlock\(/);
+  assert.match(source, /isFusionV2[\s\S]*?"sakura-fusion-v2"/);
+  assert.match(source, /themeId==="sakura-fusion-v2"/);
+});
+
+test("updates Sakura Fusion v2 light and dark theme attributes", () => {
+  assert.match(
+    html,
+    /function sourceWithPageTheme\(source,theme\)\{[\s\S]*?xy-sakura-fusion-v2[\s\S]*?data-theme/,
+  );
 });
 
 test("uses one visible MA surface", () => {

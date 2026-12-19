@@ -815,6 +815,35 @@ test("round-trips generated full-page CSS without re-scoping it", () => {
   assert.equal(parsed.scopedCss, css);
 });
 
+test("retains Sakura Fusion v2 scoped full-page CSS", () => {
+  const css = [
+    ".xy-sakura-fusion-v2{--fs:20px}",
+    "@scope (.xy-sakura-fusion-v2){",
+    "  .sec{margin:0 0 18px}",
+    "  @media (max-width:520px){.stats{gap:5px}}",
+    "}",
+  ].join("\n");
+  const block = buildJournalThemeStyleBlock(
+    "sakura-fusion-v2",
+    css,
+    true,
+  );
+  const parsed = parseJournalThemeStyleBlock(block);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.themeId, "sakura-fusion-v2");
+  assert.equal(parsed.scopedCss, css);
+  const clean = sanitizeHtml(
+    '<div class="xy-littleh-page xy-sakura-fusion-v2" ' +
+      'data-fusion-v2-page="true" data-theme="light">' +
+      '<div class="wrap"></div></div>' +
+      block,
+  );
+  assert.match(clean, /data-journal-theme-css/);
+  assert.match(clean, /data-theme="light"/);
+  assert.match(clean, /@scope \(\.xy-sakura-fusion-v2\)/);
+  assert.match(clean, /\.sec\{margin:0 0 18px\}/);
+});
+
 test("scopes snippet component CSS inside one post", () => {
   const scoped = scopeJournalThemeCss(
     ".sp-divider-dot{display:flex;gap:9px}",
