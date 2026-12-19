@@ -6748,22 +6748,34 @@
     }
     .ma-template-overlay{
       z-index:185;
-      padding:10px 8px calc(8px + var(--safe-bottom,0px))
+      padding:6px 6px calc(6px + var(--safe-bottom,0px))
     }
     .ma-template-sheet{
-      width:min(100%,460px);margin:0 auto;
-      max-height:min(72dvh,520px);
-      padding:10px 10px calc(10px + var(--safe-bottom,0px));
-      border-radius:18px
+      width:min(100%,440px);margin:0 auto;
+      max-height:min(64dvh,420px);
+      padding:8px 8px calc(8px + var(--safe-bottom,0px));
+      border-radius:10px;box-shadow:none
     }
-    .ma-template-sheet .journal-sheet-head strong{font-size:15px}
-    .ma-template-grid{gap:5px;margin-top:7px}
+    .ma-template-sheet .journal-sheet-head{min-height:30px}
+    .ma-template-sheet .journal-sheet-head strong{font-size:13px}
+    .ma-template-sheet .journal-sheet-close{
+      width:32px;height:32px;border:0;background:transparent
+    }
+    .ma-template-grid{gap:4px;margin-top:5px}
     .ma-template-grid .post-studio-template-card{
-      min-height:62px;gap:1px;padding:7px 8px;border-radius:8px
+      display:flex;align-items:center;min-height:38px;height:38px;
+      gap:0;padding:0 10px;border-color:transparent;border-radius:4px;
+      background:var(--control-bg);box-shadow:none
     }
-    .ma-template-grid .post-studio-template-card strong{font-size:12px}
-    .ma-template-grid .post-studio-template-card small{
-      font-size:10px;line-height:1.25
+    .ma-template-grid .post-studio-template-card[aria-pressed="true"]{
+      border-color:var(--pink);background:var(--pink-field)
+    }
+    .ma-template-grid .post-studio-template-card strong{
+      font-size:12px;font-weight:650;line-height:1
+    }
+    .ma-template-grid .post-studio-template-mark{
+      right:6px;top:50%;width:16px;height:16px;
+      transform:translateY(-50%);font-size:10px
     }
     .post-studio-design-review{
       display:flex;align-items:center;gap:8px;margin:0 0 8px;
@@ -45968,7 +45980,7 @@
       '<button type="button" class="post-studio-template-card" '+
         'data-post-studio-template="plain" aria-pressed="'+
         String(plainActive)+'">'+
-        "<strong>Plain</strong><small>Remove page formatting</small>"+
+        "<strong>Plain</strong>"+
         (plainActive?'<span class="post-studio-template-mark">✓</span>':"")+
       "</button>"+
       templates.map(function(template){
@@ -45980,7 +45992,6 @@
           'data-post-studio-template="'+escapeHtml(template.id||"")+'" '+
           'aria-pressed="'+String(active)+'">'+
           "<strong>"+escapeHtml(label[0])+"</strong>"+
-          "<small>"+escapeHtml(label[1])+"</small>"+
           (active?'<span class="post-studio-template-mark">✓</span>':"")+
           "</button>";
       }).join("")+"</div>";
