@@ -62,7 +62,7 @@ test("ships all 31 fusion blocks with a scoped app stylesheet", () => {
   assert.match(template.pageCss(), /@scope \(\.xy-sakura-fusion-v2\)/);
   assert.match(template.pageCss(), /--fs:calc\(var\(--reading-base-font-size,20px\)/);
   assert.match(template.pageCss(), /--lh:var\(--reading-line-height,1\.68\)/);
-  assert.match(template.pageCss(), /--pad-bottom:14px/);
+  assert.match(template.pageCss(), /--pad-bottom:8px/);
   assert.match(
     template.pageCss(),
     /\.quote\.big,\.quote:not\(\.bar\):not\(\.verse\)\{[\s\S]*?var\(--accent-soft\)/,

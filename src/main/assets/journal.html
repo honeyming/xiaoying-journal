@@ -617,6 +617,11 @@
       margin-left:0;margin-right:0;padding-left:0;padding-right:0;
       border-left:0;background:transparent;box-shadow:none
     }
+    html[data-card-style] .entry.has-page-template{
+      margin-bottom:1px!important;padding-bottom:0!important;
+      border:0!important;border-radius:0!important;
+      background:transparent!important;box-shadow:none!important
+    }
     .entry-body.page-template{
       width:100%;max-width:100%;
       margin-left:0;margin-right:0
@@ -43648,13 +43653,28 @@
         ".xy-sakura-fusion-v2,"+"[data-fusion-v2-page=\"true\"]"
       );
       if(fusionV2Page){
-        while(
-          chromeWrap.lastElementChild&&
-          chromeWrap.lastElementChild.matches(
-            ".sec.sign,.sec.footer"
-          )
-        ){
-          chromeWrap.lastElementChild.remove();
+        var v2Dividers=Array.prototype.slice.call(
+          chromeWrap.children
+        ).filter(function(node){
+          return node.matches(".sec.divider");
+        });
+        var lastV2Divider=v2Dividers[v2Dividers.length-1];
+        if(lastV2Divider){
+          var following=lastV2Divider.nextSibling;
+          while(following){
+            var nextFollowing=following.nextSibling;
+            following.remove();
+            following=nextFollowing;
+          }
+        }else{
+          while(
+            chromeWrap.lastElementChild&&
+            chromeWrap.lastElementChild.matches(
+              ".sec.sign,.sec.footer"
+            )
+          ){
+            chromeWrap.lastElementChild.remove();
+          }
         }
       }else{
         Array.prototype.slice.call(chromeWrap.children).forEach(function(node){
