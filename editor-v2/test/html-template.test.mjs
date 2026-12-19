@@ -220,12 +220,16 @@ test("offers restrained style variants on one stable document structure", () => 
   );
 });
 
-test("uses only the original Little H stylesheet for its page templates", () => {
+test("keeps original Little H CSS and appends reading typography overrides", () => {
   const id = "littleh-long-journal";
   const variant = template.styleVariants.find((item) => item.id === id);
   assert.equal(variant.pageTemplate, true);
   assert.ok(template.pageCssForStyle(id).startsWith(variant.css));
-  assert.match(template.pageCssForStyle(id), /font-size:15px!important/);
+  assert.match(
+    template.pageCssForStyle(id),
+    /--fs-body:calc\(var\(--reading-base-font-size,20px\)/,
+  );
+  assert.match(template.pageCssForStyle(id), /font-size:var\(--fs-body\)!important/);
   assert.notEqual(template.pageCssForStyle(id), template.cssForStyle(id));
 
   const document = template.standaloneDocument({
@@ -241,7 +245,7 @@ test("uses only the original Little H stylesheet for its page templates", () => 
   );
   assert.doesNotMatch(document, /:has\(/);
   assert.match(document, /body\{background:#f3ede8/);
-  assert.doesNotMatch(document, /--reading-base-font-size/);
+  assert.match(document, /--reading-base-font-size/);
 });
 
 test("registers Daily Leaf and Roadbook page styles", () => {

@@ -680,12 +680,33 @@
 
   var HERMES_COMPACT_STYLE = [
     '.journal-document[data-theme] .xy-littleh-page:not(.app-page){',
-    'font-size:15px!important;line-height:1.68!important}',
+    '--fs-body:calc(var(--reading-base-font-size,20px)*var(--reading-font-scale,1));',
+    '--lh-body:var(--reading-line-height,1.68);',
+    '--gap-block:calc(var(--paragraph-gap,10px) + 4px);',
+    '--font-sans:var(--reading-font-family,"Xiaoying Sans","Noto Sans SC",sans-serif);',
+    '--font-serif:var(--reading-font-family,"Xiaoying Sans","Noto Sans SC",sans-serif);',
+    '--font-kai:var(--reading-font-family,"Xiaoying Sans","Noto Sans SC",sans-serif);',
+    'font-family:var(--reading-font-family,"Xiaoying Sans","Noto Sans SC",sans-serif)!important;',
+    'font-size:var(--fs-body)!important;line-height:var(--lh-body)!important}',
     '.journal-document[data-theme] .xy-littleh-page:not(.app-page) .wrap{',
+    'padding-top:8px!important;padding-bottom:14px!important;',
     'padding-left:max(10px,var(--xy-page-pad,12px));',
     'padding-right:max(10px,var(--xy-page-pad,12px))}',
+    '.journal-document[data-theme] .xy-littleh-page:not(.app-page) .cover{',
+    'padding:12px 0 16px!important;margin-bottom:18px!important}',
+    '.journal-document[data-theme] .xy-littleh-page:not(.app-page) .block{',
+    'margin-bottom:var(--gap-block)!important}',
     '.journal-document[data-theme] .xy-littleh-page:not(.app-page) p{',
-    'margin-top:.28em;margin-bottom:var(--xy-para-gap,7px)!important}'
+    'margin-top:0!important;margin-bottom:var(--paragraph-gap,10px)!important}',
+    '.journal-document[data-theme] .xy-littleh-page:not(.app-page) .prose{',
+    'font-family:inherit!important;font-size:var(--fs-body)!important;',
+    'line-height:var(--lh-body)!important}',
+    '.journal-document[data-theme] .xy-littleh-page:not(.app-page) .side .txt{',
+    'font-family:inherit!important;font-size:var(--fs-body)!important;',
+    'line-height:var(--lh-body)!important}',
+    '.journal-document[data-theme] .xy-littleh-page:not(.app-page) .sign,',
+    '.journal-document[data-theme] .xy-littleh-page:not(.app-page) .foot{',
+    'display:none!important}'
   ].join("\n");
 
   var STYLE_VARIANTS = [

@@ -4495,6 +4495,14 @@ test("keeps the flat compact MA chooser above the editor and cleans it up", () =
   );
   assert.match(
     html,
+    /\.ma-template-grid \.post-studio-template-card strong\{[\s\S]*?font-weight:500/,
+  );
+  assert.match(
+    html,
+    /\.ma-template-grid \.post-studio-template-card:last-child\{\s*grid-column:1\/-1/,
+  );
+  assert.match(
+    html,
     /function closeEditorV2TopmostOverlay\(\)\{\s*if\(!\$\("maTemplateOverlay"\)\.hidden\)\{\s*closeMaTemplateChooser\(\);\s*return true/,
   );
   assert.match(html, /function closeEditorV2\(\)\{\s*closeMaTemplateChooser\(\)/);

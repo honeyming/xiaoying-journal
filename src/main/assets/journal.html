@@ -6763,15 +6763,19 @@
     }
     .ma-template-grid{gap:4px;margin-top:5px}
     .ma-template-grid .post-studio-template-card{
-      display:flex;align-items:center;min-height:38px;height:38px;
+      display:flex;align-items:center;justify-content:center;min-height:38px;height:38px;
       gap:0;padding:0 10px;border-color:transparent;border-radius:4px;
-      background:var(--control-bg);box-shadow:none
+      background:var(--control-bg);box-shadow:none;text-align:center
+    }
+    .ma-template-grid .post-studio-template-card:last-child{
+      grid-column:1/-1
     }
     .ma-template-grid .post-studio-template-card[aria-pressed="true"]{
       border-color:var(--pink);background:var(--pink-field)
     }
     .ma-template-grid .post-studio-template-card strong{
-      font-size:12px;font-weight:650;line-height:1
+      width:100%;font-size:12px;font-weight:500;line-height:1;
+      letter-spacing:.01em;text-align:center
     }
     .ma-template-grid .post-studio-template-mark{
       right:6px;top:50%;width:16px;height:16px;
@@ -40126,6 +40130,8 @@
           "Use one or two narrative blocks at most",
           "Choose media layout by count: one image full-width, two paired, three or more carousel or filmstrip",
           "Keep the page light and transparent so it matches the journal theme",
+          "Use the app's current reading font, size, line height and paragraph gap",
+          "End after the content with compact padding; do not add a signature or footer",
           "Prefer this template for long mixed prose and media unless a more specific template is clearly better"
         ]
       },
@@ -40150,7 +40156,8 @@
           "Use only facts, quotations and media already in the post",
           "Use 18 to 28 real sections for a long post",
           "Route, stats, timeline, gear, budget and weather require evidence",
-          "Use one or two dividers at most"
+          "Use the app's current reading font, size, line height and paragraph gap",
+          "End with compact padding; never add a trailing divider, signature or footer"
         ]
       },
       {
@@ -40168,6 +40175,11 @@
           {id:"photo",useWhen:"photos are evidence for the story rather than a separate gallery"},
           {id:"capsule",useWhen:"the author addresses a future self or wants a time marker"},
           {id:"details",useWhen:"secondary material would interrupt the main reading flow"}
+        ],
+        layoutRules:[
+          "Match the app's current reading font, size, line height and paragraph gap",
+          "Keep Long Journal's own reflective modules and its own CSS",
+          "Remove only trailing signature, footer and divider chrome"
         ]
       },
       {
@@ -40186,6 +40198,11 @@
           {id:"gear",useWhen:"equipment, packing or preparation is materially useful"},
           {id:"warning",useWhen:"weather, road or safety lessons should stand out"},
           {id:"closing",useWhen:"the journey needs a quiet final reflection"}
+        ],
+        layoutRules:[
+          "Match the app's current reading font, size, line height and paragraph gap",
+          "Keep Travel Story's own route, stats, timeline, vlog and photo modules and its own CSS",
+          "Remove only trailing signature, footer and divider chrome"
         ]
       },
       {
@@ -43620,6 +43637,36 @@
       }
     }
     collapseNestedPage();
+    if(
+      !page.matches(
+        ".xy-fused-page,.app-page"
+      )
+    ){
+      var chromeWrap=page.querySelector(".wrap")||page;
+      var fusionV2Page=page.matches(
+        ".xy-sakura-fusion-v2,"+"[data-fusion-v2-page=\"true\"]"
+      );
+      if(fusionV2Page){
+        while(
+          chromeWrap.lastElementChild&&
+          chromeWrap.lastElementChild.matches(
+            ".sec.sign,.sec.footer,.sec.divider"
+          )
+        ){
+          chromeWrap.lastElementChild.remove();
+        }
+      }else{
+        Array.prototype.slice.call(chromeWrap.children).forEach(function(node){
+          if(node.matches(".sign,.foot,footer.sign"))node.remove();
+        });
+        while(
+          chromeWrap.lastElementChild&&
+          chromeWrap.lastElementChild.classList.contains("divider")
+        ){
+          chromeWrap.lastElementChild.remove();
+        }
+      }
+    }
     Array.prototype.slice.call(parsed.body.children).forEach(function(node){
       if(node===page)return;
       if(
