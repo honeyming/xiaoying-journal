@@ -102,10 +102,70 @@ test("renders a real post without demo article content", () => {
   assert.doesNotMatch(html, /灯塔角|望湖岭|旧笔记本/);
 });
 
-test("opens a blank post with editable placeholders", () => {
+test("opens a blank post with the full subtractable 31-type showcase", () => {
   const html = template.blankHtml({});
   assert.match(html, /data-fusion-v2-page="true"/);
-  assert.match(html, /data-editor-placeholder="true">Start writing here/);
+  const blockTypes = Array.from(
+    html.matchAll(/data-fusion-v2-block="([^"]+)"/g),
+    (match) => match[1],
+  );
+  assert.equal(blockTypes.length, 34);
+  assert.equal(new Set(blockTypes).size, 31);
+  for (const block of template.blocks()) {
+    assert.ok(blockTypes.includes(block.type), `missing ${block.type}`);
+  }
+  assert.match(html, /class="sec hero"/);
+  assert.match(html, /prose drop/);
+  assert.match(html, /photos polaroid/);
+  assert.match(html, /note warn/);
+  assert.match(html, /data-fusion-v2-block="footer"/);
+  assert.doesNotMatch(html, /data-editor-placeholder/);
   assert.match(html, /data-fusion-v2-block="divider"/);
   assert.equal(template.guide().elements.length, 31);
+});
+
+test("uses the rich showcase for empty content but not for a real post", () => {
+  const empty = template.adapt("", { date: "2026.12.19" });
+  assert.equal(
+    (empty.match(/data-fusion-v2-block=/g) || []).length,
+    34,
+  );
+  assert.match(empty, /2026\.12\.19/);
+
+  const real = template.adapt(
+    "<h1>冬日骑行</h1><p>潮白河的冰面刚刚安静下来。</p><img src=\"river.jpg\">",
+    { date: "2026.12.19", themeMode: "light", accent: "sage" },
+  );
+  assert.match(real, /冬日骑行/);
+  assert.match(real, /潮白河的冰面刚刚安静下来/);
+  assert.doesNotMatch(real, /折多山|稻城|红灯牌收音机/);
+});
+
+test("preserves an existing Sakura Fusion v2 page instead of flattening its blocks", () => {
+  const source = [
+    '<div class="xy-littleh-page xy-sakura-fusion-v2" ',
+    'data-fusion-v2-page="true" data-theme="light">',
+    '<section data-fusion-v2-block="stats">6 天 1240 km</section>',
+    '<section data-fusion-v2-block="route">成都 雅安 康定</section>',
+    '<section data-fusion-v2-block="capsule">写给一年后的自己</section>',
+    "</div>",
+  ].join("");
+  const kept = template.adapt(source, { themeMode: "light" });
+  assert.match(kept, /data-fusion-v2-block="stats"/);
+  assert.match(kept, /data-fusion-v2-block="route"/);
+  assert.match(kept, /data-fusion-v2-block="capsule"/);
+});
+
+test("renders prose, reversed side and warning note variants", () => {
+  const html = template.render({
+    meta: { title: "Variants" },
+    sections: [
+      { type: "prose", dropcap: true, columns: true, html: "<p>正文</p>" },
+      { type: "side", reverse: true, emoji: "📻", html: "<div>旁注</div>" },
+      { type: "note", variant: "warn", title: "提醒", text: "注意" },
+    ],
+  });
+  assert.match(html, /class="sec prose drop cols"/);
+  assert.match(html, /class="sec side rev"/);
+  assert.match(html, /class="sec note warn"/);
 });

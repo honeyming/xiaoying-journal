@@ -4360,6 +4360,8 @@ test("shows applied page templates with the timeline renderer", () => {
 });
 
 test("renders fused MA with the same page layout as the journal", () => {
+  assert.match(html, /\^\(\?:littleh-\|sakura-fusion-v2\)/);
+  assert.match(html, /indexOf\("\.xy-sakura-fusion-v2"\)>=0/);
   assert.match(
     htmlTemplateSource,
     /\/\^\(\?:littleh-\|fused-\|app-\)\//,

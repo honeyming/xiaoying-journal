@@ -31414,8 +31414,11 @@
       );
   }
   function editorV2UsesPageTemplate(){
-    return /^littleh-/.test(String(editorV2State.themeId||""))||
-      String(editorV2State.themeCss||"").indexOf(".xy-littleh-page")>=0;
+    return /^(?:littleh-|sakura-fusion-v2)/.test(
+      String(editorV2State.themeId||"")
+    )||
+      String(editorV2State.themeCss||"").indexOf(".xy-littleh-page")>=0||
+      String(editorV2State.themeCss||"").indexOf(".xy-sakura-fusion-v2")>=0;
   }
   function editorV2HtmlWithPolish(){
     return window.XiaoyingEditorV2.expandSnippetHtml(
