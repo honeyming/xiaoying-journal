@@ -4415,21 +4415,26 @@ test("uses MA instead of a duplicate Start with template action", () => {
   );
 });
 
-test("applies the fused template to existing Write content from More", () => {
-  assert.match(html, /function applyFusedTemplateFromWrite\(\)/);
+test("opens the full MA template chooser from Write instead of hardcoding one", () => {
+  assert.doesNotMatch(html, /function applyFusedTemplateFromWrite\(\)/);
   assert.match(
     html,
-    /applyPageTemplateToCurrentEditor\([\s\S]*?"fused-journal"[\s\S]*?"light"[\s\S]*?openEditor:false/,
+    /action==="apply-template"[\s\S]*?openNoteCanvas\(\{pageEdit:true,studio:true\}\)/,
   );
-  assert.match(html, /editorV2State\.preview=true/);
+  const studio = html.slice(
+    html.indexOf("async function openNoteCanvas"),
+    html.indexOf("function closeNoteCanvas"),
+  );
+  assert.doesNotMatch(studio, /studioAdapted|canvasKit\.adaptPageTemplate\(/);
+  assert.match(
+    studio,
+    /if\(openOptions\.studio===true\)postStudioSetTool\("template"\)/,
+  );
+  assert.match(html, /function renderPostStudioTemplatePanel\(/);
   assert.match(
     html,
-    /editorV2PreviewToggle"\)\.textContent="Edit"/,
+    /"fused-journal":\["Sakura Fusion"[\s\S]*?"sakura-fusion-v2"[\s\S]*?"long-journal"[\s\S]*?"travel-story"[\s\S]*?"daily-leaf"[\s\S]*?"roadbook"/,
   );
-  assert.match(html, /editorV2CanvasUndo=previousState/);
-  assert.match(html, /editorV2TemplateUndo=previousState/);
-  assert.match(html, /function undoEditorV2TemplateApply\(\)/);
-  assert.match(html, /renderEditorV2Preview\(\)/);
 });
 
 test("declares blank template state inside MA, not article insertion", () => {
