@@ -2733,6 +2733,9 @@ test("lets the owner apply only selected parts of a Ying plan", () => {
   assert.match(html, /Content only/);
   assert.match(html, /function applyYingPlanPreset\(/);
   assert.match(html, /editorV2AiResultEdited\.add\(index\)/);
+  assert.match(html, /data-ying-plan-template/);
+  assert.match(html, /ying-plan-template-select/);
+  assert.match(html, /templateOperation\.templateId=String/);
 });
 
 test("keeps long suggestions compact until expanded", () => {

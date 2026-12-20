@@ -4862,6 +4862,13 @@
     .ying-plan-presets button[aria-pressed="true"]{
       border-color:var(--pink);background:var(--pink-field);color:var(--pink)
     }
+    .ying-plan-template-select{
+      width:100%;min-height:34px;margin:0 0 5px;padding:0 8px;
+      border:1px solid var(--line);border-radius:8px;
+      background:var(--panel);color:var(--text);
+      font:inherit;font-size:12px;font-weight:650
+    }
+    .ying-plan-template-select:disabled{opacity:.55}
     .ying-diff p{
       margin:0;color:var(--text);font-size:12px;line-height:1.55;
       white-space:pre-wrap;overflow-wrap:anywhere
@@ -41419,14 +41426,22 @@
         );
     }).map(function(change){
       if(change.kind==="page-template"){
+        var templateIndex=Number(change.operationIndex);
+        var templateOperation=editorV2AiResultPlan&&
+          Number.isInteger(templateIndex)
+          ?editorV2AiResultPlan.operations[templateIndex]
+          :null;
+        var templateId=String(
+          templateOperation&&templateOperation.templateId||
+          change.id||"template"
+        );
         var templateLabel="TEMPLATE · "+
-          String(change.id||"template").toUpperCase()+" · "+
+          templateId.toUpperCase()+" · "+
           String(change.colorMode||"light").toUpperCase();
         var intent=String(change.designIntent||"balanced");
         if(intent!=="balanced")templateLabel+=" · "+intent.toUpperCase();
         var templateText=
           "Apply this page layout while keeping current text and media.";
-        var templateIndex=Number(change.operationIndex);
         var templateChoice=editorV2AiResultPlan&&
           Number.isInteger(templateIndex)
           ?'<input type="checkbox" data-ying-plan-operation="'+
@@ -41434,11 +41449,32 @@
             (editorV2AiResultDisabled.has(templateIndex)?"":" checked")+
             ' aria-label="Include page template">'
           :"";
+        var templateSelect="";
+        if(editorV2AiResultPlan&&Number.isInteger(templateIndex)){
+          var templateOptions=editorV2AiAvailablePageTemplates().map(
+            function(id){
+              var label=id;
+              try{
+                var info=postStudioTemplateLabel({id:id});
+                if(info&&info[0])label=info[0];
+              }catch(error){}
+              return '<option value="'+escapeHtml(id)+'"'+
+                (id===templateId?" selected":"")+'>'+
+                escapeHtml(label)+'</option>';
+            }
+          ).join("");
+          templateSelect='<select class="ying-plan-template-select" '+
+            'data-ying-plan-template="'+templateIndex+'" '+
+            'aria-label="Choose page template"'+
+            (editorV2AiResultDisabled.has(templateIndex)?
+              " disabled":"")+'>'+
+            templateOptions+'</select>';
+        }
         return '<section class="'+
           (templateChoice?"ying-plan-choice":"")+
           '"><label class="ying-plan-choice-head">'+
           templateChoice+'<strong>'+escapeHtml(templateLabel)+
-          '</strong></label><p class="after">'+
+          '</strong></label>'+templateSelect+'<p class="after">'+
           escapeHtml(templateText)+'</p></section>';
       }
       var target=nextHost.querySelector(
@@ -41535,6 +41571,15 @@
         input.checked=!disabled.has(index);
         var choice=input.closest(".ying-plan-choice");
         if(choice)choice.classList.toggle("is-excluded",!input.checked);
+        if(choice){
+          var field=choice.querySelector("[data-ying-plan-field]");
+          if(field)field.setAttribute(
+            "contenteditable",
+            input.checked?"plaintext-only":"false"
+          );
+          var select=choice.querySelector("[data-ying-plan-template]");
+          if(select)select.disabled=!input.checked;
+        }
       }
     );
     Array.prototype.forEach.call(
@@ -50908,6 +50953,37 @@
     applyYingPlanPreset(preset,preset.closest(".ying-result"));
   });
   $("yingOutput").addEventListener("change",function(event){
+    var templateSelect=event.target.closest("[data-ying-plan-template]");
+    if(templateSelect&&editorV2AiResultPlan){
+      var templateIndex=Number(
+        templateSelect.getAttribute("data-ying-plan-template")
+      );
+      var templateOperation=Number.isInteger(templateIndex)
+        ?editorV2AiResultPlan.operations[templateIndex]
+        :null;
+      if(!templateOperation)return;
+      templateOperation.templateId=String(templateSelect.value||"");
+      editorV2AiResultEdited.add(templateIndex);
+      editorV2AiResultDirty=true;
+      var templateSection=templateSelect.closest("section");
+      var templateTitle=templateSection&&
+        templateSection.querySelector(".ying-plan-choice-head strong");
+      if(templateTitle){
+        var templateMode=String(
+          templateOperation.colorMode||"light"
+        ).toUpperCase();
+        var templateIntent=String(
+          templateOperation.designIntent||"balanced"
+        );
+        templateTitle.textContent="TEMPLATE · "+
+          String(templateOperation.templateId||"").toUpperCase()+
+          " · "+templateMode+
+          (templateIntent!=="balanced"?
+            " · "+templateIntent.toUpperCase():"");
+      }
+      updateYingPlanApplyButton(templateSelect.closest(".ying-result"));
+      return;
+    }
     var input=event.target.closest("[data-ying-plan-operation]");
     if(!input||!editorV2AiResultPlan)return;
     var index=Number(
@@ -50918,6 +50994,15 @@
     else editorV2AiResultDisabled.add(index);
     var choice=input.closest(".ying-plan-choice");
     if(choice)choice.classList.toggle("is-excluded",!input.checked);
+    if(choice){
+      var field=choice.querySelector("[data-ying-plan-field]");
+      if(field)field.setAttribute(
+        "contenteditable",
+        input.checked?"plaintext-only":"false"
+      );
+      var select=choice.querySelector("[data-ying-plan-template]");
+      if(select)select.disabled=!input.checked;
+    }
     updateYingPlanApplyButton(input.closest(".ying-result"));
   });
   $("yingOutput").addEventListener("input",function(event){
