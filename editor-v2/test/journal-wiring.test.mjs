@@ -4046,7 +4046,9 @@ test("opens Ying from one post with isolated post context", () => {
     /sessionScope:"post:"\+String\(entry\.id\|\|""\)/,
   );
   assert.match(html, /id="yingContextScope"/);
-  assert.match(html, /This post only/);
+  assert.doesNotMatch(html, /This post only/);
+  assert.match(html, /next\.page==="telegram"\?"Telegram chat":""/);
+  assert.match(html, /yingContextScope"\)\.hidden=next\.page!=="telegram"/);
   assert.match(html, /function yingSessionStorageKey\(/);
   assert.match(html, /function yingPromptDraftKey\(/);
   assert.match(html, /yingSessionScopeKey/);

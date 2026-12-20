@@ -10149,9 +10149,7 @@
       <div class="ying-timeline" id="yingOutput" aria-live="polite"></div>
       <div class="ying-composer">
         <div class="ying-input-card" id="yingInputCard">
-          <div class="ying-context" id="yingContextScope" hidden>
-            This post only
-          </div>
+          <div class="ying-context" id="yingContextScope" hidden></div>
           <div class="ying-editor-quick-actions"
                id="yingEditorQuickActions" hidden></div>
           <div class="ying-editor-tag-suggestions"
@@ -17478,12 +17476,9 @@
     }else{
       $("yingPrompt").placeholder="Ask about all posts or tell Ying what to do";
     }
-    $("yingContextScope").textContent=next.page==="telegram"
-      ?"Telegram chat"
-      :"This post only";
-    $("yingContextScope").hidden=
-      next.page!=="timeline-post"&&next.page!=="editor"&&
-      next.page!=="telegram";
+    $("yingContextScope").textContent=
+      next.page==="telegram"?"Telegram chat":"";
+    $("yingContextScope").hidden=next.page!=="telegram";
     renderYingEditorQuickActions(
       next.page==="editor"||next.page==="timeline-post",
       String(next.selection||"")
@@ -17821,7 +17816,6 @@
       );
       openYing({
         page:"timeline-post",
-        contextLabel:"This post only",
         sessionScope:"post:"+String(entry.id||""),
         sessionId:String(requestedSessionId||""),
         entryId:String(entry.id||""),
@@ -42189,7 +42183,6 @@
     setEditorV2AiSource("");
     openYing({
       page:"editor",
-      contextLabel:"This post only",
       sessionScope:"post:"+postScopeId,
       entryId:editorV2State.entryId,
       clientEntryId:editorV2State.clientEntryId,
