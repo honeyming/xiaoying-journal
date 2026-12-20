@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.6 - 2026-12-20
+
+- Add a visible Ying button to the MA editor used by Edit so the assistant is
+  reachable without depending on the covered editor dock.
+- Route timeline Ying rewrite, polish, layout, and template actions into the
+  MA editor before sending, so review and Apply use the same live document
+  snapshot instead of reopening the post and failing a stale-snapshot check.
+- Restore failed Apply buttons and hide Apply for invalid timeline previews.
+
 ## 0.3.5 - 2026-12-20
 
 - Fix Sakura Fusion repair so a valid titleless page with two body paragraphs
