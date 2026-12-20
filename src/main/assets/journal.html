@@ -11734,6 +11734,7 @@
   var editorV2AiPendingSnapshot = null;
   var editorV2AiPreviewData = null;
   var editorV2AiResultPlan = null;
+  var editorV2AiResultOriginalPlan = null;
   var editorV2AiResultDisabled = new Set();
   var editorV2AiResultEdited = new Set();
   var editorV2AiResultDirty = false;
@@ -17932,6 +17933,7 @@
   }
   function closeYing(){
     editorV2AiResultPlan=null;
+    editorV2AiResultOriginalPlan=null;
     editorV2AiResultDisabled=new Set();
     editorV2AiResultEdited=new Set();
     editorV2AiResultDirty=false;
@@ -20041,6 +20043,7 @@
   }
   function renderYingResult(payload){
     editorV2AiResultPlan=null;
+    editorV2AiResultOriginalPlan=null;
     editorV2AiResultDisabled=new Set();
     editorV2AiResultEdited=new Set();
     editorV2AiResultDirty=false;
@@ -20148,6 +20151,9 @@
         renderYingTimelineSuggestions(timelineSuggestions,result);
       }else{
         editorV2AiResultPlan=stagedPlan;
+        editorV2AiResultOriginalPlan=JSON.parse(
+          JSON.stringify(stagedPlan||{})
+        );
         editorV2AiResultDisabled=new Set();
         editorV2AiResultEdited=new Set();
         editorV2AiResultDirty=false;
@@ -20254,6 +20260,9 @@
       }else{
         editorV2AiPreviewData=preview;
         editorV2AiResultPlan=pagePlan?null:stagedPlan;
+        editorV2AiResultOriginalPlan=editorV2AiResultPlan
+          ?JSON.parse(JSON.stringify(editorV2AiResultPlan))
+          :null;
         var planSource=document.createElement("p");
         planSource.className="ying-plan-source";
         planSource.textContent=
@@ -41747,6 +41756,14 @@
       :(selected===total
         ?"Apply edit"
         :"Apply selected ("+selected+"/"+total+")");
+    var reset=result.querySelector("[data-ying-plan-reset]");
+    if(reset){
+      reset.hidden=!(
+        editorV2AiResultDirty||
+        editorV2AiResultDisabled.size||
+        editorV2AiResultEdited.size
+      );
+    }
   }
   function appendYingPlanPresetControls(diffHost,changedSections){
     if(!diffHost||!editorV2AiResultPlan)return;
@@ -41758,14 +41775,15 @@
       return change&&
         (change.kind==="heading"||change.kind==="component");
     });
-    if(!hasTemplateChoice||!hasContentChoice)return;
+    if(!hasTemplateChoice&&!hasContentChoice)return;
     var presetHost=document.createElement("div");
     presetHost.className="ying-plan-presets";
-    [
-      ["all","All"],
-      ["template","Template only"],
-      ["content","Content only"]
-    ].forEach(function(item){
+    var controls=[["all","All"]];
+    if(hasTemplateChoice&&hasContentChoice){
+      controls.push(["template","Template only"]);
+      controls.push(["content","Content only"]);
+    }
+    controls.forEach(function(item){
       var button=document.createElement("button");
       button.type="button";
       button.setAttribute("data-ying-plan-preset",item[0]);
@@ -41776,6 +41794,12 @@
       button.textContent=item[1];
       presetHost.appendChild(button);
     });
+    var reset=document.createElement("button");
+    reset.type="button";
+    reset.setAttribute("data-ying-plan-reset","true");
+    reset.textContent="Reset";
+    reset.hidden=true;
+    presetHost.appendChild(reset);
     diffHost.appendChild(presetHost);
   }
   function applyYingPlanPreset(preset,result){
@@ -41828,8 +41852,77 @@
     );
     updateYingPlanApplyButton(result);
   }
+  function resetYingPlanToOriginal(result){
+    if(!result||!editorV2AiResultOriginalPlan)return;
+    editorV2AiResultPlan=JSON.parse(
+      JSON.stringify(editorV2AiResultOriginalPlan)
+    );
+    editorV2AiResultDisabled=new Set();
+    editorV2AiResultEdited=new Set();
+    editorV2AiResultDirty=false;
+    Array.prototype.forEach.call(
+      result.querySelectorAll("[data-ying-plan-operation]"),
+      function(input){
+        input.checked=true;
+        var choice=input.closest(".ying-plan-choice");
+        if(choice)choice.classList.remove("is-excluded");
+      }
+    );
+    Array.prototype.forEach.call(
+      result.querySelectorAll("[data-ying-plan-field]"),
+      function(field){
+        var index=Number(field.getAttribute("data-ying-plan-field"));
+        var operation=editorV2AiResultPlan.operations[index]||{};
+        var op=String(operation.op||operation.type||"");
+        var value="";
+        if(
+          (op==="insert_component"||op==="replace_with_component")&&
+          (operation.component==="contents"||operation.component==="steps")
+        ){
+          value=(operation.items||[]).join(" · ");
+        }else{
+          value=String(operation.text||"");
+        }
+        field.innerText=value;
+        field.setAttribute("contenteditable","plaintext-only");
+      }
+    );
+    Array.prototype.forEach.call(
+      result.querySelectorAll("[data-ying-plan-template]"),
+      function(select){
+        var index=Number(select.getAttribute("data-ying-plan-template"));
+        var operation=editorV2AiResultPlan.operations[index]||{};
+        select.disabled=false;
+        select.value=String(operation.templateId||"");
+        var title=select.closest("section")?.querySelector(
+          ".ying-plan-choice-head strong"
+        );
+        if(title){
+          var mode=String(operation.colorMode||"light").toUpperCase();
+          var intent=String(operation.designIntent||"balanced");
+          title.textContent="TEMPLATE · "+
+            String(operation.templateId||"").toUpperCase()+
+            " · "+mode+
+            (intent!=="balanced"?
+              " · "+intent.toUpperCase():"");
+        }
+      }
+    );
+    Array.prototype.forEach.call(
+      result.querySelectorAll("[data-ying-plan-preset]"),
+      function(button){
+        button.setAttribute(
+          "aria-pressed",
+          button.getAttribute("data-ying-plan-preset")==="all"?
+            "true":"false"
+        );
+      }
+    );
+    updateYingPlanApplyButton(result);
+  }
   function renderEditorV2AiPreview(result){
     editorV2AiResultPlan=null;
+    editorV2AiResultOriginalPlan=null;
     editorV2AiResultDisabled=new Set();
     editorV2AiResultEdited=new Set();
     editorV2AiResultDirty=false;
@@ -42010,6 +42103,7 @@
     editorV2AiPendingSnapshot=null;
     editorV2AiPreviewData=null;
     editorV2AiResultPlan=null;
+    editorV2AiResultOriginalPlan=null;
     editorV2AiResultDisabled=new Set();
     editorV2AiResultEdited=new Set();
     editorV2AiResultDirty=false;
@@ -42662,6 +42756,7 @@
     editorV2AiPreviewData=null;
     editorV2AiPendingSnapshot=null;
     editorV2AiResultPlan=null;
+    editorV2AiResultOriginalPlan=null;
     editorV2AiResultDisabled=new Set();
     editorV2AiResultEdited=new Set();
     editorV2AiResultDirty=false;
@@ -51181,6 +51276,13 @@
     );
   });
   $("yingOutput").addEventListener("click",function(event){
+    var reset=event.target.closest("[data-ying-plan-reset]");
+    if(reset){
+      event.preventDefault();
+      event.stopPropagation();
+      resetYingPlanToOriginal(reset.closest(".ying-result"));
+      return;
+    }
     var preset=event.target.closest("[data-ying-plan-preset]");
     if(!preset)return;
     event.preventDefault();

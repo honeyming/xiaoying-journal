@@ -2741,6 +2741,9 @@ test("lets the owner apply only selected parts of a Ying plan", () => {
   assert.match(html, /data-ying-plan-template/);
   assert.match(html, /ying-plan-template-select/);
   assert.match(html, /templateOperation\.templateId=String/);
+  assert.match(html, /editorV2AiResultOriginalPlan/);
+  assert.match(html, /data-ying-plan-reset/);
+  assert.match(html, /function resetYingPlanToOriginal\(/);
   assert.match(html, /editorSourceHtml:html/);
   assert.match(html, /window\.XiaoyingEditorV2\.planCommand\(/);
   assert.match(html, /appendYingPlanPresetControls\(\s*timelineDiff/);
