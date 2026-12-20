@@ -93,6 +93,17 @@ test("repairs a fused page that was flattened to one body block", () => {
   assert.equal(fused.repair(repaired, {}), repaired);
 });
 
+test("keeps a valid titleless fused page with two paragraphs unchanged", () => {
+  const adapted = fused.adapt(
+    "<p>第一段保留。</p><p>第二段也要保留。</p>",
+    {},
+  );
+  const repaired = fused.repair(adapted, {});
+  assert.equal(repaired, adapted);
+  assert.equal((repaired.match(/第一段保留/g) || []).length, 1);
+  assert.equal((repaired.match(/第二段也要保留/g) || []).length, 1);
+});
+
 test("adds conditional modules only with supporting content", () => {
   const html = fused.adapt(
     "<h1>路线</h1>" +

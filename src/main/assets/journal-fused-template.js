@@ -938,6 +938,7 @@
     var contentsIndex = paragraphs.findIndex(function (paragraph) {
       return /^contents$/i.test(paragraph.text);
     });
+    if (contentsIndex < 0) return source;
     var headings = [];
     var omitted = new Set([0, 1]);
     if (contentsIndex >= 0) {

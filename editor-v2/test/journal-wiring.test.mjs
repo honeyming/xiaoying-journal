@@ -4587,6 +4587,14 @@ test("opens Media directly from ME and keeps it out of the PO panel", () => {
   );
   assert.match(
     html,
+    /\$\("editorV2Media"\)\.onclick=function\(\)\{\s*if\(noteCanvasState\)\{[\s\S]*?capturePostStudioPanelCaret\(\)[\s\S]*?postStudioPanelCaretRange=caret;[\s\S]*?postStudioSetTool\("media"\);[\s\S]*?return;[\s\S]*?\}\s*openNoteCanvas\(/,
+  );
+  assert.match(
+    html,
+    /\$\("editorV2Media"\)\.addEventListener\("pointerdown",function\(\)\{[\s\S]*?capturePostStudioPanelCaret\(\)[\s\S]*?postStudioPanelCaretRange=caret;/,
+  );
+  assert.match(
+    html,
     /if\(mediaOnly\)postStudioSetTool\("media"\)/,
   );
   assert.match(html, /classList\.toggle\("media-entry",mediaOnly\)/);

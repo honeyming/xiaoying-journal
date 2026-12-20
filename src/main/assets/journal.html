@@ -50391,7 +50391,26 @@
       );
     });
   };
+  $("editorV2Media").addEventListener("pointerdown",function(){
+    if(!noteCanvasState)return;
+    var caret=capturePostStudioPanelCaret();
+    if(caret&&!postStudioRangeInsidePortrait(caret)){
+      postStudioPanelCaretRange=caret;
+    }
+  },true);
   $("editorV2Media").onclick=function(){
+    if(noteCanvasState){
+      var caret=capturePostStudioPanelCaret();
+      if(caret&&!postStudioRangeInsidePortrait(caret)){
+        postStudioPanelCaretRange=caret;
+      }
+      noteCanvasState.mediaOnly=true;
+      $("noteCanvas").classList.add("media-entry");
+      $("noteCanvas").setAttribute("aria-label","ME");
+      $("noteCanvasTitleLabel").textContent="ME";
+      postStudioSetTool("media");
+      return;
+    }
     openNoteCanvas({
       pageEdit:true,
       tools:true,
