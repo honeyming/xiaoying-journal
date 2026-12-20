@@ -335,6 +335,85 @@ test("normalizes read-only proofreading findings with real source blocks", () =>
   assert.match(missingSource.error, /blockIds/i);
 });
 
+test("normalizes media captions and read-only media review findings", () => {
+  const mediaSnapshot = {
+    ...snapshot,
+    blocks: [
+      { id: "blk-body", type: "paragraph", text: "河面很亮。" },
+      {
+        id: "blk-gallery",
+        type: "mediaGallery",
+        text: "",
+        galleryLayout: "carousel",
+        mediaCount: 2,
+        galleryItems: [
+          { index: 1, attachmentId: "photo-1", alt: "河面" },
+          { index: 2, attachmentId: "photo-1", alt: "河面" },
+        ],
+      },
+    ],
+  };
+  const caption = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "set_gallery_item_caption",
+          blockId: "blk-gallery",
+          itemIndex: 1,
+          caption: "风把河面吹亮",
+        },
+      ],
+    },
+    mediaSnapshot,
+  );
+  assert.equal(caption.ok, true);
+  assert.deepEqual(caption.plan.operations, [
+    {
+      op: "set_gallery_item_caption",
+      blockId: "blk-gallery",
+      itemIndex: 1,
+      caption: "风把河面吹亮",
+    },
+  ]);
+
+  const badIndex = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "set_gallery_item_caption",
+          blockId: "blk-gallery",
+          itemIndex: 3,
+          caption: "No item",
+        },
+      ],
+    },
+    mediaSnapshot,
+  );
+  assert.equal(badIndex.ok, false);
+  assert.match(badIndex.error, /not available/i);
+
+  const review = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "suggest_media_review",
+          issue: "duplicate",
+          severity: "warning",
+          message: "同一张照片在画廊中出现两次，请确认是否保留一张。",
+          blockIds: ["blk-gallery"],
+        },
+      ],
+    },
+    mediaSnapshot,
+  );
+  assert.equal(review.ok, true);
+  assert.equal(review.plan.operations[0].issue, "duplicate");
+});
+
 test("rejects invalid block and gallery enums", () => {
   const badHeading = normalizeCommandPlan(
     {

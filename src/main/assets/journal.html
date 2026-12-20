@@ -17576,6 +17576,7 @@
         ["polish-post","Polish post"],
         ["flow","Flow"],
         ["proofread","Proofread"],
+        ["organize-media","Arrange media"],
         ["smart-page","Smart page"]
       ];
     var templateActions=hasSelection
@@ -17676,6 +17677,17 @@
         "message 要说清发现了什么、涉及哪些原值或写法、为什么冲突，并询问保留哪一个；绝不能自行改动数字、日期、时间、金额、称呼、地点或引用原话。"+
         "同时检查：同一句或整段是否重复；口头禅和模板套话是否反复出现；段落是否过长、难以扫读。这些问题也只用 suggest_proofreading 报告，不自动删除或改写。"+
         "安全修正的 replace_text 与非破坏性的 suggest_proofreading 可以放在同一计划里。若没有确定错误或值得报告的问题，只返回 {op:\"no_change\",reason:\"未发现确定的文字错误或事实冲突\"}。计划 summary 简述确定修正了哪些块、哪些问题仅报告未改动。";
+    }
+    if(action==="organize-media"){
+      return "整理这篇帖子的照片与视频编排，只使用 editorSnapshot.blocks 中已有的 galleryItems、真实媒体、alt/图注和正文，不新增、不替换、不删除任何附件。"+
+        "先读 editorSnapshot.mediaPlan：其中列出每组媒体的 blockId、当前 layout、数量、每项 kind、推荐 layout、duplicates 和 allAtEnd。"+
+        "布局按实际数量与内容选择：1 项用 single；2 张照片通常用 duo；3–6 张照片通常用 grid，优先让手机一次看到全部照片；多于 6 张或多段视频才用 carousel。只有 2–3 张、语气温柔像手帐且已有短图注时才考虑 polaroid；只有 3–6 张属于同一连续过程、横向浏览不会妨碍阅读且内容确实需要行进感时才用 filmstrip。不要为了显示功能而频繁换布局；当前布局已经合适就保留。"+
+        "用 set_gallery_layout {blockId,layout} 应用有依据的改动，layout 可用 single|duo|grid|polaroid|filmstrip|carousel。"+
+        "位置：只有当某个普通段明确写到某组媒体里的地点、动作、人物或画面线索，且该媒体组现在离相关段很远（尤其全部堆在文末）时，才用 move_block 把该媒体组移到对应段之后；没有明确线索就不要猜、不要移动。"+
+        "图注：只有相邻正文足以支持时才用 set_gallery_item_caption {blockId,itemIndex,caption} 写克制短图注，通常不超过 12–18 个汉字，保留已有准确图注，不虚构人物、地点、天气或画面内容，不要给每张都硬写。视频没有视觉依据时只依据上下文或用已有 caption。"+
+        "去重与雷同：editorSnapshot.mediaPlan.duplicates 中的同一 attachmentId 重复出现时，只能返回 suggest_media_review {issue=\"duplicate\",severity=\"warning\",message,blockIds} 提醒我确认，绝不能自行删除或替换。相同 caption 反复出现可用 issue=\"repeated_caption\" 报告；所有媒体都集中在文末且前文很长可用 issue=\"all_at_end\"。visualSimilarityAvailable=false 时不得声称判断了真实构图相似；只有确实具备视觉依据时才可用 issue=\"visual_similarity\" 报告，并仍由我确认。"+
+        "返回一个可审阅计划。"+
+        "如果布局、位置和图注都已合适，也没有值得报告的问题，只返回 {op:\"no_change\",reason:\"照片与视频编排已经清楚\"}。";
     }
     if(action==="smart-page"){
       return "智能排版。Act as Ying Layout Director for this post. "+
@@ -41554,7 +41566,11 @@
         unit:"Unit consistency",
         repetition:"Repeated wording",
         cliche:"Formulaic phrase",
-        length:"Long paragraph"
+        length:"Long paragraph",
+        "media-duplicate":"Duplicate media",
+        "media-repeated_caption":"Repeated caption",
+        "media-all_at_end":"Media at end",
+        "media-visual_similarity":"Similar composition"
       };
       return labels[category]||"Proofread finding";
     }

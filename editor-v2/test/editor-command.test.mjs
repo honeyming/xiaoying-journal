@@ -1441,6 +1441,93 @@ test("keeps factual proofreading findings read-only beside safe fixes", () => {
   assert.equal(result.suggestions[0].text, "里程分别写了 16 公里和 18 km，请确认保留哪一个。");
 });
 
+test("plans phone-readable media layouts, captions and duplicate review", () => {
+  const items = [
+    { attachmentId: "a", kind: "image", src: "file:///a.jpg", alt: "河面" },
+    { attachmentId: "a", kind: "image", src: "file:///a.jpg", alt: "河面" },
+    { attachmentId: "b", kind: "image", src: "file:///b.jpg", alt: "" },
+  ];
+  const html =
+    '<p data-block-id="blk-p1">周末去了潮白河。</p>' +
+    '<p data-block-id="blk-p2">风很大，河面一直发亮。</p>' +
+    '<p data-block-id="blk-p3">在岸边停了十二分钟。</p>' +
+    '<p data-block-id="blk-p4">回家时天已经暗了。</p>' +
+    '<figure data-block-id="blk-gallery" data-media-gallery="true" ' +
+    'data-media-layout="carousel" data-media-items="' +
+    encodeURIComponent(JSON.stringify(items)) + '">' +
+    '<img src="file:///a.jpg" alt="河面" data-attachment-id="a" data-media-index="0">' +
+    '<img src="file:///a.jpg" alt="河面" data-attachment-id="a" data-media-index="1">' +
+    '<img src="file:///b.jpg" alt="" data-attachment-id="b" data-media-index="2">' +
+    "</figure>";
+  const snapshot = buildAiSnapshot(html);
+
+  assert.equal(snapshot.mediaPlan.galleries.length, 1);
+  assert.equal(snapshot.mediaPlan.uniquePhotosAndVideos, 2);
+  assert.equal(snapshot.mediaPlan.totalGalleryItems, 3);
+  assert.equal(snapshot.mediaPlan.galleries[0].recommendedLayout, "grid");
+  assert.equal(snapshot.mediaPlan.galleries[0].items[0].kind, "image");
+  assert.equal(snapshot.mediaPlan.duplicates.length, 1);
+  assert.equal(snapshot.mediaPlan.duplicates[0].attachmentId, "a");
+  assert.equal(snapshot.mediaPlan.duplicates[0].occurrences.length, 2);
+  assert.equal(snapshot.mediaPlan.allAtEnd, true);
+  assert.equal(snapshot.mediaPlan.visualSimilarityAvailable, false);
+
+  const result = planCommand(
+    snapshot,
+    {
+      version: 1,
+      scope: "document",
+      summary: "Use a visible grid and flag the duplicate.",
+      operations: [
+        {
+          op: "set_gallery_layout",
+          blockId: "blk-gallery",
+          layout: "grid",
+        },
+        {
+          op: "set_gallery_item_caption",
+          blockId: "blk-gallery",
+          itemIndex: 1,
+          caption: "风把河面吹亮",
+        },
+        {
+          op: "suggest_media_review",
+          issue: "duplicate",
+          severity: "warning",
+          message: "同一张照片在画廊中出现两次，请确认是否保留一张。",
+          blockIds: ["blk-gallery"],
+        },
+      ],
+    },
+    {
+      html,
+      themeId: "plain",
+      themeCss: "",
+      polishRules: {},
+    },
+  );
+
+  assert.equal(result.ok, true);
+  assert.match(result.nextHtml, /data-media-layout="grid"/);
+  assert.match(
+    result.nextHtml,
+    /<img src="file:\/\/\/a\.jpg" data-attachment-id="a" data-media-index="0" alt="风把河面吹亮">/,
+  );
+  assert.match(
+    result.nextHtml,
+    /<img src="file:\/\/\/a\.jpg" alt="河面" data-attachment-id="a" data-media-index="1">/,
+  );
+  const encoded = result.nextHtml.match(/data-media-items="([^"]+)"/)[1];
+  const updatedItems = JSON.parse(decodeURIComponent(encoded));
+  assert.equal(updatedItems[0].alt, "风把河面吹亮");
+  assert.equal(updatedItems[1].alt, "河面");
+  assert.equal(updatedItems[0].attachmentId, "a");
+  assert.equal(result.suggestions.length, 1);
+  assert.equal(result.suggestions[0].kind, "finding");
+  assert.equal(result.suggestions[0].category, "media-duplicate");
+  assert.deepEqual(result.suggestions[0].sourceBlockIds, ["blk-gallery"]);
+});
+
 test("drops stale contents items and removes an unbound contents list", () => {
   const html =
     '<h1 data-block-id="blk-title">Title</h1>' +

@@ -71,7 +71,8 @@ class JournalAiDirectorClient(
                 - set_component_role {blockId,role=lead|highlight|tip|steps|photo-pair|closing|empty}
                 - insert_component {afterBlockId,component=lead|highlight|tip|steps|callout|ornament|media-slot|closing,text?,items?,sourceBlockIds?}
                 - replace_with_component {blockId,component=lead|highlight|tip|steps|photo-pair|closing,text?,items?,sourceBlockIds?}
-                - set_gallery_layout {blockId,layout=single|carousel|grid}
+                - set_gallery_layout {blockId,layout=single|duo|grid|polaroid|filmstrip|carousel}
+                - set_gallery_item_caption {blockId,itemIndex,caption}
                 - apply_gallery_item_polish {blockId,itemIndex,css}
                 - apply_safe_polish {scope=selection|block|type|document,blockId,blockType,css}
                 - insert_table {afterBlockId,rows,columns}
@@ -84,6 +85,7 @@ class JournalAiDirectorClient(
                 - suggest_title {text}
                 - suggest_summary {variant=one_line|three_line|key_points|share_copy|original_sentence,text?,items?,sourceBlockIds}
                 - suggest_proofreading {category=typo|punctuation|spacing|time|number|name|place|unit|repetition|cliche|length,severity=error|warning|note,message,blockIds}
+                - suggest_media_review {issue=duplicate|repeated_caption|all_at_end|visual_similarity,severity=error|warning|note,message,blockIds}
                 - suggest_draft {text}
 
                 Rules:
@@ -141,6 +143,19 @@ class JournalAiDirectorClient(
                   never silently change numbers, dates, amounts, names or
                   quoted speech. Safe replace_text fixes and read-only findings
                   may appear in the same plan.
+                - For media arrangement, read editorSnapshot.mediaPlan and the
+                  existing galleryItems. Never insert, replace or delete an
+                  attachment. Prefer all-visible layouts on phone: one item
+                  single, two photos usually duo, three to six photos usually
+                  grid; carousel only for larger groups or multiple videos.
+                  Polaroid needs a gentle diary tone and 2-3 items; filmstrip
+                  needs a coherent 3-6 item sequence where horizontal reading
+                  helps. Move an existing gallery only when nearby text names
+                  its place, action or content. Add a short caption only when
+                  local text supports it. Report duplicate attachment ids,
+                  repeated captions, or long-text-then-all-media-at-end through
+                  suggest_media_review; never claim visual similarity when
+                  mediaPlan.visualSimilarityAvailable is false.
                 - Typed summary candidates are source-grounded: three_line has
                   exactly three lines, key_points has 3-5 items,
                   original_sentence must quote a cited block verbatim, and every

@@ -1243,6 +1243,18 @@ class YingAgentLoop(
             names, places or quoted speech. Safe text fixes and read-only
             findings may be returned together; the owner can still skip the
             staged edit.
+            For a media arrangement request, rely on editorSnapshot.mediaPlan
+            and existing galleryItems; never insert, replace or delete an
+            attachment. Prefer phone-readable all-visible layouts: single for
+            one item, duo for two photos, grid for three to six photos, and
+            carousel only for larger groups or multiple videos. Polaroid fits a
+            gentle 2-3 item diary sequence; filmstrip fits a coherent 3-6 item
+            sequence where horizontal reading genuinely helps. Move a gallery
+            only when nearby text names its place, action or subject. Add short
+            captions only with local textual evidence. Report duplicate ids,
+            repeated captions or long-text-then-media-at-end via
+            suggest_media_review; never claim actual visual similarity while
+            mediaPlan.visualSimilarityAvailable is false.
             Add an element only when its content evidence exists; skip
             decorative modules that would be empty, repetitive or distracting.
             Explain the selected additions in the plan summary before the
@@ -1281,7 +1293,11 @@ class YingAgentLoop(
               modules in a finish plan, include 1-8 real sourceBlockIds and do
               not add protected facts absent from those cited blocks.
             - replace_with_component {blockId,component=lead|highlight|tip|steps|photo-pair|closing,text?,items?,sourceBlockIds?}
-            - set_gallery_layout {blockId,layout=single|carousel|grid}
+            - set_gallery_layout {blockId,layout=single|duo|grid|polaroid|filmstrip|carousel}
+            - set_gallery_item_caption {blockId,itemIndex,caption}
+              Update one existing gallery item's short visible caption/alt
+              without changing the file or attachment id. Caption must be
+              grounded in nearby post text, not invented from unseen pixels.
             - apply_gallery_item_polish {blockId,itemIndex,css}
             - apply_safe_polish {scope=selection|block|type|document,blockId?,blockType?,css}
             - insert_table {afterBlockId,rows,columns}
@@ -1328,6 +1344,10 @@ class YingAgentLoop(
               must reference 1-8 real blocks in editorSnapshot. Do not attach a
               proposed factual replacement; describe the conflict and ask which
               source value to keep.
+            - suggest_media_review {issue=duplicate|repeated_caption|all_at_end|visual_similarity,severity=error|warning|note,message,blockIds}
+              Read-only media review finding. Deletion, replacement and
+              similarity judgments always need owner confirmation. Cite 1-8
+              real gallery or text blockIds; never delete media.
             - insert_mind_map {afterBlockId,title,outline}
               Create a new embedded mind map after an existing editor block.
               outline is an indented outline: one topic per line, two spaces

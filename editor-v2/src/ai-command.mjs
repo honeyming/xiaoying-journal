@@ -105,6 +105,12 @@ const PROOFREAD_SEVERITIES = new Set([
   "warning",
   "note",
 ]);
+const MEDIA_REVIEW_ISSUES = new Set([
+  "duplicate",
+  "repeated_caption",
+  "all_at_end",
+  "visual_similarity",
+]);
 const ALLOWED_KEYS = {
   set_theme: new Set(["op", "themeId"]),
   set_style_preset: new Set(["op", "presetId"]),
@@ -155,6 +161,12 @@ const ALLOWED_KEYS = {
     "sourceBlockIds",
   ]),
   set_gallery_layout: new Set(["op", "blockId", "layout"]),
+  set_gallery_item_caption: new Set([
+    "op",
+    "blockId",
+    "itemIndex",
+    "caption",
+  ]),
   apply_gallery_item_polish: new Set([
     "op",
     "blockId",
@@ -216,6 +228,13 @@ const ALLOWED_KEYS = {
   suggest_proofreading: new Set([
     "op",
     "category",
+    "severity",
+    "message",
+    "blockIds",
+  ]),
+  suggest_media_review: new Set([
+    "op",
+    "issue",
     "severity",
     "message",
     "blockIds",
@@ -892,6 +911,38 @@ function normalizeOperation(operation, snapshot, blocks) {
     };
   }
 
+  if (op === "set_gallery_item_caption") {
+    const target = requireBlock(blocks, operation.blockId);
+    if (!target.ok) return failure(target.error);
+    if (target.block.type !== "mediaGallery") {
+      return failure("The selected block is not a photo or video group.");
+    }
+    const itemIndex = Number(operation.itemIndex);
+    const itemCount = Number(target.block.mediaCount) || 0;
+    if (
+      !Number.isInteger(itemIndex) ||
+      itemIndex < 1 ||
+      itemIndex > itemCount
+    ) {
+      return failure(
+        `Gallery item ${operation.itemIndex || "(empty)"} is not available.`,
+      );
+    }
+    const caption = cleanText(operation.caption, 120);
+    if (!caption) {
+      return failure("set_gallery_item_caption requires a short caption.");
+    }
+    return {
+      ok: true,
+      value: {
+        op,
+        blockId: target.id,
+        itemIndex,
+        caption,
+      },
+    };
+  }
+
   if (op === "apply_gallery_item_polish") {
     const target = requireBlock(blocks, operation.blockId);
     if (!target.ok) return failure(target.error);
@@ -1169,6 +1220,53 @@ function normalizeOperation(operation, snapshot, blocks) {
       value: {
         op,
         category,
+        severity,
+        message,
+        blockIds,
+      },
+    };
+  }
+
+  if (op === "suggest_media_review") {
+    const issue = cleanText(operation.issue, 40).toLowerCase();
+    if (!MEDIA_REVIEW_ISSUES.has(issue)) {
+      return failure(
+        `Media review issue ${issue || "(empty)"} is not supported.`,
+      );
+    }
+    const severity = cleanText(
+      operation.severity || "warning",
+      20,
+    ).toLowerCase();
+    if (!PROOFREAD_SEVERITIES.has(severity)) {
+      return failure(
+        `Media review severity ${severity || "(empty)"} is not supported.`,
+      );
+    }
+    const message = cleanText(operation.message, 500);
+    if (message.length < 4) {
+      return failure("Media review findings need a short reason.");
+    }
+    const rawIds = Array.isArray(operation.blockIds)
+      ? operation.blockIds
+      : [];
+    if (rawIds.length < 1 || rawIds.length > 8) {
+      return failure(
+        "Media review findings require between 1 and 8 blockIds.",
+      );
+    }
+    const blockIds = [];
+    for (const rawId of rawIds) {
+      const id = cleanText(rawId, 80);
+      const target = requireBlock(blocks, id);
+      if (!target.ok) return failure(target.error);
+      if (!blockIds.includes(target.id)) blockIds.push(target.id);
+    }
+    return {
+      ok: true,
+      value: {
+        op,
+        issue,
         severity,
         message,
         blockIds,

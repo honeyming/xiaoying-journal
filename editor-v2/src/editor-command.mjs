@@ -264,6 +264,112 @@ function decodedGalleryItems(attributes) {
   }
 }
 
+function recommendedGalleryLayout(items) {
+  const count = items.length;
+  const videoCount = items.filter((item) => item.kind === "video").length;
+  if (videoCount > 0) {
+    return count === 1
+      ? { layout: "single", reason: "Keep one video at full width." }
+      : {
+          layout: "carousel",
+          reason: "Keep multiple videos playable one at a time.",
+        };
+  }
+  if (count <= 1) {
+    return { layout: "single", reason: "Keep one photo unhurried." };
+  }
+  if (count === 2) {
+    return {
+      layout: "duo",
+      reason: "Two photos read clearly side by side.",
+    };
+  }
+  if (count <= 6) {
+    return {
+      layout: "grid",
+      reason: "Three to six photos stay visible together without swiping.",
+    };
+  }
+  return {
+    layout: "carousel",
+    reason: "Larger groups are easier to browse one at a time.",
+  };
+}
+
+function buildMediaPlan(blocks, availableMedia) {
+  const kinds = new Map(
+    availableMedia.map((item) => [item.attachmentId, item.kind]),
+  );
+  const galleries = [];
+  const occurrences = new Map();
+  const mediaBlockIndexes = [];
+  let lastTextIndex = -1;
+  let textBlockCount = 0;
+  blocks.forEach((block, blockIndex) => {
+    if (String(block.text || "").trim()) {
+      lastTextIndex = blockIndex;
+      textBlockCount += 1;
+    }
+    if (
+      block.type === "mediaGallery" ||
+      block.type === "image" ||
+      block.type === "videoAttachment"
+    ) {
+      mediaBlockIndexes.push(blockIndex);
+    }
+    if (block.type !== "mediaGallery") return;
+    const items = (block.galleryItems || []).map((item) => {
+      const kind = kinds.get(item.attachmentId) === "video"
+        ? "video"
+        : "image";
+      const normalized = {
+        index: item.index,
+        attachmentId: item.attachmentId,
+        kind,
+        alt: item.alt || "",
+      };
+      const list = occurrences.get(normalized.attachmentId) || [];
+      list.push({
+        blockId: block.id,
+        itemIndex: normalized.index,
+        alt: normalized.alt,
+      });
+      occurrences.set(normalized.attachmentId, list);
+      return normalized;
+    });
+    const recommendation = recommendedGalleryLayout(items);
+    galleries.push({
+      blockId: block.id,
+      blockIndex,
+      layout: block.galleryLayout || "",
+      mediaCount: items.length,
+      items,
+      recommendedLayout: recommendation.layout,
+      recommendationReason: recommendation.reason,
+    });
+  });
+  const duplicates = [...occurrences.entries()]
+    .filter(([, list]) => list.length > 1)
+    .map(([attachmentId, list]) => ({ attachmentId, occurrences: list }));
+  const allAtEnd =
+    textBlockCount >= 4 &&
+    mediaBlockIndexes.length > 0 &&
+    mediaBlockIndexes.every((index) => index > lastTextIndex);
+  return {
+    uniquePhotosAndVideos: availableMedia.filter(
+      (item) => item.kind === "image" || item.kind === "video",
+    ).length,
+    totalGalleryItems: galleries.reduce(
+      (sum, gallery) => sum + gallery.mediaCount,
+      0,
+    ),
+    galleries,
+    duplicates,
+    allAtEnd,
+    visualSimilarityAvailable: false,
+  };
+}
+
 function mediaKind(value, fallback = "file") {
   const kind = String(value || "").trim().toLowerCase();
   return MEDIA_KINDS.has(kind) ? kind : fallback;
@@ -468,6 +574,7 @@ export function buildAiSnapshot(html, options = {}) {
     },
     blocks,
     availableMedia,
+    mediaPlan: buildMediaPlan(blocks, availableMedia),
     availableThemes: Array.isArray(options.availableThemes)
       ? options.availableThemes
       : [
@@ -762,6 +869,9 @@ function operationLabel(operation, snapshot) {
   if (operation.op === "set_gallery_layout") {
     return `Photos · ${operation.layout}`;
   }
+  if (operation.op === "set_gallery_item_caption") {
+    return `Photos · Caption ${operation.itemIndex}`;
+  }
   if (operation.op === "apply_gallery_item_polish") {
     return `Photo ${operation.itemIndex} · Style`;
   }
@@ -815,6 +925,9 @@ function operationLabel(operation, snapshot) {
   if (operation.op === "suggest_proofreading") {
     return "";
   }
+  if (operation.op === "suggest_media_review") {
+    return "";
+  }
   if (operation.op === "suggest_draft") {
     return "";
   }
@@ -842,7 +955,12 @@ function operationGroupKey(op) {
   ) {
     return "layout";
   }
-  if (op === "insert_media") return "media";
+  if (
+    op === "insert_media" ||
+    op === "set_gallery_item_caption"
+  ) {
+    return "media";
+  }
   if (
     [
       "insert_component",
@@ -1422,6 +1540,35 @@ export function planCommand(
       });
       continue;
     }
+    if (operation.op === "suggest_media_review") {
+      const blocks = Array.isArray(snapshot?.blocks)
+        ? snapshot.blocks
+        : [];
+      const positions = new Map(
+        blocks.map((block, index) => [String(block.id || ""), index]),
+      );
+      suggestions.push({
+        kind: "finding",
+        category: `media-${operation.issue}`,
+        severity: operation.severity,
+        text: operation.message,
+        sourceBlockIds: operation.blockIds.slice(),
+        sourceBlocks: operation.blockIds.map((id) => {
+          const index = positions.get(String(id));
+          const block = index === undefined ? null : blocks[index];
+          return {
+            id,
+            label: index === undefined ? id : `Block ${index + 1}`,
+            type: String(block?.type || ""),
+            excerpt: String(block?.text || "")
+              .replace(/\s+/g, " ")
+              .trim()
+              .slice(0, 140),
+          };
+        }),
+      });
+      continue;
+    }
     if (operation.op === "insert_title") {
       const titleHtml =
         `<h1 data-block-id="${createBlockId()}">` +
@@ -1769,6 +1916,54 @@ export function planCommand(
       changedSections.push({
         kind: "gallery-layout",
         id: operation.blockId,
+      });
+      continue;
+    }
+    if (operation.op === "set_gallery_item_caption") {
+      if (block.tag !== "FIGURE") {
+        return failure("The selected block is not a photo or video group.");
+      }
+      let items = decodedGalleryItems(block.attributes);
+      const item = items[operation.itemIndex - 1];
+      if (!item) {
+        return failure(
+          `Gallery item ${operation.itemIndex} is not available.`,
+        );
+      }
+      items = items.map((entry, index) =>
+        index === operation.itemIndex - 1
+          ? { ...entry, alt: operation.caption }
+          : entry
+      );
+      nextHtml = replaceOpeningAttribute(
+        nextHtml,
+        block,
+        "data-media-items",
+        encodeURIComponent(JSON.stringify(items)),
+      );
+      const updated = findBlock(nextHtml, operation.blockId);
+      if (updated) {
+        let mediaIndex = 0;
+        const inner = updated.innerHtml.replace(
+          /<(img|video)\b[^>]*>/gi,
+          (tag) => {
+            const index = mediaIndex;
+            mediaIndex += 1;
+            if (index !== operation.itemIndex - 1) return tag;
+            return /^<video\b/i.test(tag)
+              ? setAttribute(tag, "data-caption", operation.caption)
+              : setAttribute(tag, "alt", operation.caption);
+          },
+        );
+        nextHtml =
+          nextHtml.slice(0, updated.openEnd) +
+          inner +
+          nextHtml.slice(updated.end);
+      }
+      changedSections.push({
+        kind: "gallery-caption",
+        id: operation.blockId,
+        itemIndex: operation.itemIndex,
       });
       continue;
     }
