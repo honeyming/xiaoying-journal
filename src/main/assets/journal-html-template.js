@@ -1133,9 +1133,23 @@
       .test(requestedColor)
       ?requestedColor
       :"#302a2c";
+    var pageRoleCss=[
+      '.journal-document [data-component-role="summary"]{',
+      'margin:10px 0 12px;padding:10px 12px;',
+      'border:1px solid rgba(190,155,165,.28);border-left:3px solid rgba(190,122,143,.62);',
+      'border-radius:10px;background:rgba(255,250,247,.76);',
+      'font-size:.94em;line-height:1.66;break-inside:avoid}',
+      '.journal-document [data-component-role="contents"]{',
+      'margin:10px 0 13px;padding:9px 12px 9px 29px;',
+      'border:1px solid rgba(190,155,165,.22);border-radius:10px;',
+      'background:rgba(255,250,247,.6);font-size:.9em;line-height:1.56;break-inside:avoid}',
+      '.journal-document [data-component-role="contents"]>li+li{margin-top:2px}',
+      '.journal-document [data-component-role="contents"]>li>p{margin:0}'
+    ].join("\n");
     var styles=pageTemplate
       ?[
         pageCssForStyle(source.styleId),
+        pageRoleCss,
         "*{box-sizing:border-box}",
         "html,body{margin:0;padding:0;min-height:100%;overflow-x:hidden}",
         "body{background:"+pageBackground+";color:"+pageColor+";padding:0;overflow-y:auto;-webkit-overflow-scrolling:touch}",

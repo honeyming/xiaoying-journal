@@ -2665,11 +2665,15 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(html, /Translate the selected text/);
   assert.match(html, /Suggest one precise title/);
   assert.match(html, /\["outline","Outline"\]/);
+  assert.match(html, /\["finish-post","Finish post"\]/);
   assert.match(html, /action==="outline"/);
+  assert.match(html, /action==="finish-post"/);
+  assert.match(html, /editorSnapshot\.finishGuidance/);
   assert.match(html, /component:"summary"/);
   assert.match(html, /insert_heading/);
   assert.match(yingAgentLoopSource, /insert_heading \{afterBlockId,text,level=2\|3\}/);
   assert.match(yingAgentLoopSource, /component=lead\|summary\|contents/);
+  assert.match(yingAgentLoopSource, /finishGuidance is the phone's deterministic shape check/);
   assert.match(html, /window\.XiaoyingEditorV2\.suggestTags/);
   assert.match(html, /exclude:editorV2State\.tags/);
   assert.match(html, /function addYingEditorSuggestedTag\(/);
@@ -2681,6 +2685,20 @@ test("keeps editor block IDs stable across AI snapshots", () => {
   assert.match(editorSource, /blockIdNormalization/);
   assert.match(editorSource, /getHtml: \(\) => htmlWithStableBlockIds\(\)/);
   assert.match(editorSource, /buildAiSnapshot\(htmlWithStableBlockIds\(\)/);
+});
+
+test("keeps summary and contents roles inside sanitized page templates", () => {
+  assert.match(
+    editorSource,
+    /lower === "data-component-role"\) return;/,
+  );
+  assert.doesNotMatch(
+    editorSource,
+    /lower === "data-component-role"\)\s*\{[\s\S]{0,80}removeAttribute/,
+  );
+  assert.match(htmlTemplateSource, /var pageRoleCss=\[/);
+  assert.match(htmlTemplateSource, /data-component-role="summary"/);
+  assert.match(htmlTemplateSource, /data-component-role="contents"/);
 });
 
 test("keeps long suggestions compact until expanded", () => {

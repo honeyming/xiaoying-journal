@@ -91,6 +91,91 @@ test("ranks a mixed long post toward Sakura Fusion", () => {
   assert.ok(ranked[0].reasons.includes("long mixed prose"));
 });
 
+test("ranks editable snapshot block arrays with real content metrics", () => {
+  const { intelligence } = loadIntelligence();
+  const blocks = [
+    { type: "heading", headingLevel: 1, text: "潮白河半日游" },
+    {
+      type: "paragraph",
+      text: "深冬骑行，沿途看到白雪和绿皮火车。".repeat(16),
+    },
+    { type: "heading", headingLevel: 2, text: "出发" },
+    { type: "paragraph", text: "从渠阳新苑出发，骑往潮白河。" },
+    { type: "heading", headingLevel: 2, text: "回程" },
+    { type: "paragraph", text: "回程时天色渐暖。" },
+    { type: "blockquote", text: "风从耳边过去，冬天像被骑到了身后。" },
+    { type: "mediaGallery", mediaCount: 2 },
+  ];
+
+  const ranked = intelligence.recommendations(
+    Object.keys(intelligence.profiles),
+    blocks,
+  );
+
+  assert.equal(ranked[0].templateId, "fused-journal");
+  assert.ok(ranked[0].score >= 70);
+  assert.equal(intelligence.analyzeBlocks(blocks).headings, 3);
+});
+
+test("scales finish guidance from minimal to full without forcing structure", () => {
+  const { intelligence } = loadIntelligence();
+  const minimal = intelligence.finishGuidance([
+    { type: "heading", headingLevel: 1, text: "清晨" },
+    { type: "paragraph", text: "今天早起。" },
+  ]);
+  assert.equal(minimal.structureLevel, "minimal");
+  assert.equal(minimal.allowSummary, false);
+  assert.equal(minimal.allowContents, false);
+  assert.equal(minimal.outlineMode, "none");
+
+  const gentle = intelligence.finishGuidance([
+    {
+      type: "paragraph",
+      text: "第一段完整叙述清晨从小区出发时看到的街景和天气变化。".repeat(2),
+    },
+    {
+      type: "paragraph",
+      text: "第二段写沿河骑行时看到的芦苇、白鹭和慢慢流动的河水。".repeat(2),
+    },
+    {
+      type: "paragraph",
+      text: "第三段写回程绕进小巷买早餐以及这一趟留下的感受。".repeat(2),
+    },
+  ]);
+  assert.equal(gentle.structureLevel, "gentle");
+  assert.equal(gentle.allowSummary, true);
+  assert.equal(gentle.allowContents, false);
+
+  const full = intelligence.finishGuidance(
+    Array.from({ length: 7 }, (_, index) => ({
+      id: "p" + index,
+      type: "paragraph",
+      text: "第" + (index + 1) + "段沿着时间顺序记录一段完整而具体的经历。",
+    })),
+  );
+  assert.equal(full.structureLevel, "full");
+  assert.equal(full.allowSummary, true);
+  assert.equal(full.allowContents, true);
+  assert.equal(full.allowNewHeadings, true);
+  assert.equal(full.outlineMode, "contents-and-headings");
+
+  const existing = intelligence.finishGuidance([
+    { type: "paragraph", role: "summary", text: "一段已经存在的摘要卡。" },
+    { type: "list", role: "contents", items: ["一", "二"] },
+    { type: "heading", headingLevel: 2, text: "一" },
+    { type: "heading", headingLevel: 2, text: "二" },
+    ...Array.from({ length: 6 }, (_, index) => ({
+      type: "paragraph",
+      text: "第" + (index + 1) + "段正文内容继续保持原样而不重复添加结构。",
+    })),
+  ]);
+  assert.equal(existing.hasSummary, true);
+  assert.equal(existing.hasContents, true);
+  assert.equal(existing.allowSummary, false);
+  assert.equal(existing.allowContents, false);
+  assert.equal(existing.outlineMode, "preserve-existing");
+});
+
 test("weights selected and rejected templates", () => {
   const { intelligence } = loadIntelligence();
   intelligence.remember("travel-story", "rejected");

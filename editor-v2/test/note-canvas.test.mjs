@@ -246,6 +246,7 @@ test("adapts the current post into a Little H template instead of demo content",
   assert.match(source, /intro\.className="block open"/);
   assert.match(source, /prose\.className="block prose"/);
   assert.match(source, /heading\.className="h2"/);
+  assert.match(source, /node\.matches\("ul,ol"\)[\s\S]*data-component-role/);
   assert.match(source, /wrap\.insertBefore\(content,marker\|\|footer\)/);
   const current =
     "<h1>青岚湖深冬骑行</h1>" +
@@ -280,6 +281,33 @@ test("adapts the current post into a Little H template instead of demo content",
   assert.match(adapted, /class="[^"]*\bprose\b/);
   assert.doesNotMatch(adapted, /四月，/);
   assert.doesNotMatch(adapted, /写下今天的标题/);
+});
+
+test("keeps a grounded summary, contents and subheadings through fused adaptation", () => {
+  const current = [
+    "<h1>青岚湖半日骑行</h1>",
+    '<p data-component-role="summary">清晨沿河骑行，在旧码头停留后慢慢回家。</p>',
+    '<ul data-component-role="contents"><li><p>出发</p></li><li><p>回程</p></li></ul>',
+    '<h2 data-block-id="blk-go">出发</h2>',
+    "<p>从小区东门出发，河边还带着清晨的凉意。</p>",
+    '<h2 data-block-id="blk-back">回程</h2>',
+    "<p>绕进小巷买了热豆浆，没有赶路。</p>",
+  ].join("");
+  const adapted = canvas.adaptPageTemplate(current, "fused-journal", {});
+
+  assert.match(adapted, /class="lead"[^>]*>清晨沿河骑行/);
+  assert.match(adapted, /<h2\b[^>]*id="fused-section-1"[^>]*>出发<\/h2>/);
+  assert.match(adapted, /<h2\b[^>]*id="fused-section-2"[^>]*>回程<\/h2>/);
+  assert.match(adapted, /href="#fused-section-1"/);
+  assert.equal(
+    (adapted.match(/data-fused-role="contents"/g) || []).length,
+    1,
+  );
+  assert.doesNotMatch(adapted, /data-component-role="contents"/);
+  assert.match(
+    fusionV2Source,
+    /getAttribute\("data-component-role"\)[\s\S]*==="contents"[\s\S]*return;/,
+  );
 });
 
 test("ships compact app templates with complete deletable modules", () => {

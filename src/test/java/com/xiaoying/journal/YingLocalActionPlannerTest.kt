@@ -590,6 +590,20 @@ class YingLocalActionPlannerTest {
     }
 
     @Test
+    fun finishPostDefersToOnePassModelPlanning() {
+        val request = JSONObject()
+            .put(
+                "prompt",
+                "Finish post: complete structure and light page styling " +
+                    "without altering facts.",
+            )
+            .put("page", "editor")
+            .put("editorSnapshot", editorSnapshot())
+
+        assertNull(YingLocalActionPlanner.plan(request, context()))
+    }
+
+    @Test
     fun naturalBeautifyRequestUsesSakuraFusion() {
         val request = JSONObject()
             .put("prompt", "帮我把这篇帖子自动美化一下")

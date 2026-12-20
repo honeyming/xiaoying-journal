@@ -932,6 +932,7 @@ export function sanitizeSnippetInnerHtml(html) {
       if (lower.startsWith("on") || lower === "class") return;
       if (lower === "style") return;
       if (lower === "data-attachment-id" && tag === "IMG") return;
+      if (lower === "data-component-role") return;
       if (
         pageTemplate &&
         (

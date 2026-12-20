@@ -259,14 +259,21 @@
     var media=items.reduce(function(total,item){
       if(!item)return total;
       if(item.type==="mediaGallery")return total+Math.max(1,Number(item.mediaCount)||1);
-      if(["image","video","audio"].indexOf(String(item.type||""))>=0)return total+1;
+      if(["image","video","audio","videoAttachment","attachmentMedia"]
+        .indexOf(String(item.type||""))>=0)return total+1;
       return total;
     },0);
     return {
       text:text,
       chars:text.length,
       paragraphs:items.filter(function(item){return item&&item.type==="paragraph"}).length,
-      headings:items.filter(function(item){return /^heading[1-3]$/.test(String(item&&item.type||""))}).length,
+      headings:items.filter(function(item){
+        if(!item)return false;
+        var type=String(item.type||"");
+        if(/^heading[1-3]$/.test(type))return true;
+        var level=Number(item.headingLevel)||0;
+        return type==="heading"&&level>=1&&level<=3;
+      }).length,
       quotes:items.filter(function(item){return item&&item.type==="blockquote"}).length,
       media:media,
       mediaIds:items.reduce(function(ids,item){
@@ -277,6 +284,61 @@
       chronology:/\b\d{1,2}[:：]\d{2}\b|上午|中午|下午|傍晚|晚上|第[一二三四五六七八九十]+天/.test(text),
       route:/路线|途经|出发|回程|公里|km|到达|前往|骑往|沿着|穿过/i.test(text),
       reflection:/觉得|想起|明白|后来|如果|希望|记得|舍不得|最想/.test(text)
+    };
+  }
+
+  function finishGuidance(blocks){
+    var items=Array.isArray(blocks)?blocks:[];
+    var metrics=analyzeBlocks(items);
+    var substantiveParagraphs=items.filter(function(item){
+      return item&&item.type==="paragraph"&&clean(item.text).length>=12;
+    }).length;
+    var bodyChars=items.reduce(function(total,item){
+      if(!item)return total;
+      var type=String(item.type||"");
+      if(type!=="paragraph"&&type!=="blockquote")return total;
+      return total+clean(item.text).length;
+    },0);
+    var bodyHeadings=items.filter(function(item){
+      if(!item)return false;
+      var type=String(item.type||"");
+      var level=Number(item.headingLevel)||0;
+      return (type==="heading"&&level>=2&&level<=3)||
+        /^heading[2-3]$/.test(type);
+    }).length;
+    var hasSummary=items.some(function(item){
+      return item&&String(item.role||"")==="summary";
+    });
+    var hasContents=items.some(function(item){
+      return item&&String(item.role||"")==="contents";
+    });
+    var structureLevel=
+      substantiveParagraphs>=6||bodyChars>=480
+        ?"full"
+        :(substantiveParagraphs>=3||bodyChars>=120||metrics.media>0
+          ?"gentle"
+          :"minimal");
+    var allowSummary=structureLevel!=="minimal"&&
+      bodyChars>=120&&!hasSummary;
+    var allowContents=structureLevel==="full"&&!hasContents;
+    var allowNewHeadings=structureLevel==="full"&&bodyHeadings<2;
+    var outlineMode=allowContents
+      ?(allowNewHeadings
+        ?"contents-and-headings"
+        :"contents-from-existing-headings")
+      :(hasContents?"preserve-existing":"none");
+    return {
+      structureLevel:structureLevel,
+      bodyChars:bodyChars,
+      substantiveParagraphs:substantiveParagraphs,
+      bodyHeadings:bodyHeadings,
+      mediaCount:metrics.media,
+      hasSummary:hasSummary,
+      hasContents:hasContents,
+      allowSummary:allowSummary,
+      allowContents:allowContents,
+      allowNewHeadings:allowNewHeadings,
+      outlineMode:outlineMode
     };
   }
 
@@ -409,7 +471,9 @@
   }
 
   function rank(available,source,currentTemplateId,preferences){
-    var metrics=typeof source==="object"&&source
+    var metrics=Array.isArray(source)
+      ?analyzeBlocks(source)
+      :typeof source==="object"&&source
       ?source
       :analyzeHtml(source);
     var ids=Array.isArray(available)?available:Object.keys(PROFILES);
@@ -734,6 +798,7 @@
     guides:guides,
     analyze:analyzeHtml,
     analyzeBlocks:analyzeBlocks,
+    finishGuidance:finishGuidance,
     wechatGuide:wechatGuide,
     recommendations:rank,
     gate:gate,

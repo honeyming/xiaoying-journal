@@ -1813,6 +1813,13 @@
         continue;
       }
       if(
+        node.matches("ul,ol")&&
+        String(node.getAttribute("data-component-role")||"")==="contents"
+      ){
+        buildToc(node);
+        continue;
+      }
+      if(
         node.matches("h2,h3")||
         (
           node.matches("p")&&

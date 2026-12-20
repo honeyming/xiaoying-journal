@@ -649,12 +649,25 @@
     var headings = [];
     String(source || "").replace(
       /<h([23])\b[^>]*>([\s\S]*?)<\/h\1>/gi,
-      function (match, level, inner) {
+      function (match, level, inner, offset) {
         var text = plainText(inner);
         if (text) {
+          var anchorId = "fused-section-" + (headings.length + 1);
+          var open = match.slice(0, match.indexOf(">") + 1);
+          var anchoredOpen = open
+            .replace(/\s+id=(?:"[^"]*"|'[^']*')/i, "")
+            .replace(/>$/, ' id="' + anchorId + '">');
           headings.push({
-            html: "<h" + level + ">" + escapeHtml(text) + "</h" + level + ">",
-            text: text
+            html:
+              anchoredOpen +
+              match.slice(
+                open.length,
+                match.length - (3 + Number(level))
+              ) +
+              "</h" + level + ">",
+            text: text,
+            index: offset,
+            heading: true
           });
         }
         return match;
@@ -767,7 +780,11 @@
     }
     var titleMatch = source.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
     var title = plainText(titleMatch && titleMatch[1]);
-    var headings = collectHeadings(source);
+    var contentSource = source.replace(
+      /<(?:ul|ol)\b[^>]*\bdata-component-role=["']contents["'][^>]*>[\s\S]*?<\/(?:ul|ol)>/gi,
+      "",
+    );
+    var headings = collectHeadings(contentSource);
     var quotes = collectQuotes(source);
     var images = collectImages(source);
     var ornaments = [];
@@ -787,7 +804,7 @@
       },
     );
     var paragraphMatches = [];
-    source.replace(/<p\b[^>]*>([\s\S]*?)<\/p>/gi, function (match, inner) {
+    contentSource.replace(/<p\b[^>]*>([\s\S]*?)<\/p>/gi, function (match, inner, offset) {
       var text = plainText(inner);
       if (
         text &&
@@ -795,21 +812,25 @@
         !/^~?Ma(?:\s|$)/.test(text) &&
         !/^小樱随记(?:\s|$)/.test(text)
       ) {
-        paragraphMatches.push({ html: match, text: text });
+        paragraphMatches.push({ html: match, text: text, index: offset });
       }
       return match;
     });
     var dialogue = collectDialogue(paragraphMatches);
     var body = paragraphMatches
+      .concat(headings)
       .filter(function (paragraph) {
-        return !dialogue.some(function (line) {
+        return paragraph.heading || !dialogue.some(function (line) {
           return paragraph.text.indexOf(line.text) >= 0;
         });
       })
-      .map(function (paragraph) {
-        return paragraph.html;
+      .sort(function (left, right) {
+        return left.index - right.index;
       });
-    var lead = body.shift() || "";
+    var leadIndex = body.findIndex(function (entry) {
+      return !entry.heading;
+    });
+    var lead = leadIndex >= 0 ? body.splice(leadIndex, 1)[0].html : "";
     var metadata =
       options && options.place
         ? '<div data-fused-role="meta"><span>' + escapeHtml(options.place) + "</span></div>"
@@ -829,7 +850,12 @@
         metadata +
         "</header>"
       : "";
-    var bodyHtml = (title ? body.join("") : ["<p>" + plainText(lead) + "</p>", body.join("")].join(""));
+    var bodyHtml = title
+      ? body.map(function (entry) { return entry.html; }).join("")
+      : [
+          "<p>" + plainText(lead) + "</p>",
+          body.map(function (entry) { return entry.html; }).join("")
+        ].join("");
     var output = [
       '<div class="xy-littleh-page xy-fused-page" data-fused-page="true" data-littleh-theme="light">',
       '<div class="wrap">',

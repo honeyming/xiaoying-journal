@@ -17516,6 +17516,7 @@
         ["title","Title"],
         ["summary","Summary"],
         ["outline","Outline"],
+        ["finish-post","Finish post"],
         ["polish-post","Polish post"],
         ["smart-page","Smart page"]
       ].concat(
@@ -17557,6 +17558,25 @@
         "再为确实需要分段的章节用 insert_heading 添加 level=2 或 3 的小标题，afterBlockId 必须是该章节前一段已有块的 id。"+
         "标题要短、自然、有内容指向，不编造新事实，不替换或重复已有标题/目录，不改写正文，不触碰图片、视频、附件或页面模板。"+
         "如果文章很短或已有清楚的小标题，就只补缺失的部分，避免为了齐全而硬拆段落。返回一个可审阅的编辑计划。";
+    }
+    if(action==="finish-post"){
+      return "Finish post。作为 Ying Editorial Director 与 Layout Director，为当前帖子返回一个可审阅的完整计划。"+
+        "先读 editorSnapshot.finishGuidance、designRecommendations、designGate、pageTemplateGuides；所有操作都必须用规范键 op。"+
+        "不得改写、缩写或替换正文，保留标题、原文、引用、列表、媒体、日期、数字、事实以及已有的摘要/目录/小标题。"+
+        "operations 严格按以下顺序返回：summary → contents → 全部 insert_heading → apply_page_template。"+
+        "若第一段正文就属于第一个章节，首个小标题也锚定标题块；同一锚点会按计划顺序排在摘要/目录之后，后续章节标题则锚定其前一段已有块。"+
+        "每个小标题必须插在它概括的第一段正文之前，绝不能放在该段之后；afterBlockId 必须是上一节最后一段，不是本节第一段。"+
+        "分界不确定时宁可少加一个小标题，也不要错位；长帖通常 2–3 个自然章节最稳妥。"+
+        "结构按 finishGuidance 自适应："+
+        "allowSummary=true 时才在标题后插入 insert_component summary（1–2 句，只基于正文，不重复原句）；否则跳过。"+
+        "allowContents=true 时才加 insert_component contents，items 取 2–8 个真实章节名；"+
+        "allowNewHeadings=true 时再用 insert_heading level=2 在自然分段前的已有块后补 2–3 个短小标题；"+
+        "如果已有不少于两个小标题，就只从现有小标题提炼目录，不再重复加标题。"+
+        "添加目录时必须有至少两个小标题；gentle/minimal 时不要硬加目录或小标题，preserve-existing 时保留现状。"+
+        "不要添加 summary/contents/heading 之外的组件，也不要使用 replace_text。"+
+        "最后从 availablePageTemplates 中选一个最适合这篇内容的模板，追加 apply_page_template，默认 colorMode=light；"+
+        "designGate 要求模型选择时比较前两名并说明取舍。短帖选轻量模板但保持紧凑，别为填满模板而添加元素。"+
+        "计划 summary 要说明所选模板，以及根据 finishGuidance 添加或跳过了哪些结构。返回一个可审阅的编辑计划。";
     }
     if(action==="polish-post"){
       return "全文改写并润色这篇文章（rewrite the whole post）。请保留原意、事实、地名、人物、时间、数字、引用和全部媒体，只改善措辞、节奏、过渡和冗余；必须产生实际句段变化，不要返回原句占位。"+
@@ -40420,6 +40440,10 @@
     snapshot.designProfiles=intelligence.guides(available);
     snapshot.designRecommendations=recommendations;
     snapshot.designGate=intelligence.gate(recommendations);
+    snapshot.finishGuidance=
+      typeof intelligence.finishGuidance==="function"
+        ?intelligence.finishGuidance(snapshot.blocks)
+        :null;
     snapshot.designJury=intelligence.jury(
       source,
       available,

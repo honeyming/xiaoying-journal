@@ -810,7 +810,10 @@ object YingLocalActionPlanner {
     }
 
     private fun polishIntent(prompt: String): Boolean =
-        Regex("""(?i)润色|改写|重写|polish|rewrite""")
+        Regex(
+            """(?i)润色|改写|重写|一键成稿|完成帖子|""" +
+                """polish|rewrite|finish\s+post""",
+        )
             .containsMatchIn(prompt)
 
     private fun editorDesignIntent(

@@ -884,6 +884,12 @@
       ))return;
       var tag=String(node.tagName||"").toLowerCase();
       if(tag==="h1")return;
+      if(
+        (tag==="ul"||tag==="ol")&&
+        String(node.getAttribute("data-component-role")||"")==="contents"
+      ){
+        return;
+      }
       if(tag==="h2"||tag==="h3"){
         flushProse();
         var heading=plain(node.textContent);

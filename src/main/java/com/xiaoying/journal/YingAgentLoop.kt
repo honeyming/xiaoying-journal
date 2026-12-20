@@ -1156,6 +1156,25 @@ class YingAgentLoop(
             true, compare the top two profiles and explain the editorial
             tradeoff before choosing. Use the language model as a restrained
             design critic, not as a source of arbitrary HTML.
+            finishGuidance is the phone's deterministic shape check for a
+            complete editorial pass. When the owner asks to finish, complete or
+            beautify the current post in one action, return one combined plan:
+            add a summary card only when allowSummary is true; add a contents
+            list/headings only for the permitted outlineMode; otherwise keep
+            the existing structure. Then choose the single best page template
+            and include apply_page_template in that same plan. This pass is
+            structural and visual unless the owner also asks for rewriting, so
+            preserve all body sentences, media and facts. For gentle or
+            minimal posts, skip outline sections instead of forcing them.
+            Keep combined operations in this order: summary, contents, all
+            insert_heading operations, then apply_page_template. A heading that
+            starts at the first body paragraph may use the title as its anchor;
+            later headings anchor after the existing block before their section.
+            Every heading must appear before the first paragraph it summarizes,
+            never after that paragraph. The anchor is the last block of the
+            previous section, not the first block of the new section. When a
+            boundary is uncertain, omit that heading; two or three clear
+            sections are better than four shifted ones.
             designJury is the optional second-stage structured review from
             Layout Director, Visual Critic and Integrity Guard. Use it only
             for an explicit deep redesign or design-review request, and never
