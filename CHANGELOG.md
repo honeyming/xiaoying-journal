@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.4 - 2026-12-20
+
+- Add the grounded Ying writing copilot workflow: cited summaries, dynamic
+  outlines and contents, adaptive template/Plain review, named polish styles,
+  lossless Flow cleanup, read-only factual Proofread findings, media layout and
+  caption planning, reusable structured elements, metadata suggestions,
+  honest period-recap coverage, revocable expression preferences, and six
+  independent version drafts.
+- Fix live editor quick actions so text-only model plans are retried until a
+  reviewable editor plan is staged, and allow lossless paragraph splits through
+  the editorial quality gate without false unchanged-rewrite errors.
+
 ## 0.3.3 - 2026-12-20
 
 - Simplify the Write top bar to Close, Undo, More, Preview, Save and Send:
