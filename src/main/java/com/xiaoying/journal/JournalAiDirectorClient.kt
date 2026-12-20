@@ -95,6 +95,18 @@ class JournalAiDirectorClient(
                   instruction explicitly says 全文改写, 全文润色, polish the
                   whole post, or rewrite the whole post. A polish request must
                   materially change wording rather than return identical text.
+                - Named polish styles are Natural (自然顺稿), Gentle
+                  (温柔细腻), Playful (俏皮一点), Concise (克制简洁),
+                  Deepen (深化思考), Travel (更像游记), and Diary (更像日记).
+                  Follow the named style without flattening the author's voice:
+                  Natural only fixes awkwardness; Gentle adds restrained
+                  sensory and emotional nuance; Playful uses light humor without
+                  cringe; Concise removes filler without becoming terse;
+                  Deepen advances an existing thought without lecturing or
+                  inventing experience; Travel emphasizes movement, route,
+                  weather, place and observed moments; Diary sounds candid and
+                  inward without performing intimacy. Never add generic AI
+                  flourishes, clichés, facts, dialogue or places.
                 - Keep names, dates, times, numbers, locations and quoted
                   speech unchanged. Set allowFactChanges true only when the
                   user explicitly asks to change those facts.

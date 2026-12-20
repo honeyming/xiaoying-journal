@@ -11395,6 +11395,7 @@
 <script src="journal-i18n.js"></script>
 <script src="journal-capability-rules.js"></script>
 <script src="journal-ying-rules.js"></script>
+<script src="journal-writing-styles.js"></script>
 <script src="journal-ai-edit-rules.js"></script>
 <script src="journal-sync-rules.js"></script>
 <script src="journal-media-rules.js"></script>
@@ -12149,6 +12150,7 @@
   var yingVoiceRecording = false;
   var yingStyleCaptureRequestId = "";
   var yingContextRequest = {};
+  var yingEditorPolishTarget = "";
   var yingMcpPanel = null;
   var yingSkillMarketplaceGithubItems = [];
   var yingSkillRepositoryCandidates = [];
@@ -17457,6 +17459,7 @@
       yingCitations=[];
     }
     yingContextRequest=next;
+    yingEditorPolishTarget="";
     closeYingSearch();
     $("yingOverlay").classList.toggle(
       "ying-over-editor",
@@ -17526,15 +17529,36 @@
     var tags=$("yingEditorTagSuggestions");
     if(!host)return;
     host.hidden=!enabled;
+    host.scrollLeft=0;
     if(tags){
       tags.hidden=true;
       tags.innerHTML="";
     }
     if(!enabled){
+      yingEditorPolishTarget="";
       host.innerHTML="";
       return;
     }
     var hasSelection=String(selection||"").trim().length>0;
+    if(yingEditorPolishTarget==="selection"&&!hasSelection){
+      yingEditorPolishTarget="";
+    }
+    var polishStyles=window.XiaoyingWritingStyles&&
+      typeof window.XiaoyingWritingStyles.list==="function"
+      ?window.XiaoyingWritingStyles.list()
+      :[];
+    if(yingEditorPolishTarget&&polishStyles.length){
+      host.innerHTML=
+        '<button type="button" data-ying-editor-action="polish-back" '+
+        'aria-label="Back to Ying actions" title="Back">‹</button>'+
+        polishStyles.map(function(style){
+          return '<button type="button" data-ying-editor-action="polish-style" '+
+            'data-ying-polish-style="'+escapeHtml(style.id)+'" '+
+            'title="'+escapeHtml(style.name)+'">'+
+            escapeHtml(style.label)+"</button>";
+        }).join("");
+      return;
+    }
     var actions=hasSelection
       ?[
         ["polish","Polish"],
@@ -17781,9 +17805,51 @@
     renderYingEditorTagSuggestions();
     showToast("#"+clean+" added");
   }
-  function runYingEditorQuickAction(action){
+  function runYingEditorQuickAction(action,styleId){
     if(action==="tags"){
       renderYingEditorTagSuggestions();
+      return;
+    }
+    if(action==="polish"||action==="polish-post"){
+      var availableStyles=window.XiaoyingWritingStyles&&
+        typeof window.XiaoyingWritingStyles.list==="function"
+        ?window.XiaoyingWritingStyles.list()
+        :[];
+      if(availableStyles.length){
+        var currentSelection=String(yingContextRequest.selection||"");
+        yingEditorPolishTarget=action==="polish"&&
+          currentSelection.trim()
+          ?"selection"
+          :"document";
+        renderYingEditorQuickActions(true,currentSelection);
+        return;
+      }
+    }
+    if(action==="polish-back"){
+      var selectionText=String(yingContextRequest.selection||"");
+      yingEditorPolishTarget="";
+      renderYingEditorQuickActions(true,selectionText);
+      return;
+    }
+    if(action==="polish-style"){
+      var target=yingEditorPolishTarget||(
+        String(yingContextRequest.selection||"").trim()
+          ?"selection"
+          :"document"
+      );
+      var prompt=window.XiaoyingWritingStyles&&
+        typeof window.XiaoyingWritingStyles.prompt==="function"
+        ?window.XiaoyingWritingStyles.prompt(styleId,target)
+        :"";
+      if(!prompt)return;
+      yingEditorPolishTarget="";
+      renderYingEditorQuickActions(
+        true,
+        String(yingContextRequest.selection||"")
+      );
+      $("yingPrompt").value=prompt;
+      updateYingComposer();
+      sendYingPrompt();
       return;
     }
     var guidance=null;
@@ -51465,7 +51531,8 @@
     event.preventDefault();
     event.stopPropagation();
     runYingEditorQuickAction(
-      button.getAttribute("data-ying-editor-action")||""
+      button.getAttribute("data-ying-editor-action")||"",
+      button.getAttribute("data-ying-polish-style")||""
     );
   });
   $("yingOutput").addEventListener("click",function(event){

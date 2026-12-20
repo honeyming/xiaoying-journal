@@ -300,6 +300,14 @@ const yingAgentLoopSource = await readFile(
   ),
   "utf8",
 );
+const aiDirectorSource = await readFile(
+  new URL(
+    "../../src/main/java/com/xiaoying/journal/" +
+      "JournalAiDirectorClient.kt",
+    import.meta.url,
+  ),
+  "utf8",
+);
 const localServerSource = await readFile(
   new URL(
     "../../src/main/java/com/xiaoying/journal/JournalLocalServer.kt",
@@ -2664,7 +2672,13 @@ test("adds review-only AI title, summary and draft actions", () => {
 test("adds lightweight editor AI actions and vocabulary tag suggestions", () => {
   assert.match(html, /id="yingEditorQuickActions"/);
   assert.match(html, /id="yingEditorTagSuggestions"/);
+  assert.match(html, /journal-writing-styles\.js/);
   assert.match(html, /data-ying-editor-action/);
+  assert.match(html, /data-ying-polish-style/);
+  assert.match(html, /yingEditorPolishTarget/);
+  assert.match(html, /XiaoyingWritingStyles\.list/);
+  assert.match(html, /XiaoyingWritingStyles\.prompt/);
+  assert.match(html, /action==="polish-style"/);
   assert.match(html, /function yingEditorCommand\(/);
   assert.match(html, /Shorten the selected text/);
   assert.match(html, /Translate the selected text/);
@@ -2679,6 +2693,9 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(yingAgentLoopSource, /insert_heading \{afterBlockId,text,level=2\|3\}/);
   assert.match(yingAgentLoopSource, /component=lead\|summary\|contents/);
   assert.match(yingAgentLoopSource, /finishGuidance is the phone's deterministic shape check/);
+  assert.match(yingAgentLoopSource, /Natural \(自然顺稿\)/);
+  assert.match(aiDirectorSource, /Named polish styles are Natural/);
+  assert.match(aiDirectorSource, /Diary \(更像日记\)/);
   assert.match(html, /window\.XiaoyingEditorV2\.suggestTags/);
   assert.match(html, /timelineEntry[\s\S]*?editorV2State\.tags\|\|\[\]/);
   assert.match(html, /function addYingEditorSuggestedTag\(/);

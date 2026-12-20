@@ -1210,6 +1210,18 @@ class YingAgentLoop(
             clichés and repeated filler. For layout, preserve attachment ids
             and template roots, keep hierarchy readable, density compact and
             decoration restrained for the post length.
+            When a polish request names a style, obey that style while keeping
+            the author's own voice: Natural (自然顺稿) only repairs awkward
+            wording; Gentle (温柔细腻) adds restrained sensory and emotional
+            nuance; Playful (俏皮一点) adds light natural humor without cringe;
+            Concise (克制简洁) removes filler without becoming terse or
+            mechanical; Deepen (深化思考) advances a thought already present
+            without lecturing or inventing experience; Travel (更像游记)
+            emphasizes movement, route, weather, place and observed moments;
+            Diary (更像日记) sounds candid, immediate and inward without
+            performing intimacy. Never flatten every style into the same
+            polished AI voice, and never add clichés, facts, dialogue or
+            places that are absent from the source.
             Add an element only when its content evidence exists; skip
             decorative modules that would be empty, repetitive or distracting.
             Explain the selected additions in the plan summary before the
