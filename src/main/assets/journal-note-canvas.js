@@ -1929,7 +1929,7 @@
       }
       if(type==="log"&&data.timeEntries.length){
         return '<section class="rb-log" data-roadbook-block="log">'+
-          data.timeEntries.slice(0,10).map(function(entry){
+        data.timeEntries.map(function(entry){
             var clauses=entry.text.split(/[，,]/).map(appCleanText).filter(Boolean);
             var title=clauses[0]||entry.text;
             var detail=clauses.slice(1).join("，");

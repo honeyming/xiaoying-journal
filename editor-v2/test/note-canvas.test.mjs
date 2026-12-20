@@ -342,6 +342,12 @@ test("ships compact app templates with complete deletable modules", () => {
   );
 });
 
+test("keeps every roadbook log entry instead of truncating long posts", () => {
+  assert.match(source, /type==="log"&&data\.timeEntries\.length/);
+  assert.match(source, /data\.timeEntries\.map\(function\(entry\)\{/);
+  assert.doesNotMatch(source, /data\.timeEntries\.slice\(0,10\)/);
+});
+
 test("recommends a template from the current post shape", () => {
   const route = canvas.recommendTemplate(
     "<h1>青岚湖骑行</h1><p>出发 16 km，29 min，途经湖滨路。</p>",

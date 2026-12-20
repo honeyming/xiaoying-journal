@@ -4193,7 +4193,19 @@ test("keeps Ying visible in MA and routes timeline edits into the real editor", 
   );
   assert.match(
     html,
+    /id="noteCanvasYing"[^>]*>Ying<[\s\S]*?id="noteCanvasMedia"[^>]*>ME</,
+  );
+  assert.match(
+    html,
     /\$\("noteCanvasYing"\)\.onclick=\$\("editorV2Ying"\)\.onclick/,
+  );
+  assert.match(
+    html,
+    /\$\("noteCanvasMedia"\)\.onclick=\$\("editorV2Media"\)\.onclick/,
+  );
+  assert.match(
+    html,
+    /\$\("noteCanvasMedia"\)\.addEventListener\("pointerdown",function\(\)\{[\s\S]*?capturePostStudioPanelCaret\(\)/,
   );
   assert.match(html, /function yingTimelineActionOpensEditor\(action\)/);
   assert.match(
@@ -4207,6 +4219,15 @@ test("keeps Ying visible in MA and routes timeline edits into the real editor", 
   assert.match(
     html,
     /if\(timelinePreview&&timelinePreview\.ok\)\{\s*var applyToPost=document\.createElement\("button"\)/,
+  );
+  assert.match(html, /function normalizeOneClickLayoutPlan\(plan\)/);
+  assert.match(
+    html,
+    /var rich=guidance\.allowContents===true[\s\S]*?Number\(guidance\.bodyChars\)>=480[\s\S]*?"sakura-fusion-v2":"fused-journal"/,
+  );
+  assert.match(
+    html,
+    /var oneClickTemplates=\["fused-journal","sakura-fusion-v2"\]\.filter/,
   );
 });
 

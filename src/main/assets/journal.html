@@ -10560,6 +10560,8 @@
         </button>
         <button class="note-canvas-template-launch"
                 id="noteCanvasYing" type="button">Ying</button>
+        <button class="note-canvas-template-launch"
+                id="noteCanvasMedia" type="button">ME</button>
       </div>
       <button class="note-canvas-icon" id="noteCanvasUndo" type="button"
               aria-label="Undo MA change" disabled>
@@ -18065,6 +18067,11 @@
     }
   }
   function runYingEditorQuickAction(action,styleId){
+    if(action==="finish-post"){
+      yingContextRequest.oneClickLayout=true;
+    }else{
+      delete yingContextRequest.oneClickLayout;
+    }
     if(
       yingContextRequest.page==="timeline-post"&&
       yingTimelineActionOpensEditor(action)
@@ -20438,6 +20445,49 @@
       }
     );
   }
+  function normalizeOneClickLayoutPlan(plan){
+    if(!plan||!Array.isArray(plan.operations))return plan;
+    var operations=plan.operations.slice();
+    var meaningful=operations.filter(function(operation){
+      return operation&&String(operation.op||"")!=="no_change";
+    });
+    if(!meaningful.length)return plan;
+    var available=editorV2AiAvailablePageTemplates();
+    var guidance=yingContextRequest.editorSnapshot&&
+      yingContextRequest.editorSnapshot.finishGuidance||{};
+    var rich=guidance.allowContents===true||
+      Number(guidance.bodyChars)>=480||
+      Number(guidance.substantiveParagraphs)>=6;
+    var target=rich?"sakura-fusion-v2":"fused-journal";
+    if(available.indexOf(target)<0){
+      target=available.indexOf("sakura-fusion-v2")>=0
+        ?"sakura-fusion-v2"
+        :(available.indexOf("fused-journal")>=0?"fused-journal":"");
+    }
+    if(!target)return plan;
+    var found=false;
+    operations=operations.map(function(operation){
+      if(!operation||operation.op!=="apply_page_template")return operation;
+      found=true;
+      return Object.assign({},operation,{
+        templateId:target,
+        colorMode:operation.colorMode==="dark"?"dark":"light",
+        designIntent:operation.designIntent&&
+          operation.designIntent!=="redo"
+          ?operation.designIntent
+          :"balanced"
+      });
+    });
+    if(!found){
+      operations.push({
+        op:"apply_page_template",
+        templateId:target,
+        colorMode:"light",
+        designIntent:"balanced"
+      });
+    }
+    return Object.assign({},plan,{operations:operations});
+  }
   function renderYingResult(payload){
     editorV2AiResultPlan=null;
     editorV2AiResultOriginalPlan=null;
@@ -20510,6 +20560,10 @@
       payload.kind==="final"&&
       payload.result&&
       payload.result.plan;
+    if(stagedPlan&&yingContextRequest.oneClickLayout===true){
+      stagedPlan=normalizeOneClickLayoutPlan(stagedPlan);
+      delete yingContextRequest.oneClickLayout;
+    }
     var noChangeOperation=stagedPlan&&
       Array.isArray(stagedPlan.operations)&&
       stagedPlan.operations.length===1&&
@@ -21093,6 +21147,43 @@
         projectId:yingProjectId,
         attachments:requestAttachments
       });
+    if(
+      runRequest.oneClickLayout===true&&
+      runRequest.editorSnapshot
+    ){
+      var oneClickTemplates=["fused-journal","sakura-fusion-v2"].filter(
+        function(id){
+          return editorV2AiAvailablePageTemplates().indexOf(id)>=0;
+        }
+      );
+      if(oneClickTemplates.length){
+        var originalSnapshot=runRequest.editorSnapshot;
+        var originalRecommendations=Array.isArray(
+          originalSnapshot.designRecommendations
+        )?originalSnapshot.designRecommendations:[];
+        var filteredRecommendations=originalRecommendations.filter(
+          function(item){
+            return item&&oneClickTemplates.indexOf(
+              String(item.templateId||"")
+            )>=0;
+          }
+        );
+        if(!filteredRecommendations.length){
+          filteredRecommendations=oneClickTemplates.map(function(id){
+            return {
+              templateId:id,
+              label:postStudioTemplateLabel({id:id})[0],
+              score:0,
+              reasons:[]
+            };
+          });
+        }
+        runRequest.editorSnapshot=Object.assign({},originalSnapshot,{
+          availablePageTemplates:oneClickTemplates,
+          designRecommendations:filteredRecommendations
+        });
+      }
+    }
     if(requestedInsight){
       runRequest.taskMode=YING_INSIGHT_TASK_MODE;
     }
@@ -50455,6 +50546,13 @@
       postStudioPanelCaretRange=caret;
     }
   },true);
+  $("noteCanvasMedia").addEventListener("pointerdown",function(){
+    if(!noteCanvasState)return;
+    var caret=capturePostStudioPanelCaret();
+    if(caret&&!postStudioRangeInsidePortrait(caret)){
+      postStudioPanelCaretRange=caret;
+    }
+  },true);
   $("editorV2Media").onclick=function(){
     if(noteCanvasState){
       var caret=capturePostStudioPanelCaret();
@@ -50507,6 +50605,7 @@
     openYingForEditor();
   };
   $("noteCanvasYing").onclick=$("editorV2Ying").onclick;
+  $("noteCanvasMedia").onclick=$("editorV2Media").onclick;
   $("editorV2MindMap").onclick=async function(){
     if(!editorV2State.api)return;
     if(editorV2Mode==="markdown"){
