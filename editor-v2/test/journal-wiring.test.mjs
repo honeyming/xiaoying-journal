@@ -1373,7 +1373,7 @@ test("applies Little H page templates without flattening their original design",
   assert.match(html, /pageTemplateGuides:editorV2AiPageTemplateGuides\(\)/);
   assert.match(html, /id:"fused-journal"/);
   assert.match(html, /label:"Sakura Fusion"/);
-  assert.match(html, /\["smart-page","Smart page"\]/);
+  assert.match(html, /\["smart-page","仅换模板"\]/);
   assert.match(
     html,
     /editorV2AiAvailablePageTemplates\(\)\.map\(function\(id\)\{\s*return \[id,postStudioTemplateLabel\(\{id:id\}\)\[0\]\];\s*\}\)/,
@@ -2692,14 +2692,18 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(html, /Shorten the selected text/);
   assert.match(html, /Translate the selected text/);
   assert.match(html, /Suggest one precise title/);
-  assert.match(html, /\["outline","Outline"\]/);
-  assert.match(html, /\["finish-post","一键 Ying 排版"\]/);
-  assert.match(html, /\["flow","Flow"\]/);
-  assert.match(html, /\["proofread","Proofread"\]/);
-  assert.match(html, /\["organize-media","Arrange media"\]/);
-  assert.match(html, /\["extract-elements","Extract"\]/);
-  assert.match(html, /\["versions","Versions"\]/);
-  assert.match(html, /\["metadata","Meta"\]/);
+  assert.match(html, /\["outline","目录标题"/);
+  assert.match(html, /\["finish-post","一键排版"/);
+  assert.match(html, /\["summary","摘要总结"/);
+  assert.match(html, /\["polish-post","全文润色"/);
+  assert.match(html, /\["flow","理顺逻辑"\]/);
+  assert.match(html, /\["proofread","校对"/);
+  assert.match(html, /\["organize-media","编排媒体"\]/);
+  assert.match(html, /\["extract-elements","提取元素"\]/);
+  assert.match(html, /\["versions","多版本"\]/);
+  assert.match(html, /\["metadata","信息"\]/);
+  assert.match(html, /escapeHtml\(style\.name\|\|style\.label\)/);
+  assert.match(html, /自动选择 Sakura Fusion、摘要、目录、小标题、引用与模板美化/);
   assert.match(html, /action==="flow"/);
   assert.match(html, /action==="proofread"/);
   assert.match(html, /action==="organize-media"/);

@@ -17562,32 +17562,32 @@
           return '<button type="button" data-ying-editor-action="polish-style" '+
             'data-ying-polish-style="'+escapeHtml(style.id)+'" '+
             'title="'+escapeHtml(style.name)+'">'+
-            escapeHtml(style.label)+"</button>";
+            escapeHtml(style.name||style.label)+"</button>";
         }).join("");
       return;
     }
     var actions=hasSelection
       ?[
-        ["polish","Polish"],
-        ["shorten","Shorten"],
-        ["expand","Expand"],
-        ["rewrite","Rewrite"],
-        ["translate","Translate"]
+        ["polish","润色","保留原意和语气，让文字更有画面感"],
+        ["shorten","缩短","压缩冗余，保留事实"],
+        ["expand","展开","补充有根据的细节，不编造"],
+        ["rewrite","改写","理顺逻辑和节奏"],
+        ["translate","翻译","中英互译并保留数字与名称"]
       ]
       :[
-        ["finish-post","一键 Ying 排版"],
-        ["tags","Tags"],
-        ["metadata","Meta"],
-        ["title","Title"],
-        ["summary","Summary"],
-        ["outline","Outline"],
-        ["polish-post","Polish post"],
-        ["flow","Flow"],
-        ["proofread","Proofread"],
-        ["organize-media","Arrange media"],
-        ["extract-elements","Extract"],
-        ["versions","Versions"],
-        ["smart-page","Smart page"]
+        ["finish-post","一键排版","自动选择 Sakura Fusion、摘要、目录、小标题、引用与模板美化"],
+        ["summary","摘要总结","生成一句话、三行、要点、分享文案和今日一句"],
+        ["outline","目录标题","拆分长段、补 H2/H3 小标题并生成目录"],
+        ["polish-post","全文润色","可选自然、温柔、俏皮、克制等七种风格"],
+        ["proofread","校对","检查错别字、标点、数字、时间和称呼"],
+        ["tags","标签"],
+        ["metadata","信息"],
+        ["title","标题"],
+        ["flow","理顺逻辑"],
+        ["organize-media","编排媒体"],
+        ["extract-elements","提取元素"],
+        ["versions","多版本"],
+        ["smart-page","仅换模板"]
       ];
     var templateActions=hasSelection
       ?[]
@@ -17596,7 +17596,9 @@
       });
     host.innerHTML=actions.concat(templateActions).map(function(action){
       return '<button type="button" data-ying-editor-action="'+
-        escapeHtml(action[0])+'">'+escapeHtml(action[1])+'</button>';
+        escapeHtml(action[0])+'"'+
+        (action[2]?' title="'+escapeHtml(action[2])+'"':"")+'>'+
+        escapeHtml(action[1])+'</button>';
     }).join("");
   }
   function yingEditorCommand(action,selection,guidance){
