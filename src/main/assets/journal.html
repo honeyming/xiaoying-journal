@@ -4853,6 +4853,15 @@
       width:16px;height:16px;margin:0;flex:none;accent-color:var(--pink)
     }
     .ying-plan-choice.is-excluded{opacity:.48}
+    .ying-plan-presets{display:flex;gap:6px;flex-wrap:wrap}
+    .ying-plan-presets button{
+      min-height:30px;padding:0 10px;border:1px solid var(--line);
+      border-radius:999px;background:var(--panel);color:var(--muted);
+      font:inherit;font-size:10px;font-weight:700
+    }
+    .ying-plan-presets button[aria-pressed="true"]{
+      border-color:var(--pink);background:var(--pink-field);color:var(--pink)
+    }
     .ying-diff p{
       margin:0;color:var(--text);font-size:12px;line-height:1.55;
       white-space:pre-wrap;overflow-wrap:anywhere
@@ -11719,6 +11728,7 @@
   var editorV2AiPreviewData = null;
   var editorV2AiResultPlan = null;
   var editorV2AiResultDisabled = new Set();
+  var editorV2AiResultEdited = new Set();
   var editorV2AiResultDirty = false;
   var editorV2PageAiPreviewData = null;
   var editorV2PageAiApplied = false;
@@ -17855,6 +17865,7 @@
   function closeYing(){
     editorV2AiResultPlan=null;
     editorV2AiResultDisabled=new Set();
+    editorV2AiResultEdited=new Set();
     editorV2AiResultDirty=false;
     closeYingSearch();
     if(yingVoiceRecording&&native.cancelYingVoice)native.cancelYingVoice();
@@ -19963,6 +19974,7 @@
   function renderYingResult(payload){
     editorV2AiResultPlan=null;
     editorV2AiResultDisabled=new Set();
+    editorV2AiResultEdited=new Set();
     editorV2AiResultDirty=false;
     var result=document.createElement("div");
     result.className="ying-result";
@@ -20143,6 +20155,36 @@
           nextHost,
           preview.changedSections
         );
+        var structuralSections=Array.isArray(preview.changedSections)
+          ?preview.changedSections
+          :[];
+        var hasTemplateChoice=structuralSections.some(function(change){
+          return change&&change.kind==="page-template";
+        });
+        var hasContentChoice=structuralSections.some(function(change){
+          return change&&
+            (change.kind==="heading"||change.kind==="component");
+        });
+        if(editorV2AiResultPlan&&hasTemplateChoice&&hasContentChoice){
+          var presetHost=document.createElement("div");
+          presetHost.className="ying-plan-presets";
+          [
+            ["all","All"],
+            ["template","Template only"],
+            ["content","Content only"]
+          ].forEach(function(item){
+            var button=document.createElement("button");
+            button.type="button";
+            button.setAttribute("data-ying-plan-preset",item[0]);
+            button.setAttribute(
+              "aria-pressed",
+              item[0]==="all"?"true":"false"
+            );
+            button.textContent=item[1];
+            presetHost.appendChild(button);
+          });
+          diffHost.appendChild(presetHost);
+        }
         while(structuralHost.firstChild){
           diffHost.appendChild(structuralHost.firstChild);
         }
@@ -41453,8 +41495,11 @@
       0,
       total-editorV2AiResultDisabled.size
     );
+    var editedSelected=Array.from(editorV2AiResultEdited).some(
+      function(index){return !editorV2AiResultDisabled.has(index);}
+    );
     apply.disabled=selected<=0;
-    apply.textContent=editorV2AiResultDirty
+    apply.textContent=editedSelected
       ?(selected===total
         ?"Apply edited"
         :"Apply edited ("+selected+"/"+total+")")
@@ -41462,9 +41507,51 @@
         ?"Apply edit"
         :"Apply selected ("+selected+"/"+total+")");
   }
+  function applyYingPlanPreset(preset,result){
+    if(!preset||!result||!editorV2AiResultPlan||!editorV2AiPreviewData){
+      return;
+    }
+    var mode=String(preset.getAttribute("data-ying-plan-preset")||"all");
+    var kinds={};
+    (editorV2AiPreviewData.changedSections||[]).forEach(function(change){
+      if(change&&Number.isInteger(Number(change.operationIndex))){
+        kinds[Number(change.operationIndex)]=String(change.kind||"");
+      }
+    });
+    var disabled=new Set();
+    var operations=Array.isArray(editorV2AiResultPlan.operations)
+      ?editorV2AiResultPlan.operations
+      :[];
+    operations.forEach(function(_operation,index){
+      var kind=String(kinds[index]||"");
+      if(mode==="template"&&kind!=="page-template")disabled.add(index);
+      if(mode==="content"&&kind==="page-template")disabled.add(index);
+    });
+    editorV2AiResultDisabled=disabled;
+    Array.prototype.forEach.call(
+      result.querySelectorAll("[data-ying-plan-operation]"),
+      function(input){
+        var index=Number(input.getAttribute("data-ying-plan-operation"));
+        input.checked=!disabled.has(index);
+        var choice=input.closest(".ying-plan-choice");
+        if(choice)choice.classList.toggle("is-excluded",!input.checked);
+      }
+    );
+    Array.prototype.forEach.call(
+      result.querySelectorAll("[data-ying-plan-preset]"),
+      function(button){
+        button.setAttribute(
+          "aria-pressed",
+          button.getAttribute("data-ying-plan-preset")===mode?"true":"false"
+        );
+      }
+    );
+    updateYingPlanApplyButton(result);
+  }
   function renderEditorV2AiPreview(result){
     editorV2AiResultPlan=null;
     editorV2AiResultDisabled=new Set();
+    editorV2AiResultEdited=new Set();
     editorV2AiResultDirty=false;
     renderEditorV2AiQuality(result.quality);
     var planList=$("editorV2AiPlanList");
@@ -41644,6 +41731,7 @@
     editorV2AiPreviewData=null;
     editorV2AiResultPlan=null;
     editorV2AiResultDisabled=new Set();
+    editorV2AiResultEdited=new Set();
     editorV2AiResultDirty=false;
     $("editorV2AiPlanList").innerHTML="";
     $("editorV2AiQuality").hidden=true;
@@ -42295,6 +42383,7 @@
     editorV2AiPendingSnapshot=null;
     editorV2AiResultPlan=null;
     editorV2AiResultDisabled=new Set();
+    editorV2AiResultEdited=new Set();
     editorV2AiResultDirty=false;
     $("editorV2AiApply").disabled=true;
     $("editorV2AiCancel").hidden=true;
@@ -50811,6 +50900,13 @@
       button.getAttribute("data-ying-editor-action")||""
     );
   });
+  $("yingOutput").addEventListener("click",function(event){
+    var preset=event.target.closest("[data-ying-plan-preset]");
+    if(!preset)return;
+    event.preventDefault();
+    event.stopPropagation();
+    applyYingPlanPreset(preset,preset.closest(".ying-result"));
+  });
   $("yingOutput").addEventListener("change",function(event){
     var input=event.target.closest("[data-ying-plan-operation]");
     if(!input||!editorV2AiResultPlan)return;
@@ -50854,6 +50950,7 @@
     }else{
       return;
     }
+    editorV2AiResultEdited.add(index);
     editorV2AiResultDirty=true;
     updateYingPlanApplyButton(field.closest(".ying-result"));
   });

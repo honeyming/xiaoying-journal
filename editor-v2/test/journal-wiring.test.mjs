@@ -2728,6 +2728,11 @@ test("lets the owner apply only selected parts of a Ying plan", () => {
   assert.match(html, /editorV2AiResultDirty=true/);
   assert.match(html, /Apply edited/);
   assert.match(html, /split\(\/\\s\*·\\s\*\/\)/);
+  assert.match(html, /data-ying-plan-preset/);
+  assert.match(html, /Template only/);
+  assert.match(html, /Content only/);
+  assert.match(html, /function applyYingPlanPreset\(/);
+  assert.match(html, /editorV2AiResultEdited\.add\(index\)/);
 });
 
 test("keeps long suggestions compact until expanded", () => {
