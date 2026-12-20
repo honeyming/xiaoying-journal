@@ -1523,6 +1523,91 @@ test("keeps factual proofreading findings read-only beside safe fixes", () => {
   assert.equal(result.suggestions[0].text, "里程分别写了 16 公里和 18 km，请确认保留哪一个。");
 });
 
+test("reports source-grounded tags, mood, places, people and routes without writing", () => {
+  const html =
+    '<p data-block-id="blk-one">和阿沅从家骑车去潮白河，心里很 Calm。</p>' +
+    '<p data-block-id="blk-two">傍晚沿右堤路返回家。</p>';
+  const result = planCommand(
+    buildAiSnapshot(html),
+    {
+      version: 1,
+      scope: "document",
+      summary: "Suggest metadata only.",
+      operations: [
+        {
+          op: "suggest_metadata",
+          kind: "tag",
+          value: "骑行",
+          sourceBlockIds: ["blk-one"],
+        },
+        {
+          op: "suggest_metadata",
+          kind: "mood",
+          value: "Calm",
+          sourceBlockIds: ["blk-one"],
+        },
+        {
+          op: "suggest_metadata",
+          kind: "place",
+          value: "潮白河",
+          sourceBlockIds: ["blk-one"],
+        },
+        {
+          op: "suggest_metadata",
+          kind: "person",
+          value: "阿沅",
+          sourceBlockIds: ["blk-one"],
+        },
+        {
+          op: "suggest_metadata",
+          kind: "event",
+          value: "傍晚骑行",
+          sourceBlockIds: ["blk-one", "blk-two"],
+        },
+        {
+          op: "suggest_metadata",
+          kind: "route",
+          value: "家 → 潮白河 → 右堤路 → 家",
+          sourceBlockIds: ["blk-one", "blk-two"],
+        },
+      ],
+    },
+    {
+      html,
+      themeId: "plain",
+      themeCss: "",
+      polishRules: {},
+    },
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.nextHtml, html);
+  assert.equal(result.changedText, false);
+  assert.deepEqual(
+    result.suggestions.map((item) => [
+      item.kind,
+      item.metadataKind,
+      item.text,
+    ]),
+    [
+      ["metadata", "tag", "骑行"],
+      ["metadata", "mood", "Calm"],
+      ["metadata", "place", "潮白河"],
+      ["metadata", "person", "阿沅"],
+      ["metadata", "event", "傍晚骑行"],
+      ["metadata", "route", "家 → 潮白河 → 右堤路 → 家"],
+    ],
+  );
+  assert.deepEqual(
+    result.suggestions[0].sourceBlocks.map((block) => block.id),
+    ["blk-one"],
+  );
+  assert.deepEqual(
+    result.suggestions[5].sourceBlockIds,
+    ["blk-one", "blk-two"],
+  );
+});
+
 test("plans phone-readable media layouts, captions and duplicate review", () => {
   const items = [
     { attachmentId: "a", kind: "image", src: "file:///a.jpg", alt: "河面" },

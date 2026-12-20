@@ -414,6 +414,86 @@ test("normalizes media captions and read-only media review findings", () => {
   assert.equal(review.plan.operations[0].issue, "duplicate");
 });
 
+test("normalizes review-only metadata suggestions with source blocks", () => {
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "document",
+      operations: [
+        {
+          op: "suggest_metadata",
+          kind: "tag",
+          value: "骑行",
+          sourceBlockIds: ["blk-body", "blk-body"],
+        },
+        {
+          op: "suggest_metadata",
+          kind: "place",
+          value: "River",
+          sourceBlockIds: ["blk-body"],
+        },
+        {
+          op: "suggest_metadata",
+          kind: "route",
+          value: "家 → 河边 → 家",
+          sourceBlockIds: ["blk-body"],
+        },
+      ],
+    },
+    snapshot,
+  );
+  assert.equal(result.ok, true);
+  assert.deepEqual(
+    result.plan.operations.map((operation) => [
+      operation.kind,
+      operation.value,
+    ]),
+    [
+      ["tag", "骑行"],
+      ["place", "River"],
+      ["route", "家 → 河边 → 家"],
+    ],
+  );
+  assert.deepEqual(
+    result.plan.operations[0].sourceBlockIds,
+    ["blk-body"],
+  );
+
+  const badKind = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "suggest_metadata",
+          kind: "diagnosis",
+          value: "焦虑",
+          sourceBlockIds: ["blk-body"],
+        },
+      ],
+    },
+    snapshot,
+  );
+  assert.equal(badKind.ok, false);
+  assert.match(badKind.error, /kind/i);
+
+  const uncited = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "suggest_metadata",
+          kind: "tag",
+          value: "骑行",
+          sourceBlockIds: [],
+        },
+      ],
+    },
+    snapshot,
+  );
+  assert.equal(uncited.ok, false);
+  assert.match(uncited.error, /sourceBlockIds/i);
+});
+
 test("rejects invalid block and gallery enums", () => {
   const badHeading = normalizeCommandPlan(
     {

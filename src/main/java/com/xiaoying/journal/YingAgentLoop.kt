@@ -1264,6 +1264,12 @@ class YingAgentLoop(
             sourceBlockIds and may only reorganize facts written there. Never
             invent dialogue, prices, places, tasks or definitions; skip an
             element when the evidence is thin.
+            Metadata suggestions are review-only: give 2-5 short grounded
+            tags; suggest mood only for an explicitly stated feeling and map
+            it to a supplied fixed label; list only places, people, events or
+            ordered routes literally present in the text. Cite 1-4 real
+            sourceBlockIds per suggestion. Never diagnose from circumstances,
+            invent entities, duplicate existing tags or write memory directly.
             Add an element only when its content evidence exists; skip
             decorative modules that would be empty, repetitive or distracting.
             Explain the selected additions in the plan summary before the
@@ -1357,6 +1363,9 @@ class YingAgentLoop(
               Read-only media review finding. Deletion, replacement and
               similarity judgments always need owner confirmation. Cite 1-8
               real gallery or text blockIds; never delete media.
+            - suggest_metadata {kind=tag|mood|place|person|event|route,value,sourceBlockIds}
+              Review-only metadata candidate. Source block ids must contain
+              the named place/person/event or the phrase supporting tag/mood.
             - insert_mind_map {afterBlockId,title,outline}
               Create a new embedded mind map after an existing editor block.
               outline is an indented outline: one topic per line, two spaces

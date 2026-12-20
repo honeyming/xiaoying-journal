@@ -86,6 +86,7 @@ class JournalAiDirectorClient(
                 - suggest_summary {variant=one_line|three_line|key_points|share_copy|original_sentence,text?,items?,sourceBlockIds}
                 - suggest_proofreading {category=typo|punctuation|spacing|time|number|name|place|unit|repetition|cliche|length,severity=error|warning|note,message,blockIds}
                 - suggest_media_review {issue=duplicate|repeated_caption|all_at_end|visual_similarity,severity=error|warning|note,message,blockIds}
+                - suggest_metadata {kind=tag|mood|place|person|event|route,value,sourceBlockIds}
                 - suggest_draft {text}
 
                 Rules:
@@ -156,6 +157,14 @@ class JournalAiDirectorClient(
                   repeated captions, or long-text-then-all-media-at-end through
                   suggest_media_review; never claim visual similarity when
                   mediaPlan.visualSimilarityAvailable is false.
+                - Metadata suggestions are review-only. Return 2-5 concise,
+                  source-grounded tags; mood only when the post explicitly
+                  states a feeling and use a supplied fixed mood label when
+                  available; places, people and events only when literally
+                  present; a route only for at least two explicitly ordered
+                  places. Each suggest_metadata operation needs 1-4 real
+                  sourceBlockIds. Never diagnose mood from events or invent
+                  entities, and never write long-term memory directly.
                 - Typed summary candidates are source-grounded: three_line has
                   exactly three lines, key_points has 3-5 items,
                   original_sentence must quote a cited block verbatim, and every

@@ -137,6 +137,14 @@ const MEDIA_REVIEW_ISSUES = new Set([
   "all_at_end",
   "visual_similarity",
 ]);
+const METADATA_KINDS = new Set([
+  "tag",
+  "mood",
+  "place",
+  "person",
+  "event",
+  "route",
+]);
 const ALLOWED_KEYS = {
   set_theme: new Set(["op", "themeId"]),
   set_style_preset: new Set(["op", "presetId"]),
@@ -264,6 +272,12 @@ const ALLOWED_KEYS = {
     "severity",
     "message",
     "blockIds",
+  ]),
+  suggest_metadata: new Set([
+    "op",
+    "kind",
+    "value",
+    "sourceBlockIds",
   ]),
   suggest_draft: new Set(["op", "text"]),
 };
@@ -1326,6 +1340,45 @@ function normalizeOperation(operation, snapshot, blocks) {
         severity,
         message,
         blockIds,
+      },
+    };
+  }
+
+  if (op === "suggest_metadata") {
+    const kind = cleanText(operation.kind, 30).toLowerCase();
+    if (!METADATA_KINDS.has(kind)) {
+      return failure(
+        `Metadata suggestion kind ${kind || "(empty)"} is not supported.`,
+      );
+    }
+    const value = cleanText(operation.value, 120);
+    if (!value) {
+      return failure("Metadata suggestions require a value.");
+    }
+    const rawIds = Array.isArray(operation.sourceBlockIds)
+      ? operation.sourceBlockIds
+      : [];
+    if (rawIds.length < 1 || rawIds.length > 4) {
+      return failure(
+        "Metadata suggestions require between 1 and 4 sourceBlockIds.",
+      );
+    }
+    const sourceBlockIds = [];
+    for (const rawId of rawIds) {
+      const id = cleanText(rawId, 80);
+      const target = requireBlock(blocks, id);
+      if (!target.ok) return failure(target.error);
+      if (!sourceBlockIds.includes(target.id)) {
+        sourceBlockIds.push(target.id);
+      }
+    }
+    return {
+      ok: true,
+      value: {
+        op,
+        kind,
+        value,
+        sourceBlockIds,
       },
     };
   }

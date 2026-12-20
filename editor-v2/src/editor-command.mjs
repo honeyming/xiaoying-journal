@@ -928,6 +928,9 @@ function operationLabel(operation, snapshot) {
   if (operation.op === "suggest_media_review") {
     return "";
   }
+  if (operation.op === "suggest_metadata") {
+    return "";
+  }
   if (operation.op === "suggest_draft") {
     return "";
   }
@@ -1601,6 +1604,34 @@ export function planCommand(
         text: operation.message,
         sourceBlockIds: operation.blockIds.slice(),
         sourceBlocks: operation.blockIds.map((id) => {
+          const index = positions.get(String(id));
+          const block = index === undefined ? null : blocks[index];
+          return {
+            id,
+            label: index === undefined ? id : `Block ${index + 1}`,
+            type: String(block?.type || ""),
+            excerpt: String(block?.text || "")
+              .replace(/\s+/g, " ")
+              .trim()
+              .slice(0, 140),
+          };
+        }),
+      });
+      continue;
+    }
+    if (operation.op === "suggest_metadata") {
+      const blocks = Array.isArray(snapshot?.blocks)
+        ? snapshot.blocks
+        : [];
+      const positions = new Map(
+        blocks.map((block, index) => [String(block.id || ""), index]),
+      );
+      suggestions.push({
+        kind: "metadata",
+        metadataKind: operation.kind,
+        text: operation.value,
+        sourceBlockIds: operation.sourceBlockIds.slice(),
+        sourceBlocks: operation.sourceBlockIds.map((id) => {
           const index = positions.get(String(id));
           const block = index === undefined ? null : blocks[index];
           return {

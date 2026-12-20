@@ -2689,10 +2689,16 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(html, /\["proofread","Proofread"\]/);
   assert.match(html, /\["organize-media","Arrange media"\]/);
   assert.match(html, /\["extract-elements","Extract"\]/);
+  assert.match(html, /\["metadata","Meta"\]/);
   assert.match(html, /action==="flow"/);
   assert.match(html, /action==="proofread"/);
   assert.match(html, /action==="organize-media"/);
   assert.match(html, /action==="extract-elements"/);
+  assert.match(html, /action==="metadata"/);
+  assert.match(html, /suggest_metadata \{kind,value,sourceBlockIds\}/);
+  assert.match(html, /var isMetadata=kind==="metadata"/);
+  assert.match(html, /function applyYingMetadataSuggestion/);
+  assert.match(html, /Suggested mood/);
   assert.match(html, /timeline：items 按时间顺序/);
   assert.match(html, /before-after：items 必须正好 2 条/);
   assert.match(html, /word-card：只有正文明确解释/);
@@ -2723,6 +2729,8 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(yingAgentLoopSource, /mediaPlan\.visualSimilarityAvailable is false/);
   assert.match(yingAgentLoopSource, /component=lead\|summary\|contents\|highlight\|tip\|steps\|callout\|warning\|timeline\|route\|dialogue/);
   assert.match(yingAgentLoopSource, /For an element-extraction request/);
+  assert.match(yingAgentLoopSource, /suggest_metadata \{kind=tag\|mood/);
+  assert.match(yingAgentLoopSource, /Metadata suggestions are review-only/);
   assert.match(aiDirectorSource, /Logical-flow requests should use only/);
   assert.match(aiDirectorSource, /merge_blocks \{blockId,nextBlockId,separator\?\}/);
   assert.match(aiDirectorSource, /suggest_proofreading \{category=typo/);
@@ -2731,6 +2739,8 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(aiDirectorSource, /suggest_media_review \{issue=duplicate/);
   assert.match(aiDirectorSource, /mediaPlan\.visualSimilarityAvailable is false/);
   assert.match(aiDirectorSource, /For element extraction, return 1-4 useful/);
+  assert.match(aiDirectorSource, /suggest_metadata \{kind=tag\|mood/);
+  assert.match(aiDirectorSource, /Metadata suggestions are review-only/);
   assert.match(documentCss, /\[data-component-role="timeline"\]/);
   assert.match(documentCss, /\[data-component-role="before-after"\]/);
   assert.match(documentCss, /\[data-component-role="word-card"\]/);
