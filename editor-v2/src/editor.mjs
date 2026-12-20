@@ -66,6 +66,10 @@ import {
   snippetCategories,
 } from "./hermes-snippets.mjs";
 import {
+  findSafeOrnament,
+  safeOrnaments,
+} from "./svg-accessories.mjs";
+import {
   collectRichMediaCatalogFromHtml,
   resolveRichMediaReferences,
   validateRichMediaReferences,
@@ -376,6 +380,7 @@ const ALLOWED_ATTRIBUTES = {
     "data-snippet-html",
   ]),
   TABLE: new Set(["class", "data-simple-table"]),
+  TIME: new Set(["datetime"]),
   VIDEO: new Set([
     "src",
     "poster",
@@ -420,6 +425,7 @@ const SNIPPET_TAGS = new Set([
   "SPAN",
   "STRONG",
   "SUMMARY",
+  "TIME",
   "SVG",
   "TABLE",
   "TBODY",
@@ -536,9 +542,12 @@ const PAGE_TEMPLATE_DATA_ATTRIBUTES = new Set([
   "data-fused-role",
   "data-layout",
   "data-littleh-accent",
+  "data-littleh-layout",
   "data-littleh-theme",
   "data-media-item",
   "data-media-preset",
+  "data-moto-block",
+  "data-coffee-block",
   "data-simple-table",
   "data-speech",
   "data-theme",
@@ -1269,10 +1278,17 @@ function readCssBlock(source, start) {
 
 const PAGE_TEMPLATE_CSS_ROOTS = [
   ".journal-document[data-theme] .xy-littleh-page",
+  ".journal-document .xy-littleh-page",
   ".xy-littleh-page",
   ".xy-fused-page",
   ".xy-sakura-fusion-v2",
   ".xy-sakura-daybook",
+  ".sakura-daybook",
+  ".app-page",
+  ".app-daily-leaf",
+  ".app-roadbook",
+  ".app-moto-tour",
+  ".app-coffee-notes",
 ];
 
 function validatePageTemplateCssRules(source, options = {}) {
@@ -7093,6 +7109,8 @@ const publicApi = {
   sanitizeSnippetInnerHtml,
   scopeJournalThemeCss,
   snippetCategories,
+  safeOrnaments,
+  findSafeOrnament,
   upsertSnippetCss,
   validateRichMediaReferences,
   validateSakuraDocument,

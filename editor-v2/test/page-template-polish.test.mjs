@@ -91,6 +91,25 @@ test("browser sanitizer keeps portrait wrapper metadata and classes", () => {
   assert.doesNotMatch(unsafeClass, /\battacker\b/);
 });
 
+test("browser sanitizers keep semantic TIME labels in app templates", () => {
+  const source =
+    '<div class="xy-littleh-page app-page app-roadbook">' +
+    '<div class="rb-log"><time datetime="08:30">08:30</time>' +
+    "<p>桥头停靠</p></div></div>";
+  const snippet = sanitizeSnippetInnerHtml(source);
+  const timeline = sanitizeHtml(
+    '<p><time datetime="08:30">08:30</time> 桥头停靠</p>',
+  );
+  assert.match(
+    snippet,
+    /<time datetime="08:30">08:30<\/time>/,
+  );
+  assert.match(
+    timeline,
+    /<time datetime="08:30">08:30<\/time>/,
+  );
+});
+
 test("sanitizers keep inline cartoon portraits with their cursor alignment", () => {
   const inline = alignPortraitAccessoryHtml(syntheticPortrait, "inline");
   const clean = sanitizeSnippetInnerHtml(inline);

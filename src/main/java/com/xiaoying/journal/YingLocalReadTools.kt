@@ -53,14 +53,37 @@ class YingLocalReadTools(
             )
             "list_places" -> listPlaces()
             "list_routes" -> listRoutes()
-            "get_editor_snapshot" -> args.optJSONObject("snapshot")
-                ?.let { JSONObject(it.toString()) }
-                ?: context.optJSONObject("editorSnapshot")
-                ?: JSONObject()
+            "get_editor_snapshot" -> readEditorSnapshot(
+                context,
+                args.optJSONObject("snapshot"),
+            )
             else -> JSONObject()
                 .put("available", false)
                 .put("tool", validated.call.tool)
         }
+    }
+
+    private fun readEditorSnapshot(
+        context: JSONObject,
+        selector: JSONObject?,
+    ): JSONObject {
+        val snapshot = context.optJSONObject("editorSnapshot")
+            ?: return JSONObject()
+                .put("available", false)
+                .put("error", "No current editor snapshot.")
+        val requested = selector?.optString("documentId").orEmpty().trim()
+        val actual = snapshot.optString("documentId").trim()
+        if (
+            requested.isNotBlank() &&
+            actual.isNotBlank() &&
+            requested != actual
+        ) {
+            return JSONObject()
+                .put("available", false)
+                .put("error", "The current snapshot belongs to another post.")
+                .put("documentId", actual)
+        }
+        return JSONObject(snapshot.toString()).put("available", true)
     }
 
     private fun searchConversations(

@@ -1503,6 +1503,7 @@
 
   function appAnalyzeTemplateContent(input){
     var options=input&&input.options||{};
+    var summary=appCleanText(input&&input.summary||"");
     var blocks=(input&&input.blocks||[]).map(appCleanText).filter(Boolean);
     var listItems=appUnique(input&&input.listItems||[]);
     var lead=appCleanText(input&&input.lead||"");
@@ -1564,7 +1565,11 @@
       if(appIsDialogueSentence(sentence))return false;
       return /觉得|明白|后来|其实|没想到|舍不得|希望|记得/.test(sentence);
     });
-    var quote=quoteCandidates[0]||"";
+    var includeQuote=!options.layoutModules||
+      options.layoutModules.quote!==false;
+    var quote=includeQuote
+      ?(appCleanText(input&&input.quote||"")||quoteCandidates[0]||"")
+      :"";
     var pointClauses=[];
     sentences.forEach(function(sentence){
       if(
@@ -1775,6 +1780,7 @@
     return {
       title:appCleanText(input&&input.title||""),
       lead:lead,
+      summary:summary,
       meta:meta,
       opening:opening,
       moments:moments,
@@ -1797,6 +1803,9 @@
       warning:warning,
       closing:closing,
       media:(input&&input.media||[]).slice(0,6),
+      allMedia:(input&&input.media||[]).slice(),
+      sourceBlocks:blocks.slice(),
+      sourceListItems:listItems.slice(),
       fullText:fullText
     };
   }
@@ -1807,6 +1816,146 @@
         escapeHtml(item.key)+'</span><span class="sdb-meta-val">'+
         escapeHtml(item.value)+"</span></li>";
     }).join("");
+  }
+
+  function appSentenceKey(value){
+    return appCleanText(value).replace(/\s+/g,"");
+  }
+
+  function appSentenceUsed(data,value){
+    var key=appSentenceKey(value);
+    return !!(key&&data&&data.usedSentences&&
+      data.usedSentences[key]);
+  }
+
+  function appConsumeSentence(data,value){
+    var key=appSentenceKey(value);
+    if(!key||!data)return false;
+    data.usedSentences=data.usedSentences||{};
+    if(data.usedSentences[key])return false;
+    data.usedSentences[key]=true;
+    return true;
+  }
+
+  function appEnrichSpecialTemplateData(data,templateId){
+    if(!data)return;
+    var fullText=data.fullText||"";
+    var roadMatch=fullText.match(
+      /(?:G|S)\d{2,4}|[\u4e00-\u9fa5]{2,10}(?:公路|大道|环线|隧道)/
+    );
+    data.roadName=roadMatch?appCleanText(roadMatch[0]):"";
+    var bikeMatch=fullText.match(
+      /(?:PCX\s*\d+|升仕\s*\d+[A-Za-z]*|Zontes|本田[^，。]{0,16}|ADV\s*\d+|GS\s*\d+|Ninja\s*\d+|[A-Za-z]{2,12}\s*\d{2,4}[A-Za-z]?)/i
+    );
+    data.bikeName=bikeMatch?appCleanText(bikeMatch[0]):"";
+    var gearItems=[];
+    (data.sentences||[]).forEach(function(sentence){
+      if(!/穿|戴|带|备|护|袜|鞋|头|雨|工具|水|电源|尾包|行李|装备/.test(sentence))return;
+      sentence.split(/[，,、；;]|然后|又|还|和/).forEach(function(part){
+        var clean=appCleanText(part);
+        if(clean.length<2||clean.length>26)return;
+        if(!/脚趾套|袜子|护甲|护膝|护腕|护腰|雨裤|神裤|手套|头盔|头套|全盔|靴|鞋|护具|补胎|尾包|热水|水袋|电源|雨衣|装备|备用/.test(clean))return;
+        if(/^(换上|有了|即使|这次$)/.test(clean))return;
+        gearItems.push(clean);
+      });
+    });
+    data.tourGear=appUnique(gearItems).slice(0,8);
+    data.tourStops=(data.sentences||[]).filter(function(sentence){
+      return /(\d{1,2}[:：]\d{2})|清晨|早上|上午|中午|下午|傍晚|晚上|深夜/
+        .test(sentence);
+    }).slice(0,6).map(function(sentence){
+      return {
+        time:appTimeLabel(sentence)||"",
+        text:sentence
+      };
+    });
+    data.tourFuel=(data.sentences||[]).filter(function(sentence){
+      return /加油|油价|92#|95#|98#|油箱|续航|油耗/.test(sentence);
+    }).slice(0,4);
+    data.tourQuote=appCleanText(data.quote||"");
+    if(!data.tourQuote){
+      var vivid=(data.sentences||[]).filter(function(sentence){
+        return sentence.length>=12&&sentence.length<=56&&
+          /余晖|雪|风|山|路|火车|光|声|冷|暖|狗|公鸡|麻雀|飞机|安静|忽然|终于|折返/.test(sentence);
+      });
+      data.tourQuote=vivid[0]||"";
+    }
+    var coffeeSentences=(data.sentences||[]).filter(function(sentence){
+      return /咖啡|拿铁|美式|手冲|冷萃|浓缩|摩卡|卡布|豆|烘焙|研磨|萃取|风味|杯|粉水比|水温|柑橘|坚果|蜂蜜|莓果|花香|果香|酸|甜|苦/.test(sentence);
+    });
+    data.coffeeClues=coffeeSentences.slice(0,1);
+    data.coffeeNotes=appUnique(
+      (coffeeSentences.join(" ").match(
+        /柑橘|茉莉|蜂蜜|可可|莓果|奶油|坚果|焦糖|巧克力|茶感|花香|果香|酸|甜|苦|醇厚|清爽|明亮/g
+      )||[])
+    ).slice(0,6);
+    var params=[];
+    var ratioText=(data.sentences||[]).join(" ");
+    var ratioMatch=ratioText.match(/(?:^|[^\d])1\s*[:：]\s*(1\d|2[0-5])\b/);
+    if(ratioMatch){
+      params.push({value:"1:"+ratioMatch[1],label:"粉水比"});
+    }
+    (data.sentences||[]).forEach(function(sentence){
+      var match;
+      var paramPattern=/(\d+(?:\.\d+)?)\s*(g|克|ml|毫升|℃|°C|秒|s|分钟|min)/gi;
+      while((match=paramPattern.exec(sentence))&&params.length<6){
+        var unit=match[2];
+        var label=/g|克/i.test(unit)?"粉量 g":
+          (/ml|毫升/i.test(unit)?"注水 mL":
+            (/℃|°C/i.test(unit)?"水温 ℃":
+              (/秒|s/i.test(unit)?"时间 s":"时间 min")));
+        params.push({value:match[1],label:label});
+      }
+    });
+    var paramKeys=appUnique(params.map(function(item){
+      return item.value+"|"+item.label;
+    }));
+    data.coffeeParams=paramKeys.map(function(key){
+      var pair=key.split("|");
+      return {value:pair[0],label:pair[1]};
+    }).slice(0,4);
+    var coffeeGear=(data.gear||[]).map(function(item){return item.text;});
+    (data.sentences||[]).forEach(function(sentence){
+      (sentence.match(/手冲壶|滤杯|电子秤|磨豆机|咖啡机|滤纸|分享壶/g)||[])
+        .forEach(function(item){coffeeGear.push(item)});
+    });
+    data.coffeeGear=appUnique(coffeeGear).slice(0,6);
+    data.coffeeBeans=(data.sentences||[]).filter(function(sentence){
+      return /豆|烘焙|日晒|水洗|耶加|雪菲|产地|庄园|拼配/.test(sentence)&&
+        sentence.length<=72;
+    }).slice(0,3);
+  }
+
+  function appTemplateStoryHtml(data,templateId){
+    var units=Array.isArray(data&&data.sourceUnits)
+      ?data.sourceUnits
+      :[];
+    var html=[];
+    units.forEach(function(unit){
+      var clean=appCleanText(unit&&unit.text||"");
+      if(!clean)return;
+      if(unit.type==="heading"){
+        html.push("<h3>"+escapeHtml(clean)+"</h3>");
+      }else{
+        var residual=appSentenceParts(clean).filter(function(sentence){
+          return !appSentenceUsed(data,sentence);
+        }).join("");
+        if(residual)html.push("<p>"+escapeHtml(residual)+"</p>");
+      }
+    });
+    var listItems=(data&&data.sourceListItems||[]).filter(function(item){
+      return appCleanText(item)&&!appSentenceUsed(data,item);
+    });
+    if(listItems.length){
+      html.push("<ul>"+listItems.map(function(item){
+        return "<li>"+escapeHtml(appCleanText(item))+"</li>";
+      }).join("")+"</ul>");
+    }
+    if(!html.length)return "";
+    var attr=templateId==="moto-tour"
+      ?'class="mt-story" data-moto-block="story"'
+      :'class="cn-story" data-coffee-block="story"';
+    return "<section "+attr+">"+html.join("")+"</section>";
   }
 
   function appTemplateCover(templateId,data){
@@ -1830,14 +1979,47 @@
         }).join("")+"</div>":"")+
         "</header>";
     }
+    if(templateId==="moto-tour"){
+      var motoTags=appUnique(
+        [data.roadName,data.bikeName]
+          .concat(data.meta.map(function(item){return item.value;}))
+          .concat((data.conditions||[]).slice(0,1))
+      ).filter(Boolean).slice(0,4);
+      return '<header class="mt-cover" data-moto-block="cover">'+
+        '<p class="mt-kicker">'+
+        (data.roadName?'<span class="mt-plate">'+
+          escapeHtml(data.roadName)+"</span> ":"")+
+        "Moto Tour · 摩旅手记</p>"+
+        '<h1 class="mt-title">'+escapeHtml(data.title)+"</h1>"+
+        (data.lead?'<p class="mt-lead">'+escapeHtml(data.lead)+"</p>":"")+
+        (motoTags.length?'<ul class="mt-tags">'+motoTags.map(function(tag){
+          return "<li>"+escapeHtml(tag)+"</li>";
+        }).join("")+"</ul>":"")+
+        "</header>";
+    }
+    if(templateId==="coffee-notes"){
+      var coffeeInfo=appUnique(
+        data.meta.map(function(item){return item.value;})
+          .concat((data.coffeeNotes||[]).slice(0,2))
+      ).filter(Boolean).slice(0,4);
+      return '<header class="cover cn-cover" data-coffee-block="cover">'+
+        '<p class="cn-kicker">Coffee Notes · 咖啡手札</p>'+
+        '<h1 class="cn-title">'+escapeHtml(data.title)+"</h1>"+
+        (data.lead?'<p class="cn-lead">'+escapeHtml(data.lead)+"</p>":"")+
+        (coffeeInfo.length?'<ul class="cn-info">'+coffeeInfo.map(function(item){
+          return "<li>"+escapeHtml(item)+"</li>";
+        }).join("")+"</ul>":"")+
+        "</header>";
+    }
     return '<header class="cover xy-sakura-daybook__head" data-sakura-daybook-block="head">'+
       '<h1 class="sdb-title">'+escapeHtml(data.title)+"</h1>"+
       (data.lead?'<p class="sdb-lead">'+escapeHtml(data.lead)+"</p>":"")+
       "</header>";
   }
 
-  function appPhotoFrames(data){
-    return data.media.filter(function(item){
+  function appPhotoFrames(data,includeAll){
+    var media=includeAll?(data.allMedia||data.media):data.media;
+    return (media||[]).filter(function(item){
       return item.kind==="image";
     }).map(function(item,index){
       return {
@@ -1847,8 +2029,256 @@
     });
   }
 
+  function appTemplateModulePreferred(type){
+    var intelligence=window.XiaoyingDesignIntelligence;
+    var id=String(type||"").trim().toLowerCase();
+    if(
+      !id||
+      !intelligence||
+      typeof intelligence.preferences!=="function"||
+      typeof intelligence.modulePreferenceBias!=="function"
+    )return true;
+    var prefs=intelligence.preferences();
+    if(!prefs.modules||!prefs.modules[id])return true;
+    return Number(intelligence.modulePreferenceBias(id,prefs))>-2.49;
+  }
+
   function appTemplateBlock(templateId,type,index,original,data){
+    if(!appTemplateModulePreferred(type))return "";
     if(type==="divider"||type==="flower-trio")return original.outerHTML;
+    if(templateId==="moto-tour"){
+      var photoFrames=appPhotoFrames(data,true);
+      if(type==="bike"){
+        var bikeLine=(data.sentences||[]).find(function(sentence){
+          return (data.bikeName&&sentence.indexOf(data.bikeName)>=0)||
+            /摩托|座驾|机车|换乘|坐骑/.test(sentence);
+        })||"";
+        if(!data.bikeName&&!bikeLine)return "";
+        if(bikeLine&&!appConsumeSentence(data,bikeLine))bikeLine="";
+        return '<section class="mt-bike" data-moto-block="bike">'+
+          '<div class="mt-bike-main"><h3>'+
+          escapeHtml(data.bikeName||"今日座驾")+"</h3>"+
+          (bikeLine?'<p>'+escapeHtml(bikeLine)+"</p>":"")+
+          "</div>"+
+          (data.bikeName?'<div class="mt-bike-tag">RIDE</div>':"")+
+          "</section>";
+      }
+      if(type==="odo"){
+        if(!data.metrics.length)return "";
+        return '<section class="mt-odo" data-moto-block="odo">'+
+          data.metrics.slice(0,4).map(function(metric){
+            return '<div class="mt-odo-cell"><b>'+
+              escapeHtml(metric.value)+"</b><span>"+
+              escapeHtml(metric.unit)+"</span></div>";
+          }).join("")+"</section>";
+      }
+      if(type==="route"){
+        if(data.route.length<2)return "";
+        return '<section class="mt-route" data-moto-block="route">'+
+          '<div class="mt-route-line">'+
+          data.route.slice(0,6).map(function(stop,stopIndex,list){
+            var cls=stopIndex===0?" is-start":
+              (stopIndex===list.length-1?" is-end":"");
+            return '<span class="mt-node'+cls+'"><i></i><b>'+
+              escapeHtml(stop)+"</b></span>";
+          }).join("")+"</div></section>";
+      }
+      if(type==="photos"){
+        if(!photoFrames.length)return "";
+        return '<section class="mt-photos" data-moto-block="photos">'+
+          '<div class="mt-film">'+
+          photoFrames.map(function(photo){
+            return '<figure class="mt-frame"><div class="app-photo"></div>'+
+              (photo.caption?'<figcaption>'+escapeHtml(photo.caption)+
+                "</figcaption>":"")+"</figure>";
+          }).join("")+"</div></section>";
+      }
+      if(type==="stops"){
+        var tourStops=(data.tourStops||[]).filter(function(stop){
+          return stop&&!appSentenceUsed(data,stop.text);
+        });
+        if(tourStops.length<2)return "";
+        tourStops.forEach(function(stop){
+          appConsumeSentence(data,stop.text);
+        });
+        return '<section class="mt-stops" data-moto-block="stops">'+
+          tourStops.map(function(stop){
+            var text=appCleanText(stop.text);
+            if(stop.time&&text.indexOf(stop.time)===0){
+              text=text.slice(stop.time.length).replace(/^[，,：:\s]+/,"");
+            }
+            var parts=appSentenceParts(text);
+            var title=parts.shift()||text;
+            var detail=parts.join("");
+            return '<div class="mt-stop"><i></i><div><b>'+
+              escapeHtml(stop.time+" · "+title)+"</b>"+
+              (detail?'<span>'+escapeHtml(detail)+"</span>":"")+
+              "</div></div>";
+          }).join("")+"</section>";
+      }
+      if(type==="load"){
+        if(!data.tourGear||data.tourGear.length<2)return "";
+        return '<section class="mt-load" data-moto-block="load">'+
+          data.tourGear.map(function(item){
+            return '<div class="mt-load-cell"><span class="mt-load-ico">'+
+              escapeHtml(item.slice(0,1))+"</span><b>"+
+              escapeHtml(item)+"</b></div>";
+          }).join("")+"</section>";
+      }
+      if(type==="fuel"){
+        var tourFuel=(data.tourFuel||[]).filter(function(line){
+          return !appSentenceUsed(data,line);
+        });
+        if(!tourFuel.length)return "";
+        tourFuel.forEach(function(line){appConsumeSentence(data,line)});
+        return '<section class="mt-fuel" data-moto-block="fuel">'+
+          '<b class="mt-label">加油与续航</b>'+
+          '<div class="mt-fuel-chips">'+
+          tourFuel.map(function(line){
+            return '<span class="mt-chip">'+escapeHtml(line)+"</span>";
+          }).join("")+"</div></section>";
+      }
+      if(type==="climb"||type==="surface")return "";
+      if(type==="quote"){
+        var motoQuote=data.tourQuote||data.quote;
+        if(!motoQuote)return "";
+        if(!appConsumeSentence(data,motoQuote))return "";
+        return '<blockquote class="mt-quote" data-moto-block="quote"><p>'+
+          escapeHtml(motoQuote)+'</p><span class="from">—— 摘录</span></blockquote>';
+      }
+      if(type==="details"){
+        var motoDetail=data.details||data.aside;
+        if(!motoDetail)return "";
+        if(!appConsumeSentence(data,motoDetail))return "";
+        return '<details class="mt-fold" data-moto-block="details">'+
+          "<summary>沿途补充</summary><p>"+
+          escapeHtml(motoDetail)+"</p></details>";
+      }
+      if(type==="closing"){
+        var motoClosing=data.closing||"";
+        if(!motoClosing)return "";
+        if(!appConsumeSentence(data,motoClosing))return "";
+        return '<p class="mt-closing" data-moto-block="closing">'+
+          escapeHtml(motoClosing)+"</p>";
+      }
+      return "";
+    }
+    if(templateId==="coffee-notes"){
+      var coffeeFrames=appPhotoFrames(data,true);
+      if(type==="pour"){
+        var coffeeClues=(data.coffeeClues||[]).filter(function(line){
+          return !appSentenceUsed(data,line);
+        });
+        if(!coffeeClues.length)return "";
+        coffeeClues.forEach(function(line){appConsumeSentence(data,line)});
+        var method=(coffeeClues.join(" ").match(
+          /手冲|拿铁|美式|冷萃|浓缩|摩卡|卡布|咖啡/
+        )||["咖啡"])[0];
+        return '<section class="cn-pour" data-coffee-block="pour">'+
+          '<div class="cn-pour-badge"><b>'+escapeHtml(method)+
+          '</b><span>冲煮</span></div>'+
+          '<div class="cn-pour-body"><h3>这一杯</h3><p>'+
+          escapeHtml(coffeeClues.join(""))+
+          "</p></div></section>";
+      }
+      if(type==="params"){
+        if(!data.coffeeParams||!data.coffeeParams.length)return "";
+        return '<section class="cn-params" data-coffee-block="params">'+
+          data.coffeeParams.map(function(item){
+            return '<div class="cn-param"><b>'+escapeHtml(item.value)+
+              "</b><span>"+escapeHtml(item.label)+"</span></div>";
+          }).join("")+"</section>";
+      }
+      if(type==="flavour"){
+        if(!data.coffeeNotes||!data.coffeeNotes.length)return "";
+        return '<section class="cn-wheel" data-coffee-block="flavour">'+
+          '<div class="cn-wheel-head"><b>风味笔记</b></div>'+
+          '<div class="cn-notes">'+
+          data.coffeeNotes.map(function(note){
+            return "<span><b>"+escapeHtml(note)+"</b></span>";
+          }).join("")+"</div></section>";
+      }
+      if(type==="photos"){
+        if(!coffeeFrames.length)return "";
+        if(coffeeFrames.length<=3){
+          return '<section class="cn-stickers" data-coffee-block="photos">'+
+            coffeeFrames.map(function(photo,photoIndex){
+              var cls=photoIndex===0?"cn-sticker-main":
+                "cn-sticker-small"+photoIndex;
+              return '<figure class="'+cls+'"><div class="app-photo"></div>'+
+                (photo.caption?'<figcaption>'+escapeHtml(photo.caption)+
+                  "</figcaption>":"")+"</figure>";
+            }).join("")+"</section>";
+        }
+        return '<section class="cn-stickers" data-coffee-block="photos">'+
+          '<div class="cn-film">'+coffeeFrames.map(function(photo){
+            return '<figure class="cn-frame"><div class="app-photo"></div>'+
+              (photo.caption?'<figcaption>'+escapeHtml(photo.caption)+
+                "</figcaption>":"")+"</figure>";
+          }).join("")+"</div></section>";
+      }
+      if(type==="cups"){
+        var cupLines=(data.sentences||[]).filter(function(sentence){
+          return /杯|第一|第二|第三|这次|下次/.test(sentence)&&
+            /咖啡|拿铁|美式|手冲|冷萃|浓缩|摩卡|卡布|豆|酸|甜|苦/.test(sentence)&&
+            !appSentenceUsed(data,sentence);
+        }).slice(0,3);
+        if(!cupLines.length)return "";
+        cupLines.forEach(function(line){appConsumeSentence(data,line)});
+        return '<section class="cn-cups" data-coffee-block="cups">'+
+          cupLines.map(function(line,cupIndex){
+            return '<div class="cn-cup"><b>杯记 '+(cupIndex+1)+"</b><span>"+
+              escapeHtml(line)+"</span></div>";
+          }).join("")+"</section>";
+      }
+      if(type==="beans"){
+        var coffeeBeans=(data.coffeeBeans||[]).filter(function(bean){
+          return !appSentenceUsed(data,bean);
+        });
+        if(!coffeeBeans.length)return "";
+        coffeeBeans.forEach(function(bean){appConsumeSentence(data,bean)});
+        return '<section class="cn-beans" data-coffee-block="beans">'+
+          coffeeBeans.map(function(bean){
+            return '<div class="cn-bean"><div class="cn-bean-dot">豆</div>'+
+              "<div><b>"+escapeHtml(bean)+"</b></div></div>";
+          }).join("")+"</section>";
+      }
+      if(type==="aside"){
+        var coffeeAside=data.aside||data.details;
+        if(!coffeeAside)return "";
+        if(!appConsumeSentence(data,coffeeAside))return "";
+        return '<section class="cn-aside" data-coffee-block="aside">'+
+          "<b>旁注</b><p>"+escapeHtml(coffeeAside)+"</p></section>";
+      }
+      if(type==="gear"){
+        if(!data.coffeeGear||!data.coffeeGear.length)return "";
+        return '<section class="cn-gear" data-coffee-block="gear">'+
+          data.coffeeGear.map(function(item){
+            return '<div class="cn-gear-item is-done"><span>'+
+              escapeHtml(item)+"</span></div>";
+          }).join("")+"</section>";
+      }
+      if(type==="quote"){
+        var coffeeQuote=data.quote||data.tourQuote;
+        if(!coffeeQuote)return "";
+        if(!appConsumeSentence(data,coffeeQuote))return "";
+        return '<blockquote class="cn-quote" data-coffee-block="quote"><p>'+
+          escapeHtml(coffeeQuote)+'</p><span class="from">—— 摘录</span></blockquote>';
+      }
+      if(type==="details"){
+        if(!data.details)return "";
+        if(!appConsumeSentence(data,data.details))return "";
+        return '<details class="cn-fold" data-coffee-block="details">'+
+          "<summary>补充</summary><p>"+escapeHtml(data.details)+"</p></details>";
+      }
+      if(type==="closing"){
+        if(!data.closing)return "";
+        if(!appConsumeSentence(data,data.closing))return "";
+        return '<p class="cn-closing" data-coffee-block="closing">'+
+          escapeHtml(data.closing)+"</p>";
+      }
+      return "";
+    }
     if(templateId==="daily-leaf"){
       if(type==="opening"&&data.opening){
         return '<p class="dl-opening" data-daily-leaf-block="opening">'+
@@ -1917,15 +2347,19 @@
               "</b><span>"+escapeHtml(metric.unit)+"</span></div>";
           }).join("")+"</section>";
       }
+      var roadbookIntro=data.summary||data.opening;
       if(
         type==="intro"&&
-        data.opening&&
-        !data.timeEntries.some(function(entry){
-          return entry.text.indexOf(data.opening)>=0;
-        })
+        roadbookIntro&&
+        (
+          !!data.summary||
+          !data.timeEntries.some(function(entry){
+            return entry.text.indexOf(roadbookIntro)>=0;
+          })
+        )
       ){
         return '<p class="rb-intro" data-roadbook-block="intro">'+
-          escapeHtml(data.opening)+"</p>";
+          escapeHtml(roadbookIntro)+"</p>";
       }
       if(type==="log"&&data.timeEntries.length){
         return '<section class="rb-log" data-roadbook-block="log">'+
@@ -2086,70 +2520,213 @@
     if(!template)return String(sourceHtml||"");
     var parsed=extractPageMedia(String(sourceHtml||""));
     var sourceDoc=new DOMParser().parseFromString(parsed.html,"text/html");
+    var renderedTarget=(
+      templateId==="roadbook"&&sourceDoc.querySelector(".app-roadbook")
+    )||(
+      templateId==="daily-leaf"&&
+      sourceDoc.querySelector(".app-daily-leaf")
+    )||(
+      templateId==="sakura-daybook"&&
+      sourceDoc.querySelector(".xy-sakura-daybook")
+    )||(
+      templateId==="moto-tour"&&
+      sourceDoc.querySelector(".app-moto-tour")
+    )||(
+      templateId==="coffee-notes"&&
+      sourceDoc.querySelector(".app-coffee-notes")
+    );
+    if(renderedTarget)return String(sourceHtml||"");
     var sourceRoot=sourceDoc.querySelector(".xy-littleh-page .wrap")||
       sourceDoc.querySelector(".wrap")||sourceDoc.body;
-    var sourceTitleNode=sourceRoot.querySelector("h1");
-    var sourceTitle=plainText(
-      sourceTitleNode&&sourceTitleNode.textContent
-    )||"未命名随记";
-    var sourceMetaNode=sourceRoot.querySelector(
-      '[data-component-role="note-meta"]'
-    )||sourceRoot.querySelector(".meta");
-    var sourceMeta=plainText(
-      sourceMetaNode&&sourceMetaNode.textContent
-    )||metadataText(options);
-    var sourceLeadNode=sourceRoot.querySelector(".lead");
-    var sourceLead=plainText(
-      sourceLeadNode&&sourceLeadNode.textContent
-    );
-    Array.prototype.slice.call(
-      sourceRoot.querySelectorAll(
-        "h1,[data-component-role='note-meta'],.lead,header,nav,footer,"+
-        ".sign,.theme-toggle,style,script"
-      )
-    ).forEach(function(node){node.remove()});
-    var blocks=Array.prototype.slice.call(
-      sourceRoot.querySelectorAll("h2,h3,p,blockquote")
-    ).filter(function(node){
-      if(node.closest("blockquote")&&node.tagName!=="BLOCKQUOTE")return false;
-      if(
-        node.tagName!=="BLOCKQUOTE"&&
-        node.querySelector("p,h2,h3,blockquote,li")
-      )return false;
-      return !!plainText(node.textContent);
-    }).map(function(node){return plainText(node.textContent)});
-    var listItems=Array.prototype.slice.call(
-      sourceRoot.querySelectorAll("li")
-    ).filter(function(node){
-      return !node.closest("nav,footer");
-    }).map(function(node){return plainText(node.textContent)})
-      .filter(Boolean);
-    if(!blocks.length){
-      var fallbackText=plainText(sourceRoot.textContent);
-      if(fallbackText)blocks=[fallbackText];
+    var renderedRoadbook=sourceDoc.querySelector(".app-roadbook");
+    var renderedDaily=sourceDoc.querySelector(".app-daily-leaf");
+    var sourceTitle="";
+    var sourceMeta="";
+    var sourceLead="";
+    var sourceSummary="";
+    var sourceQuote="";
+    var sourceHeadings=[];
+    var sourceUnits=[];
+    var blocks=[];
+    var listItems=[];
+    if(renderedRoadbook){
+      sourceTitle=plainText(
+        renderedRoadbook.querySelector(".rb-title")&&
+        renderedRoadbook.querySelector(".rb-title").textContent
+      );
+      sourceLead=plainText(
+        renderedRoadbook.querySelector(".rb-lead")&&
+        renderedRoadbook.querySelector(".rb-lead").textContent
+      );
+      sourceSummary=plainText(
+        renderedRoadbook.querySelector(".rb-intro")&&
+        renderedRoadbook.querySelector(".rb-intro").textContent
+      );
+      sourceQuote=plainText(
+        renderedRoadbook.querySelector(".rb-quote")&&
+        renderedRoadbook.querySelector(".rb-quote").textContent
+      );
+      blocks=Array.prototype.slice.call(
+        renderedRoadbook.querySelectorAll(".rb-log .rb-stop")
+      ).map(function(stop){
+        var title=plainText(
+          stop.querySelector("strong")&&
+          stop.querySelector("strong").textContent
+        );
+        var detail=plainText(
+          stop.querySelector("span")&&
+          stop.querySelector("span").textContent
+        );
+        return title&&detail?title+"，" +detail:(title||detail||
+          plainText(stop.textContent));
+      }).filter(Boolean);
+    }else if(renderedDaily){
+      sourceTitle=plainText(
+        renderedDaily.querySelector(".dl-title")&&
+        renderedDaily.querySelector(".dl-title").textContent
+      );
+      sourceLead=plainText(
+        renderedDaily.querySelector(".dl-lead")&&
+        renderedDaily.querySelector(".dl-lead").textContent
+      );
+      sourceQuote=plainText(
+        renderedDaily.querySelector(".dl-quote")&&
+        renderedDaily.querySelector(".dl-quote").textContent
+      );
+      blocks=Array.prototype.slice.call(
+        renderedDaily.querySelectorAll(
+          ".dl-opening,.dl-moments .dl-moment p,.dl-closing"
+        )
+      ).map(function(node){
+        return plainText(node.textContent);
+      }).filter(Boolean);
+    }else{
+      var sourceTitleNode=sourceRoot.querySelector("h1");
+      sourceTitle=plainText(
+        sourceTitleNode&&sourceTitleNode.textContent
+      )||"未命名随记";
+      var sourceMetaNode=sourceRoot.querySelector(
+        '[data-component-role="note-meta"]'
+      )||sourceRoot.querySelector(".meta");
+      sourceMeta=plainText(
+        sourceMetaNode&&sourceMetaNode.textContent
+      )||metadataText(options);
+      var sourceLeadNode=sourceRoot.querySelector(".lead");
+      sourceLead=plainText(
+        sourceLeadNode&&sourceLeadNode.textContent
+      );
+      sourceHeadings=Array.prototype.slice.call(
+        sourceRoot.querySelectorAll("h2,h3")
+      ).map(function(node){
+        return plainText(node&&node.textContent);
+      }).filter(Boolean);
+      var componentRole=function(node){
+        return String(
+          node&&node.getAttribute&&
+          (node.getAttribute("data-component-role")||
+            node.getAttribute("data-fused-role")||"")||""
+        );
+      };
+      var generatedRoles={
+        summary:true,contents:true,quote:true,highlight:true,
+        "contents-item":true,tip:true,steps:true,
+        callout:true,closing:true,lead:true
+      };
+      Array.prototype.slice.call(
+        sourceRoot.querySelectorAll(
+          "h1,[data-component-role='note-meta'],.lead,header,nav,footer,"+
+          ".sign,.theme-toggle,style,script"
+        )
+      ).forEach(function(node){node.remove()});
+      var summaryNode=sourceRoot.querySelector(
+        '[data-component-role="summary"],'+
+        '[data-fused-role="summary"]'
+      );
+      sourceSummary=plainText(
+        summaryNode&&summaryNode.textContent
+      );
+      var quoteNode=sourceRoot.querySelector(
+        'blockquote[data-component-role="quote"],'+
+        '[data-fused-role="quote"]'
+      );
+      sourceQuote=plainText(
+        quoteNode&&quoteNode.textContent
+      );
+      var sourceNodes=Array.prototype.slice.call(
+        sourceRoot.querySelectorAll("h2,h3,p,blockquote")
+      ).filter(function(node){
+        var componentOwner=node.closest(
+          "[data-component-role],[data-fused-role]"
+        );
+        if(generatedRoles[componentRole(componentOwner)])return false;
+        if(node.closest("blockquote")&&node.tagName!=="BLOCKQUOTE")return false;
+        if(
+          node.tagName!=="BLOCKQUOTE"&&
+          node.querySelector("p,h2,h3,blockquote,li")
+        )return false;
+        return !!plainText(node.textContent);
+      });
+      if(templateId==="moto-tour"||templateId==="coffee-notes"){
+        sourceUnits=sourceNodes.map(function(node){
+          return {
+            type:/^H[23]$/.test(node.tagName)?"heading":"paragraph",
+            text:plainText(node.textContent)
+          };
+        });
+        blocks=sourceNodes.filter(function(node){
+          return !/^H[23]$/.test(node.tagName);
+        }).map(function(node){return plainText(node.textContent)});
+      }else{
+        blocks=sourceNodes.map(function(node){
+          return plainText(node.textContent);
+        });
+      }
+      listItems=Array.prototype.slice.call(
+        sourceRoot.querySelectorAll("li")
+      ).filter(function(node){
+        return !node.closest("nav,footer")&&
+          !node.closest('[data-component-role="contents"]');
+      }).map(function(node){return plainText(node.textContent)})
+        .filter(Boolean);
+      if(!blocks.length){
+        var fallbackText=plainText(sourceRoot.textContent);
+        if(fallbackText)blocks=[fallbackText];
+      }
     }
     var analyzed=appAnalyzeTemplateContent({
       title:sourceTitle,
       lead:sourceLead,
       meta:sourceMeta,
+      summary:sourceSummary,
+      quote:sourceQuote,
       blocks:blocks,
       listItems:listItems,
       media:parsed.media,
       options:options||{}
     });
+    analyzed.sourceHeadings=sourceHeadings;
+    analyzed.sourceUnits=sourceUnits;
+    analyzed.usedSentences={};
+    appEnrichSpecialTemplateData(analyzed,templateId);
     var templateDoc=new DOMParser().parseFromString(
       template.html,
       "text/html"
     );
     var page=templateDoc.querySelector(".xy-littleh-page");
-    var cover=page&&page.querySelector("header.cover");
+    var cover=page&&page.querySelector(
+      "header.cover,header.mt-cover,header.cn-cover"
+    );
     var bodyHost=page&&page.querySelector("[data-app-body]");
     if(!page||!cover||!bodyHost)return String(sourceHtml||"");
     var blockAttribute=templateId==="daily-leaf"
       ?"data-daily-leaf-block"
       :(templateId==="roadbook"
         ?"data-roadbook-block"
-        :"data-sakura-daybook-block");
+        :(templateId==="moto-tour"
+          ?"data-moto-block"
+          :(templateId==="coffee-notes"
+            ?"data-coffee-block"
+            :"data-sakura-daybook-block")));
     var templateBlocks=Array.prototype.slice.call(bodyHost.children)
       .map(function(node,blockIndex){
         return {
@@ -2171,7 +2748,234 @@
         analyzed
       );
     }).join("");
+    if(
+      (templateId==="moto-tour"||templateId==="coffee-notes")&&
+      appTemplateModulePreferred("story")
+    ){
+      var storyHtml=appTemplateStoryHtml(analyzed,templateId);
+      if(storyHtml){
+        var storyAnchor=templateId==="moto-tour"
+          ?bodyHost.querySelector(
+            '[data-moto-block="photos"],[data-moto-block="divider"]'
+          )
+          :bodyHost.querySelector(
+            '[data-coffee-block="photos"],[data-coffee-block="quote"]'
+          );
+        if(storyAnchor){
+          storyAnchor.insertAdjacentHTML("beforebegin",storyHtml);
+        }else{
+          bodyHost.insertAdjacentHTML("beforeend",storyHtml);
+        }
+      }
+    }
     return fillTemplateMediaSlots(page.outerHTML,parsed.media);
+  }
+
+  function appRenderedPageKind(sourceHtml){
+    if(typeof DOMParser!=="function")return "";
+    var doc=new DOMParser().parseFromString(
+      String(sourceHtml||""),
+      "text/html"
+    );
+    if(doc.querySelector(".app-roadbook"))return "roadbook";
+    if(doc.querySelector(".app-daily-leaf"))return "daily-leaf";
+    if(doc.querySelector(".xy-sakura-daybook"))return "sakura-daybook";
+    if(doc.querySelector(".app-moto-tour"))return "moto-tour";
+    if(doc.querySelector(".app-coffee-notes"))return "coffee-notes";
+    return "";
+  }
+
+  function renderedPageTemplateKind(sourceHtml){
+    if(typeof DOMParser!=="function")return "";
+    var doc=new DOMParser().parseFromString(
+      String(sourceHtml||""),
+      "text/html"
+    );
+    var explicitLayout=doc.querySelector("[data-littleh-layout]");
+    if(explicitLayout){
+      var explicitId=String(
+        explicitLayout.getAttribute("data-littleh-layout")||""
+      );
+      if(explicitId==="long-journal"||explicitId==="travel-story"){
+        return explicitId;
+      }
+    }
+    if(doc.querySelector(".xy-sakura-fusion-v2,[data-fusion-v2-page]")){
+      return "sakura-fusion-v2";
+    }
+    if(doc.querySelector(".xy-fused-page,[data-fused-page]")){
+      return "fused-journal";
+    }
+    if(doc.querySelector(".app-moto-tour"))return "moto-tour";
+    if(doc.querySelector(".app-coffee-notes"))return "coffee-notes";
+    if(doc.querySelector(".app-roadbook"))return "roadbook";
+    if(doc.querySelector(".app-daily-leaf"))return "daily-leaf";
+    if(doc.querySelector(".xy-sakura-daybook"))return "sakura-daybook";
+    if(doc.querySelector(".xy-littleh-page")){
+      if(doc.querySelector(".route-card,.filmstrip,.vlog")){
+        return "travel-story";
+      }
+      if(doc.querySelector(".reflect,.dialog,.capsule,.relics")){
+        return "long-journal";
+      }
+      return "rendered-layout";
+    }
+    return "";
+  }
+
+  function appPageToSemanticHtml(sourceHtml){
+    var kind=appRenderedPageKind(sourceHtml);
+    if(["roadbook","daily-leaf","moto-tour","coffee-notes"].indexOf(kind)<0){
+      return String(sourceHtml||"");
+    }
+    var doc=new DOMParser().parseFromString(
+      String(sourceHtml||""),
+      "text/html"
+    );
+    var rootSelector=kind==="roadbook"?".app-roadbook":
+      (kind==="daily-leaf"?".app-daily-leaf":
+        (kind==="moto-tour"?".app-moto-tour":".app-coffee-notes"));
+    var root=doc.querySelector(rootSelector);
+    if(!root)return String(sourceHtml||"");
+    var output=[];
+    var seen={};
+    function paragraph(text,role){
+      var value=plainText(text);
+      var key=value.replace(/\s+/g,"");
+      if(!value||seen[key])return;
+      seen[key]=true;
+      output.push(
+        "<p"+(role?' data-component-role="'+role+'"':"")+">"+
+        escapeHtml(value)+"</p>"
+      );
+    }
+    function heading(text){
+      var value=plainText(text);
+      if(!value)return;
+      output.push("<h3>"+escapeHtml(value)+"</h3>");
+    }
+    if(kind==="moto-tour"||kind==="coffee-notes"){
+      var isMoto=kind==="moto-tour";
+      var titleSelector=isMoto?".mt-title":".cn-title";
+      var leadSelector=isMoto?".mt-lead":".cn-lead";
+      var title=plainText(
+        root.querySelector(titleSelector)&&
+        root.querySelector(titleSelector).textContent
+      );
+      if(title)output.push("<h1>"+escapeHtml(title)+"</h1>");
+      var lead=plainText(
+        root.querySelector(leadSelector)&&
+        root.querySelector(leadSelector).textContent
+      );
+      paragraph(lead);
+      Array.prototype.slice.call(
+        root.querySelectorAll(
+          isMoto?".mt-story>*":".cn-story>*"
+        )
+      ).forEach(function(node){
+        if(node.tagName==="H3"){
+          heading(node.textContent);
+        }else if(node.tagName==="UL"){
+          Array.prototype.slice.call(node.querySelectorAll("li")).forEach(
+            function(item){paragraph(item.textContent)}
+          );
+        }else{
+          paragraph(node.textContent);
+        }
+      });
+      var consumedSelectors=isMoto
+        ?[
+          ".mt-bike-main p",".mt-stop>div",".mt-fuel .mt-chip",
+          ".mt-fold p",".mt-closing"
+        ]
+        :[
+          ".cn-pour-body p",".cn-cup span",".cn-bean b",
+          ".cn-aside p",".cn-fold p",".cn-closing"
+        ];
+      var quoteSelector=isMoto?".mt-quote p":".cn-quote p";
+      var quoteNode=root.querySelector(quoteSelector);
+      var quoteText=plainText(quoteNode&&quoteNode.textContent);
+      consumedSelectors.forEach(function(selector){
+        Array.prototype.slice.call(root.querySelectorAll(selector))
+          .forEach(function(node){paragraph(node.textContent)});
+      });
+      if(quoteText&&!output.some(function(item){
+        return item.indexOf('data-component-role="quote"')>=0;
+      })){
+        output.push(
+          '<blockquote data-component-role="quote">'+
+          escapeHtml(quoteText)+"</blockquote>"
+        );
+      }
+      Array.prototype.slice.call(
+        root.querySelectorAll("img,video,audio")
+      ).forEach(function(media){
+        if(media.closest("header"))return;
+        output.push(media.outerHTML);
+      });
+      return output.length?output.join(""):String(sourceHtml||"");
+    }
+    var title=plainText(
+      root.querySelector(kind==="roadbook"?".rb-title":".dl-title")&&
+      root.querySelector(kind==="roadbook"?".rb-title":".dl-title").textContent
+    );
+    if(title)output.push("<h1>"+escapeHtml(title)+"</h1>");
+    var lead=plainText(
+      root.querySelector(kind==="roadbook"?".rb-lead":".dl-lead")&&
+      root.querySelector(kind==="roadbook"?".rb-lead":".dl-lead").textContent
+    );
+    paragraph(lead);
+    var summary=plainText(
+      root.querySelector(kind==="roadbook"?".rb-intro":".dl-opening")&&
+      root.querySelector(kind==="roadbook"?".rb-intro":".dl-opening").textContent
+    );
+    if(kind==="roadbook"){
+      paragraph(summary,"summary");
+      Array.prototype.slice.call(
+        root.querySelectorAll(".rb-log .rb-stop")
+      ).forEach(function(stop){
+        var stopTitle=plainText(
+          stop.querySelector("strong")&&
+          stop.querySelector("strong").textContent
+        );
+        var stopDetail=plainText(
+          stop.querySelector("span")&&
+          stop.querySelector("span").textContent
+        );
+        paragraph(
+          stopTitle&&stopDetail
+            ?stopTitle+"，"+stopDetail
+            :(stopTitle||stopDetail||stop.textContent)
+        );
+      });
+    }else{
+      if(summary)paragraph(summary);
+      Array.prototype.slice.call(
+        root.querySelectorAll(".dl-moments .dl-moment p")
+      ).forEach(function(node){paragraph(node.textContent)});
+      var closing=plainText(
+        root.querySelector(".dl-closing")&&
+        root.querySelector(".dl-closing").textContent
+      );
+      if(closing)paragraph(closing);
+    }
+    var quote=plainText(
+      root.querySelector(kind==="roadbook"?".rb-quote":".dl-quote")&&
+      root.querySelector(kind==="roadbook"?".rb-quote":".dl-quote").textContent
+    );
+    if(quote){
+      output.push(
+        '<blockquote data-component-role="quote">'+
+        escapeHtml(quote)+"</blockquote>"
+      );
+    }
+    Array.prototype.slice.call(
+      root.querySelectorAll("img,video,audio")
+    ).forEach(function(media){
+      if(media.closest("header"))return;
+      output.push(media.outerHTML);
+    });
+    return output.length?output.join(""):String(sourceHtml||"");
   }
 
   function adaptPageTemplate(sourceHtml,templateId,options){
@@ -2186,6 +2990,36 @@
       !/\bdata-snippet-html\b/i.test(String(sourceHtml||""))
     ){
       return template.html;
+    }
+    var renderedKind=appRenderedPageKind(sourceHtml);
+    if(
+      (templateId==="long-journal"||templateId==="travel-story")&&
+      renderedPageTemplateKind(sourceHtml)===templateId
+    ){
+      return String(sourceHtml||"");
+    }
+    if(
+      renderedKind&&
+      renderedKind!==templateId&&
+      (
+        renderedKind==="roadbook"||
+        renderedKind==="daily-leaf"||
+        renderedKind==="moto-tour"||
+        renderedKind==="coffee-notes"
+      )
+    ){
+      sourceHtml=appPageToSemanticHtml(sourceHtml);
+    }else if(
+      /class="[^"]*\b(?:xy-littleh-page|xy-fused-page|xy-sakura-fusion-v2|xy-sakura-daybook)\b|data-fusion-v2-page=/.test(
+        String(sourceHtml||"")
+      )&&
+      window.XiaoyingDesignIntelligence&&
+      typeof window.XiaoyingDesignIntelligence.plainFromPage==="function"&&
+      renderedPageTemplateKind(sourceHtml)!==templateId
+    ){
+      sourceHtml=window.XiaoyingDesignIntelligence.plainFromPage(
+        sourceHtml
+      );
     }
     if(
       templateId==="fused-journal"&&
@@ -2208,7 +3042,9 @@
     if(
       templateId==="daily-leaf"||
       templateId==="roadbook"||
-      templateId==="sakura-daybook"
+      templateId==="sakura-daybook"||
+      templateId==="moto-tour"||
+      templateId==="coffee-notes"
     ){
       return adaptAppPageTemplate(sourceHtml,templateId,options);
     }
@@ -2390,7 +3226,22 @@
           )
         )
       ){
-        templateMediaNodes.push(node.cloneNode(true));
+        var mediaClone=node.cloneNode(true);
+        (function clearDemoText(parent){
+          Array.prototype.slice.call(parent.childNodes||[]).forEach(
+            function(child){
+              if(child.nodeType===3){
+                if(String(child.nodeValue||"").trim())child.nodeValue="";
+              }else if(child.nodeType===1){
+                clearDemoText(child);
+              }
+            }
+          );
+        })(mediaClone);
+        Array.prototype.slice.call(
+          mediaClone.querySelectorAll(".side .txt")
+        ).forEach(function(node){node.remove()});
+        templateMediaNodes.push(mediaClone);
       }
     });
     Array.prototype.slice.call(wrap.children).forEach(function(node){
@@ -2629,6 +3480,9 @@
     }else{
       wrap.appendChild(content);
     }
+    if(page&&(templateId==="long-journal"||templateId==="travel-story")){
+      page.setAttribute("data-littleh-layout",templateId);
+    }
     return fillTemplateMediaSlots(page.outerHTML,extractedMedia.media);
   }
 
@@ -2654,6 +3508,18 @@
   function recommendTemplate(sourceHtml){
     var html=String(sourceHtml||"");
     var text=plainText(html);
+    if(/咖啡|拿铁|美式|手冲|冷萃|浓缩|摩卡|卡布|咖啡豆|烘焙|萃取/.test(text)){
+      return {
+        id:"coffee-notes",
+        reason:"咖啡、冲煮或风味记录明确"
+      };
+    }
+    if(/摩托|摩旅|机车|油箱|换挡|油门|发动机|排量|ADV\b|GS\b|PCX|升仕|Ninja/i.test(text)){
+      return {
+        id:"moto-tour",
+        reason:"摩托旅程、车辆与路况信息明确"
+      };
+    }
     var routeScore=[
       /(?:\bkm\b|公里|里程|min\b|小时)/i,
       /(?:出发|返程|路线|途经|骑行|摩旅|徒步|旅程)/,

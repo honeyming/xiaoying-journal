@@ -231,6 +231,66 @@ class YingLocalReadToolsTest {
             .getJSONObject(0).getString("id"))
     }
 
+    @Test
+    fun editorSnapshotToolReturnsTheSnapshotInsteadOfItsSelector() {
+        val context = JSONObject().put(
+            "editorSnapshot",
+            JSONObject()
+                .put("documentId", "post-1")
+                .put(
+                    "blocks",
+                    JSONArray().put(
+                        JSONObject()
+                            .put("id", "block-1")
+                            .put("type", "paragraph")
+                            .put("text", "青岚湖骑行"),
+                    ),
+                )
+                .put(
+                    "finishGuidance",
+                    JSONObject().put("bodyChars", 5),
+                ),
+        )
+        val result = tools.execute(
+            call(
+                "get_editor_snapshot",
+                JSONObject().put(
+                    "snapshot",
+                    JSONObject()
+                        .put("documentId", "post-1")
+                        .put("includeBlocks", true)
+                        .put("includeFinishGuidance", true),
+                ),
+            ),
+            context,
+        )
+
+        assertTrue(result.getBoolean("available"))
+        assertEquals("post-1", result.getString("documentId"))
+        assertEquals(1, result.getJSONArray("blocks").length())
+        assertEquals(
+            "青岚湖骑行",
+            result.getJSONArray("blocks")
+                .getJSONObject(0).getString("text"),
+        )
+        assertEquals(
+            5,
+            result.getJSONObject("finishGuidance").getInt("bodyChars"),
+        )
+
+        val mismatch = tools.execute(
+            call(
+                "get_editor_snapshot",
+                JSONObject().put(
+                    "snapshot",
+                    JSONObject().put("documentId", "post-2"),
+                ),
+            ),
+            context,
+        )
+        assertFalse(mismatch.getBoolean("available"))
+    }
+
     private fun call(tool: String, args: JSONObject): YingValidatedToolCall =
         YingValidatedToolCall(
             YingToolCall("c1", tool, args),

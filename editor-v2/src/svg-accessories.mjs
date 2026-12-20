@@ -46,6 +46,7 @@ ${WIDTH_CSS}
 export const SVG_ACCESSORIES = Object.freeze(
   [
     ...ITEMS.map(([id, label, width, content]) => ({
+      id,
       key: `structure:svg:${id}`,
       mode: "structure",
       category: "SVG",
@@ -58,6 +59,7 @@ export const SVG_ACCESSORIES = Object.freeze(
       css: CSS,
     })),
     ...sakuraData.items.map((item) => ({
+      id: item.id,
       key: `structure:svg:${item.id}`,
       mode: "structure",
       category: europeanCategory(item.group),
@@ -67,3 +69,46 @@ export const SVG_ACCESSORIES = Object.freeze(
     })),
   ].map((item) => Object.freeze(item)),
 );
+
+const SAFE_ORNAMENT_IDS = new Set([
+  ...ITEMS.map(([id]) => id),
+  ...Array.from({ length: 10 }, (_, index) => `eu-${11 + index}`),
+  "eu-35",
+  "eu-36",
+  "eu-37",
+  "eu-38",
+  "eu-39",
+  "eu-40",
+  "v5-04",
+  "k2-w5",
+  "k2-w7",
+  "k2-p4",
+  "k2-p5",
+  "k2-a1",
+  "k2-m1",
+  "k2-m2",
+]);
+
+export const SAFE_ORNAMENTS = Object.freeze(
+  SVG_ACCESSORIES.filter((item) => SAFE_ORNAMENT_IDS.has(item.id)).map(
+    (item) =>
+      Object.freeze({
+        id: item.id,
+        key: item.key,
+        label: item.label,
+        category: item.category,
+      }),
+  ),
+);
+
+export function safeOrnaments() {
+  return SAFE_ORNAMENTS;
+}
+
+export function findSafeOrnament(value) {
+  const id = String(value || "")
+    .trim()
+    .replace(/^structure:svg:/, "");
+  if (!SAFE_ORNAMENT_IDS.has(id)) return null;
+  return SVG_ACCESSORIES.find((item) => item.id === id) || null;
+}

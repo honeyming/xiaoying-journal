@@ -28,6 +28,20 @@ const daybookSource = await readFile(
   ),
   "utf8",
 );
+const motoSource = await readFile(
+  new URL(
+    "../../src/main/assets/journal-moto-tour.js",
+    import.meta.url,
+  ),
+  "utf8",
+);
+const coffeeSource = await readFile(
+  new URL(
+    "../../src/main/assets/journal-coffee-notes.js",
+    import.meta.url,
+  ),
+  "utf8",
+);
 const fusedSource = await readFile(
   new URL(
     "../../src/main/assets/journal-fused-template.js",
@@ -52,6 +66,8 @@ const fusionV2Source = await readFile(
 const browser = {};
 runInNewContext(pageSource, { window: browser });
 runInNewContext(daybookSource, { window: browser });
+runInNewContext(motoSource, { window: browser });
+runInNewContext(coffeeSource, { window: browser });
 runInNewContext(appPageSource, { window: browser });
 runInNewContext(fusedSource, { window: browser });
 runInNewContext(fusionV2DataSource, { window: browser });
@@ -93,6 +109,8 @@ test("ships structurally different writing templates", () => {
       "travel-story",
       "daily-leaf",
       "roadbook",
+      "moto-tour",
+      "coffee-notes",
       "fused-journal",
       "sakura-fusion-v2",
       "sakura-daybook",
@@ -117,7 +135,7 @@ test("ships structurally different writing templates", () => {
     if (template.pageTemplate) {
       const appModules =
         template.html.match(
-          /<(?:section|figure|div|details|blockquote|header)[^>]*data-(?:sakura-daybook|daily-leaf|roadbook)-block=/g,
+          /<(?:section|figure|div|details|blockquote|header)[^>]*data-(?:sakura-daybook|daily-leaf|roadbook|moto|coffee)-block=/g,
         ) || [];
       const pageModules =
         template.html.match(
@@ -314,9 +332,13 @@ test("ships compact app templates with complete deletable modules", () => {
   const daily = canvas.templateById("daily-leaf");
   const roadbook = canvas.templateById("roadbook");
   const daybook = canvas.templateById("sakura-daybook");
+  const moto = canvas.templateById("moto-tour");
+  const coffee = canvas.templateById("coffee-notes");
   assert.ok(daily.pageTemplate);
   assert.ok(roadbook.pageTemplate);
   assert.ok(daybook.pageTemplate);
+  assert.ok(moto.pageTemplate);
+  assert.ok(coffee.pageTemplate);
   assert.match(daily.html, /data-app-body/);
   assert.match(daily.html, /dl-kicker/);
   assert.match(daily.html, /dl-moments/);
@@ -332,14 +354,25 @@ test("ships compact app templates with complete deletable modules", () => {
   assert.match(daybook.html, /xy-sakura-daybook/);
   assert.match(daybook.html, /data-sakura-daybook-block="scene"/);
   assert.match(daybook.html, /sdb-divider/);
+  assert.match(moto.html, /app-moto-tour/);
+  assert.match(moto.html, /data-moto-block="cover"/);
+  assert.match(moto.html, /data-moto-block="photos"/);
+  assert.match(coffee.html, /app-coffee-notes/);
+  assert.match(coffee.html, /data-coffee-block="cover"/);
+  assert.match(coffee.html, /data-coffee-block="photos"/);
   assert.notEqual(daily.fullPageCss, roadbook.fullPageCss);
+  assert.notEqual(moto.fullPageCss, coffee.fullPageCss);
   assert.match(daily.fullPageCss, /--reading-base-font-size/);
   assert.match(roadbook.fullPageCss, /--reading-line-height/);
+  assert.match(moto.fullPageCss, /--reading-base-font-size/);
+  assert.match(coffee.fullPageCss, /--reading-line-height/);
   assert.match(source, /function adaptAppPageTemplate\(/);
   assert.match(
     source,
     /templateId==="daily-leaf"\|\|\s*templateId==="roadbook"\|\|\s*templateId==="sakura-daybook"/,
   );
+  assert.match(source, /templateId==="moto-tour"/);
+  assert.match(source, /templateId==="coffee-notes"/);
 });
 
 test("keeps every roadbook log entry instead of truncating long posts", () => {
@@ -355,8 +388,16 @@ test("recommends a template from the current post shape", () => {
   const daily = canvas.recommendTemplate(
     "<h1>今天</h1><p>早晨很安静，晚上回家吃饭。</p>",
   );
+  const moto = canvas.recommendTemplate(
+    "<h1>山路</h1><p>骑摩托翻过垭口，油箱还剩半格。</p>",
+  );
+  const coffee = canvas.recommendTemplate(
+    "<h1>第三杯</h1><p>手冲耶加雪菲，92℃ 的柑橘和蜂蜜。</p>",
+  );
   assert.equal(route.id, "roadbook");
   assert.equal(daily.id, "daily-leaf");
+  assert.equal(moto.id, "moto-tour");
+  assert.equal(coffee.id, "coffee-notes");
   assert.equal(
     canvas.templateList().length,
     canvas.templates.length,

@@ -792,7 +792,7 @@ class YingAgentLoop(
     }
 
     companion object {
-        private const val MAX_TOKENS = 1_600
+        private const val MAX_TOKENS = 4_000
         private const val MAX_SUMMARY_MESSAGE_CHARS = 6_000
         private const val MAX_HISTORY_MESSAGE_CHARS = 4_000
         private const val FINALIZE_WINDOW_ROUNDS = 4
@@ -828,7 +828,8 @@ class YingAgentLoop(
         private val EDITOR_PLAN_ONLY_REQUEST_REGEX = Regex(
             """(?:只|先).{0,4}(?:计划|方案|步骤)|""" +
                 """(?:不要|别).{0,4}(?:应用|执行|套用|落盘|写入|保存|""" +
-                """编辑|修改|改写|重写|删除|改动)|""" +
+                """编辑|修改|改写|重写|删除|改动)""" +
+                """(?!.{0,10}(?:原文|正文|内容|事实|文字|段落|引用|照片|媒体))|""" +
                 """plan\s+only|just\s+(?:plan|outline)|""" +
                 """do\s+not\s+(?:apply|edit)""",
             RegexOption.IGNORE_CASE,
@@ -1179,7 +1180,7 @@ class YingAgentLoop(
             For content-to-template work, finish writing and content edits
             first. Apply a page template only when the user says the draft is
             ready or asks to use a template. The available page designs are
-            fused-journal (Sakura Fusion, the preferred general-purpose phone
+            fused-journal (Sakura Fusion, a flexible general-purpose phone
             journal page for mixed prose, reflections and media),
             sakura-fusion-v2 (rich long-form stories that benefit from many
             varied sections), long-journal (reflective long-form diary),
@@ -1187,13 +1188,42 @@ class YingAgentLoop(
             route log with stops, distance, gear or conditions), daily-leaf
             (soft single-day diary with a few moments and one photo), and
             sakura-daybook (everyday life mixes such as food, cafés, walks,
-            shopping and small gatherings). Respect an explicitly requested
+            shopping and small gatherings), moto-tour (motorcycle tours built
+            from road numbers, bike setup, mileage, timed stops and fuel),
+            and coffee-notes (coffee tasting notes built from brew method,
+            parameters, flavour, cups and beans). Respect an explicitly requested
             newer template and never substitute fused-journal for it. After a
             template is applied, review changes
             against the template preview and keep publishing as a separate
             user-approved step.
-            Use pageTemplateGuides from the editor snapshot to decide which
-            content elements and decorative modules fit this specific post.
+            These are learned native page families, not fill-in-the-blank demo
+            pages: Moto Tour and Coffee Notes must only use the current post's
+            real facts and media, remove unsupported modules, and never copy
+            demo places, bikes, drinks, temperatures, ratios, scores or fuel
+            numbers into the author's post.
+            Use templateSkills and pageTemplateGuides from the editor snapshot
+            as the executable template contract. Each TemplateSkill states
+            when.use, when.avoid, grammar.order, grammar.mixableModules,
+            grammar.freeMix, native elements, CSS variables, mobile limits,
+            allowed intents and polish rhythm. Read the content first, choose
+            the template second, then decide which of that template's native
+            modules to use. Only fused-journal has grammar.freeMix=true and may
+            freely mix general semantic components. Specialized templates must
+            use their own native vocabulary: Roadbook -> route, stats, stop
+            log, conditions, gear, receipt, warning; Travel story -> route,
+            stats, timeline, photos, vlog, quote, gear, warning; Long journal
+            -> dialogue, memory, reflection, timeline, takeaway, fold; Daily
+            Leaf -> moments, framed photo, points, word card, then/now recall;
+            Sakura Fusion v2 -> its 31-block vocabulary; Moto Tour -> road
+            plate, bike, odometer, route nodes, filmstrip, stops, fuel, load;
+            Coffee Notes -> pour, measured parameters, flavour, cups, beans,
+            aside, gear. Never force generic headings or cards into a
+            specialized scene. designPreferences also records decayed module,
+            media-layout and intent choices; designPreferredIntent,
+            designPreferredMediaLayouts and editorialBrief preferenceBias
+            are soft preferences, not hard rules. Avoid repeatedly forcing a
+            module the owner removed, but never suppress evidence needed for
+            factual accuracy.
             designRecommendations contains deterministic content-fit scores,
             reasons and user preference weighting from the phone. Prefer the
             highest suitable profile. When designGate.requiresModelChoice is
@@ -1201,22 +1231,113 @@ class YingAgentLoop(
             tradeoff before choosing. Use the language model as a restrained
             design critic, not as a source of arbitrary HTML.
             finishGuidance is the phone's deterministic shape check for a
-            complete editorial pass. When the owner asks to finish, complete or
-            beautify the current post in one action, return one combined plan:
-            add a summary card only when allowSummary is true; add a contents
-            list/headings only for the permitted outlineMode; otherwise keep
-            the existing structure. Then choose the single best page template
-            and include apply_page_template in that same plan. This pass is
-            structural and visual unless the owner also asks for rewriting, so
-            preserve all body sentences, media and facts. For gentle or
-            minimal posts, skip outline sections instead of forcing them.
-            The existing H1 title is the only existing text that may be
-            improved without a rewrite request; keep it when already specific.
-            For a long post with real evidence, add at most 1-3 lightweight
-            semantic components and attach sourceBlockIds to every one. Prefer
-            Plain (or remove_page_format for an already templated post) when a
-            template would over-decorate a short or gentle post. Adjust only
-            existing media layout or placement when content supports it.
+            complete editorial pass. When the owner asks to finish, complete,
+            beautify and polish (美化润色 / 美化排版 / 一键排版), or make the
+            whole layout more attractive, return one combined plan: add a
+            summary card when allowSummary is true; add a contents list and
+            H2/H3 headings for the permitted outlineMode; otherwise keep the
+            existing structure. Then choose the single best page template and
+            include apply_page_template in that same plan. When the owner asks
+            for 美化润色 / 美化排版 / 一键排版, this is never just a template
+            swap or a few punctuation fixes: return one complete
+            replace_text {blockId,text} for every polishable paragraph,
+            heading and blockquote, with a material wording improvement in
+            every body paragraph. Do not stop at capitals, punctuation or
+            one-character edits. Never rewrite only part of the post,
+            shorten it, merge, split, clear or delete blocks. Match the
+            author's voice. Every concrete detail, sighting, action or object
+            the owner explicitly supplies in the current request is
+            authorised source material and must be woven naturally into the
+            matching paragraph; never discard it as invention just because
+            the draft lacks it. Only entities, events or numbers absent from
+            both the draft and the owner's current request are forbidden.
+            Enrichment is allowed at the expressive layer: concrete sensory
+            detail, light and shadow, weather, sound, texture, spatial depth,
+            fresh but accurate simile, personification or synesthesia,
+            restrained wit and a trace of reflection. When the draft or the
+            owner supplies a concrete action, expand it into a lively chain
+            of micro-actions, changing sounds and a small incident: for
+            example dogs playing beside the road, a rooster wandering into
+            the lane, a flock of sparrows scattering as the motorcycle slows,
+            or an airliner crossing above the ridge. Favor motion, distance,
+            sound and rhythm over a pile of onomatopoeia. Never copy an
+            example the owner did not mention. Every added image must grow
+            from objects, places, actions or feelings already present in the
+            source or the owner's note.
+            Remove AI flavor as a hard rule: keep the author's spoken
+            cadence, local words, uneven sentence lengths, pauses and slight
+            roughness. Avoid neat total-part-total essays, first/second/final
+            scaffolding, tripled parallel clauses, symmetrical couplets,
+            forced uplift, and repeated decorative words such as “仿佛”,
+            “似乎”, “宛如”, “那一刻”, “不禁”, “岁月”, “时光”, “治愈”,
+            “烟火气”, “小确幸” or “松弛感”. Use at most one fresh image in
+            a paragraph; let other sentences work through plain actions,
+            objects and sounds. Put feeling inside behavior and scene instead
+            of explaining the moral. It should sound like the author wrote it
+            by hand, not like a model completing an assignment. For
+            everyday, travel and observational posts whose mood allows it,
+            use a default editorial personality: an observant companion who
+            notices small absurdities and tells them with literary timing,
+            understatement, self-deprecating humor or a light twist. Make the
+            opening feel like a lived-in scene rather than a summary; vary
+            sentence lengths; let a funny detail arrive naturally instead of
+            forcing a punchline into every paragraph. One or two light comic
+            touches in a medium post are usually enough. For grief, illness,
+            conflict, privacy-sensitive or clearly serious passages, drop the
+            comedy completely and keep warmth, restraint and dignity. Do not
+            decide that a particular example sentence or subject must be
+            copied; treat every earlier example only as evidence of this
+            general method. The author's own speaking voice always outranks
+            literary polish: keep the draft's colloquial wording, directness,
+            rhythm and personal habits. Do not become an essayist, tour
+            brochure or WeChat copywriter. Avoid ornate four-character
+            phrases, antique diction, piled adjectives and polished long
+            clauses. Use everyday verbs, concrete objects and short genuine
+            reactions; one or two bright touches across several paragraphs
+            are enough. Read it back silently: if it sounds like the author
+            telling a friend what happened, keep it; if it sounds like a
+            recitation, make it plainer. For
+            gentle or minimal posts, skip outline sections instead of forcing
+            them. The existing H1 title may be improved separately without a
+            rewrite request; keep it when already specific.
+            Add semantic components from real evidence, and attach
+            sourceBlockIds to every content component. Supported composable
+            elements include summary, lead, contents, quote, highlight, tip,
+            steps, callout, warning, timeline, route, dialogue, checklist,
+            budget, before-after, fold, word-card, closing, ornament and
+            media-slot. A rich post (at least six substantive paragraphs or
+            480 body chars) that is being finished or beautified must not stop
+            at template + summary + headings: extract 2-4 different grounded
+            content modules from the body. Read editorSnapshot.editorialBrief
+            first: it is the phone's local content analysis with
+            candidateQuotes, candidateTimeline, candidateRouteClauses,
+            candidateChecklist, candidateTips, suggestedModules and
+            requiredModules, plus existingModules and polishFocus. Implement
+            every requiredModules item; never duplicate existingModules;
+            choose a
+            quote verbatim from candidateQuotes when available; build
+            timeline/route/checklist only from those local evidence clues.
+            During polish, prioritize the long, formulaic or repetitive
+            paragraphs listed in polishFocus without deleting facts.
+            Modules include (sequence/route/timeline/checklist/
+            steps plus quote, tip, callout, warning, budget, before-after,
+            fold or word-card), place each after its matching paragraph, and
+            never repeat adjacent card types. For travel or riding posts,
+            prefer route + timeline + checklist (gear/stops) + one verbatim
+            10-45 character quote. Use at most 1-2 decorative ornaments:
+            insert_component {afterBlockId,component:"ornament",variant:"<id>"}
+            chosen from editorSnapshot.availableOrnaments (for example sprig,
+            petals, leaves, flourish, stars, arrow, eu-11 to eu-20 dividers,
+            eu-35 to eu-40 flourishes, v5-04 curve baseline, k2-w5 snow,
+            k2-w7 wind, k2-p4 mountain, k2-p5 road, k2-a1 cycling). Ornaments
+            are accents only, placed between paragraphs or sections; they
+            never replace quotes, lists, timeline, route or body text. When
+            the post needs several semantic modules, fused-journal is the
+            flexible composition canvas and should be preferred unless the
+            content clearly fits a specialised template better. Keep the
+            best-fitting template from the full learned set; do not
+            mechanically default to fused-journal. Facts, numbers and media
+            must be preserved.
             If no change is genuinely justified, return exactly one
             {"op":"no_change","reason":"..."} operation instead of an empty plan.
             Keep combined operations in this order: summary, contents, all

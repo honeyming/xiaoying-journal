@@ -872,6 +872,50 @@ test("preserves Sakura Daybook block metadata and time labels", () => {
   assert.match(clean, /<time class="sdb-time">09:10<\/time>/);
 });
 
+test("preserves Moto Tour and Coffee Notes block metadata", () => {
+  const moto = sanitizeSnippetInnerHtml(
+    '<div class="xy-littleh-page app-page app-moto-tour">' +
+      '<section data-moto-block="bike"><p>座驾</p></section>' +
+      '<details data-moto-block="details"><summary>补充</summary>' +
+      '<p>路况</p></details>' +
+      '<div data-moto-block="divider"><svg viewBox="0 0 84 20">' +
+      '<path d="M0 0h10v10H0z" fill="#d98fa8"></path></svg></div></div>',
+  );
+  const coffee = sanitizeSnippetInnerHtml(
+    '<div class="xy-littleh-page app-page app-coffee-notes">' +
+      '<section data-coffee-block="pour"><p>手冲</p></section>' +
+      '<section data-coffee-block="flavour"><p>柑橘</p></section>' +
+      '<p data-coffee-block="closing">收尾</p></div>',
+  );
+  assert.match(moto, /data-moto-block="bike"/);
+  assert.match(moto, /data-moto-block="details"/);
+  assert.match(moto, /data-moto-block="divider"/);
+  assert.match(moto, /<path d="M0 0h10v10H0z" fill="#d98fa8"><\/path>/);
+  assert.match(coffee, /data-coffee-block="pour"/);
+  assert.match(coffee, /data-coffee-block="flavour"/);
+  assert.match(coffee, /data-coffee-block="closing"/);
+});
+
+test("validates Moto Tour and Coffee Notes scoped page CSS", () => {
+  for (const [file, key, themeId] of [
+    ["journal-moto-tour.js", "XiaoyingMotoTour", "app-moto-tour"],
+    ["journal-coffee-notes.js", "XiaoyingCoffeeNotes", "app-coffee-notes"],
+  ]) {
+    const asset = readFileSync(
+      new URL(`../../src/main/assets/${file}`, import.meta.url),
+      "utf8",
+    );
+    const context = { window: {} };
+    runInNewContext(asset, context);
+    const css = context.window[key].css;
+    const block = buildJournalThemeStyleBlock(themeId, css, true);
+    const parsed = parseJournalThemeStyleBlock(block);
+    assert.equal(parsed.ok, true, `${file}: ${parsed.error}`);
+    assert.equal(parsed.themeId, themeId);
+    assert.equal(parsed.scopedCss, css.trim());
+  }
+});
+
 test("retains Sakura Daybook scoped full-page CSS", () => {
   const asset = readFileSync(
     new URL(

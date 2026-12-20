@@ -304,7 +304,7 @@ class YingLocalActionPlannerTest {
             .put(
                 JSONObject()
                     .put("role", "user")
-                    .put("content", "用 Travel Recap 整理青岚湖摩旅"),
+                    .put("content", "用 Travel Recap 整理潮白河摩旅"),
             )
             .put(
                 JSONObject()
@@ -312,10 +312,10 @@ class YingLocalActionPlannerTest {
                     .put(
                         "content",
                         """
-                        青岚湖 · Travel Recap
+                        潮白河 · Travel Recap
                         来自本机真实路线和地点记录：
-                        - [J1] 2026-11-26 · 青岚湖 · 56.0 km
-                          上午理发后沿湖滨路骑行。
+                        - [J1] 2026-11-26 · 潮白河 · 56.0 km
+                          上午理发后沿右堤路骑行。
                         需要我把这段整理成一篇新随记草稿吗？
                         """.trimIndent(),
                     ),
@@ -328,7 +328,7 @@ class YingLocalActionPlannerTest {
 
         assertEquals("stage_new_note", action?.tool)
         assertEquals(
-            "青岚湖摩旅回顾",
+            "潮白河摩旅回顾",
             action?.arguments?.getString("title"),
         )
         val body = action?.arguments?.getString("body").orEmpty()
@@ -394,7 +394,7 @@ class YingLocalActionPlannerTest {
                     .put("role", "assistant")
                     .put(
                         "content",
-                        "示例用户，草稿计划已列好：标题「雨巷清晨」。" +
+                        "马哥，草稿计划已列好：标题「雨巷清晨」。" +
                             "说一声「建」，我就创建。",
                     ),
             )
@@ -534,6 +534,8 @@ class YingLocalActionPlannerTest {
             "内容写好了，请套用 Daily Leaf 模板" to "daily-leaf",
             "内容写好了，请套用 Roadbook 路线手帐模板" to "roadbook",
             "内容写好了，请套用 31 区块融合模板" to "sakura-fusion-v2",
+            "内容写好了，请套用 Moto Tour 摩旅手札模板" to "moto-tour",
+            "内容写好了，请套用 Coffee Notes 咖啡手札模板" to "coffee-notes",
         )
         cases.forEach { (prompt, expected) ->
             val request = JSONObject()
@@ -555,6 +557,27 @@ class YingLocalActionPlannerTest {
                 operations?.length(),
             )
         }
+    }
+
+    @Test
+    fun explicitTemplateAndModifierOutrankGenericRelayout() {
+        val request = JSONObject()
+            .put(
+                "prompt",
+                "重新排版，保持更克制，保持刚才删掉的停靠模块不要恢复，用 Moto Tour 的剩余原生模块重新安排。",
+            )
+            .put("page", "editor")
+            .put("editorSnapshot", editorSnapshot())
+
+        val action = YingLocalActionPlanner.plan(request, context())
+        val operations = action?.arguments
+            ?.getJSONObject("plan")
+            ?.getJSONArray("operations")
+        val operation = operations?.optJSONObject(0)
+
+        assertEquals("apply_page_template", operation?.optString("op"))
+        assertEquals("moto-tour", operation?.optString("templateId"))
+        assertEquals("restrained", operation?.optString("designIntent"))
     }
 
     @Test
@@ -619,6 +642,36 @@ class YingLocalActionPlannerTest {
     }
 
     @Test
+    fun intelligentOneClickLayoutAlwaysDefersToTheModel() {
+        val request = JSONObject()
+            .put(
+                "prompt",
+                "Finish post。根据全部模板和偏好自主选择模板。" +
+                    "若当前已有页面模板，用 remove_page_format 回到 Plain；" +
+                    "Plain 路径不要再加 apply_page_template。",
+            )
+            .put("page", "editor")
+            .put("oneClickLayout", true)
+            .put("editorSnapshot", editorSnapshot())
+
+        assertNull(YingLocalActionPlanner.plan(request, context()))
+    }
+
+    @Test
+    fun protectedFullPolishAlwaysDefersToTheModel() {
+        val request = JSONObject()
+            .put(
+                "prompt",
+                "全文改写并润色这篇文章，Polish every block without dropping text.",
+            )
+            .put("page", "editor")
+            .put("fullPolish", true)
+            .put("editorSnapshot", editorSnapshot())
+
+        assertNull(YingLocalActionPlanner.plan(request, context()))
+    }
+
+    @Test
     fun naturalBeautifyRequestUsesSakuraFusion() {
         val request = JSONObject()
             .put("prompt", "帮我把这篇帖子自动美化一下")
@@ -669,6 +722,33 @@ class YingLocalActionPlannerTest {
             ?.getJSONObject(0)
         assertEquals("travel-story", operation?.getString("templateId"))
         assertEquals("redo", operation?.getString("designIntent"))
+    }
+
+    @Test
+    fun naturalSwitchTemplateOrLayoutRequestsSelectADifferentDesign() {
+        for (prompt in listOf(
+            "不满意，换个模板",
+            "换个排版试试",
+            "重新排版",
+            "调整一下排版",
+            "再来一版",
+        )) {
+            val request = JSONObject()
+                .put("prompt", prompt)
+                .put("page", "editor")
+                .put("editorSnapshot", editorSnapshot())
+
+            val action = YingLocalActionPlanner.plan(request, context())
+
+            assertEquals(prompt, "stage_editor_plan", action?.tool)
+            val operation = action?.arguments
+                ?.getJSONObject("plan")
+                ?.getJSONArray("operations")
+                ?.getJSONObject(0)
+            assertEquals(prompt, "apply_page_template", operation?.getString("op"))
+            assertEquals(prompt, "travel-story", operation?.getString("templateId"))
+            assertEquals(prompt, "redo", operation?.getString("designIntent"))
+        }
     }
 
     @Test
@@ -841,7 +921,9 @@ class YingLocalActionPlannerTest {
                     .put("travel-story")
                     .put("daily-leaf")
                     .put("roadbook")
-                    .put("sakura-daybook"),
+                    .put("sakura-daybook")
+                    .put("moto-tour")
+                    .put("coffee-notes"),
             )
             .put("currentPageTemplateId", "fused-journal")
             .put(
@@ -911,7 +993,7 @@ class YingLocalActionPlannerTest {
                         JSONObject()
                             .put("id", "blk-title")
                             .put("type", "paragraph")
-                            .put("text", "青岚湖半日游"),
+                            .put("text", "潮白河半日游"),
                     )
                     .put(
                         JSONObject()

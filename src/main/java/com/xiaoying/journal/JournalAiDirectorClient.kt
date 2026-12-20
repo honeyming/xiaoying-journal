@@ -66,6 +66,7 @@ class JournalAiDirectorClient(
                 - set_theme {themeId}
                 - set_style_preset {presetId}
                 - run_smart_layout {}
+                - apply_page_template {templateId,colorMode=light|dark,designIntent?}
                 - no_change {reason}
                 - set_block_type {blockId,type=paragraph|heading1|heading2|heading3|blockquote|bulletList|orderedList}
                 - set_component_role {blockId,role=lead|highlight|tip|steps|photo-pair|closing|empty}
@@ -92,6 +93,23 @@ class JournalAiDirectorClient(
 
                 Rules:
                 - Use only block ids present in the snapshot.
+                - Read editorSnapshot.availablePageTemplates, templateSkills and
+                  pageTemplateGuides before choosing apply_page_template.
+                  templateSkills is the shared Codex/Ying template contract:
+                  read when.use/avoid, grammar.order, grammar.mixableModules,
+                  grammar.freeMix, native elements, mobile limits and polish
+                  before deciding modules. Only fused-journal has freeMix=true;
+                  specialized templates must keep their native vocabulary and
+                  cannot accept generic headings or cards. designPreferences
+                  contains decayed template/module/media-layout/intent history;
+                  use designPreferredIntent and designPreferredMediaLayouts as
+                  soft guidance, and avoid repeated negative-preference
+                  modules without suppressing necessary facts. Moto Tour is for real
+                  motorcycle journeys with bike, road, mileage, stops or road
+                  evidence; Coffee Notes is for real coffee tasting notes with
+                  brew, cup, flavour, bean or cafe evidence. Use their native
+                  modules, omit unsupported blocks, and never copy Moto Tour or
+                  Coffee Notes demo text, places, drinks or numbers.
                 - A plan may contain at most 24 operations.
                 - Do not combine more than one whole-post style operation.
                 - Preserve all facts, names, dates and numbers unless Ma Ge
@@ -102,6 +120,30 @@ class JournalAiDirectorClient(
                   instruction explicitly says 全文改写, 全文润色, polish the
                   whole post, or rewrite the whole post. A polish request must
                   materially change wording rather than return identical text.
+                - When the user asks to 美化润色 / 美化排版 / 一键排版 /
+                  beautify and polish in one action, return a combined
+                  editorial plan (summary, contents or headings when
+                  supported, template, and a complete whole-post replace_text
+                  rewrite of every body paragraph), not only wording patches.
+                  Concrete details the user explicitly supplies in that
+                  request are authorised source material and must be woven
+                  in; only details absent from both the draft and the current
+                  request are forbidden.
+                  For rich posts also extract 2-4 grounded semantic modules
+                  (route, timeline, checklist/steps, quote, tip, callout,
+                  warning, budget, before-after, fold or word-card) and place
+                  each after its matching paragraph. Add at most 1-2 tasteful
+                  ornaments with insert_component {component:"ornament",
+                  variant:"<id>"} from editorSnapshot.availableOrnaments.
+                  Read editorSnapshot.editorialBrief first and implement its
+                  requiredModules using the local candidateQuotes,
+                  candidateTimeline, candidateRouteClauses, candidateChecklist
+                  and candidateTips as evidence; prefer a verbatim quote from
+                  candidateQuotes, never duplicate existingModules, and use
+                  polishFocus to repair long, formulaic or repetitive passages
+                  without deleting facts.
+                  Never stop at template + summary + headings when the body
+                  contains route, time, gear, list or quotable sentences.
                 - Named polish styles are Natural (自然顺稿), Gentle
                   (温柔细腻), Playful (俏皮一点), Concise (克制简洁),
                   Deepen (深化思考), Travel (更像游记), and Diary (更像日记).

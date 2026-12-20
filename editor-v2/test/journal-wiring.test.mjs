@@ -1374,10 +1374,8 @@ test("applies Little H page templates without flattening their original design",
   assert.match(html, /id:"fused-journal"/);
   assert.match(html, /label:"Sakura Fusion"/);
   assert.match(html, /\["smart-page","仅换模板"\]/);
-  assert.match(
-    html,
-    /editorV2AiAvailablePageTemplates\(\)\.map\(function\(id\)\{\s*return \[id,postStudioTemplateLabel\(\{id:id\}\)\[0\]\];\s*\}\)/,
-  );
+  assert.match(html, /function yingLayoutTemplateChoices\(\)/);
+  assert.doesNotMatch(html, /var templateActions=hasSelection/);
   assert.match(html, /Act as Ying Layout Director/);
   assert.match(html, /never substitute fused-journal for an explicitly requested newer template/);
   assert.match(html, /roadbook for a practical ride or route log/);
@@ -2703,7 +2701,10 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(html, /\["versions","多版本"\]/);
   assert.match(html, /\["metadata","信息"\]/);
   assert.match(html, /escapeHtml\(style\.name\|\|style\.label\)/);
-  assert.match(html, /自动选择 Sakura Fusion、摘要、目录、小标题、引用与模板美化/);
+  assert.match(html, /通读全文后自动决定模板、元素组合、摘要目录、引用与是否润色/);
+  assert.match(html, /\["more-editor-actions",yingEditorMoreActions\?"收起":"更多"/);
+  assert.match(html, /\["polish","智能润色"\]/);
+  assert.match(html, /polish:source\.polish!==false/);
   assert.match(html, /action==="flow"/);
   assert.match(html, /action==="proofread"/);
   assert.match(html, /action==="organize-media"/);
@@ -2735,7 +2736,7 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(html, /action==="finish-post"/);
   assert.match(html, /editorSnapshot\.finishGuidance/);
   assert.match(html, /component:"summary"/);
-  assert.match(html, /lead、quote、highlight、tip、steps、callout、closing/);
+  assert.match(html, /lead、quote、highlight、tip、steps、callout、warning、closing/);
   assert.match(html, /quote 只能从所引用的正文块中逐字选取一句/);
   assert.match(html, /优先插入一条 quote（最多 1–2 条）/);
   assert.match(html, /优先用所选模板自带的首字下沉样式/);
@@ -2840,10 +2841,23 @@ test("keeps outline binding lossless and skips forced structure on short posts",
 });
 
 test("finish post can optimize title and ground extra modules without forcing templates", () => {
-  assert.match(html, /唯一允许优化的既有文字是 H1 标题/);
+  assert.match(html, /H1 标题可单独优化/);
+  assert.match(html, /正文有两条合法路径/);
+  assert.match(html, /允许增加有根据的比喻、拟人、通感、光影、声音、质感/);
+  assert.match(html, /不得新增原文和作者本轮补充都没有的具体对象、航班、车辆、人物/);
+  assert.match(html, /作者本轮消息中明确给出的见闻、动作、对象或画面/);
+  assert.match(html, /必须同时视为已授权素材|属于已授权素材/);
+  assert.match(html, /去 AI 味是硬约束/);
+  assert.match(html, /每段最多一处新鲜意象/);
+  assert.match(html, /默认编辑人格/);
+  assert.match(html, /会观察、会讲故事的同行者/);
+  assert.match(html, /以上是通用编辑方法，不是要求复刻某篇示例/);
+  assert.match(html, /作者本人的说话方式优先于文采/);
+  assert.match(html, /不能突然变成散文家、导游文案或公众号写手/);
   assert.match(html, /title 操作（如有）→ summary → contents/);
-  assert.match(html, /最多再添加 1–3 个轻量证据模块/);
-  assert.match(html, /每个都必须带 sourceBlockIds/);
+  assert.match(html, /可把它当作灵活组合画布/);
+  assert.match(html, /每个内容模块都必须带 sourceBlockIds/);
+  assert.match(html, /timeline、route、dialogue、checklist、budget、before-after、fold、word-card/);
   assert.match(html, /set_gallery_layout 选择 single、duo、grid、polaroid 或 filmstrip/);
   assert.match(html, /Plain 路径/);
   assert.match(html, /remove_page_format 回到 Plain/);
@@ -2851,7 +2865,35 @@ test("finish post can optimize title and ground extra modules without forcing te
   assert.match(html, /var noChangeOperation=stagedPlan/);
   assert.match(
     yingAgentLoopSource,
-    /The existing H1 title is the only existing text that may be/,
+    /return one complete[\s\S]*?replace_text \{blockId,text\} for every polishable/,
+  );
+  assert.match(
+    yingAgentLoopSource,
+    /Enrichment is allowed at the expressive layer:[\s\S]*?concrete sensory/,
+  );
+  assert.match(
+    yingAgentLoopSource,
+    /Only entities, events or numbers absent from[\s\S]*?both the draft and the owner's current request are forbidden/,
+  );
+  assert.match(
+    yingAgentLoopSource,
+    /Remove AI flavor as a hard rule/,
+  );
+  assert.match(
+    yingAgentLoopSource,
+    /default editorial personality: an observant companion/,
+  );
+  assert.match(
+    yingAgentLoopSource,
+    /treat every earlier example only as evidence of this[\s\S]*?general method/,
+  );
+  assert.match(
+    yingAgentLoopSource,
+    /The author's own speaking voice always outranks[\s\S]*?literary polish/,
+  );
+  assert.match(
+    yingAgentLoopSource,
+    /fused-journal is the\s+flexible\s+composition canvas/,
   );
   assert.match(
     yingAgentLoopSource,
@@ -2914,7 +2956,10 @@ test("lets the owner apply only selected parts of a Ying plan", () => {
   assert.match(html, /editorV2AiResultOriginalPlan/);
   assert.match(html, /data-ying-plan-reset/);
   assert.match(html, /function resetYingPlanToOriginal\(/);
-  assert.match(html, /editorSourceHtml:html/);
+  assert.match(
+    html,
+    /editorSourceHtml:String\([\s\S]*?snapshot&&\(snapshot\.planHtml\|\|snapshot\.pageHtml\)\|\|html/,
+  );
   assert.match(html, /window\.XiaoyingEditorV2\.planCommand\(/);
   assert.match(html, /appendYingPlanPresetControls\(\s*timelineDiff/);
   assert.match(html, /applyToPost\.textContent="Apply edit"/);
@@ -4149,7 +4194,7 @@ test("labels the plan source and verifies structure after apply", () => {
   );
   assert.match(
     html,
-    /if\(!integrity\.ok\)\{[\s\S]*?Preview blocked[\s\S]*?return;\s*\}\s*noteCanvasState\.templateId=nextTemplateId;/,
+    /if\(!integrity\.ok\)\{[\s\S]*?Preview blocked[\s\S]*?return;[\s\S]*?\}\s*[\s\S]*?noteCanvasState\.templateId=nextTemplateId;/,
   );
   assert.match(
     html,
@@ -4184,10 +4229,39 @@ test("opens timeline Ying from a read-only post snapshot", () => {
 
   assert.ok(start >= 0 && end > start);
   assert.match(source, /buildAiSnapshot/);
+  assert.match(
+    source,
+    /noteCanvasIsPageSource\(html\)\s*\?\s*editorV2PageAiSnapshot\(snapshotOptions,html\)/,
+  );
   assert.match(source, /page:"timeline-post"/);
+  assert.match(
+    source,
+    /editorSourceHtml:String\([\s\S]*?snapshot&&\(snapshot\.planHtml\|\|snapshot\.pageHtml\)\|\|html/,
+  );
   assert.doesNotMatch(source, /openEditorV2\(entry\)/);
   assert.match(html, /function applyYingPlanToTimelinePost/);
   assert.match(html, /applyToPost\.textContent="Apply edit"/);
+  assert.match(html, /function expandTimelineTextPatches\(plan\)/);
+  assert.match(
+    html,
+    /editorV2AiResultDirty=false;\s*stagedPlan=expandTimelineTextPatches\(stagedPlan\)/,
+  );
+  assert.match(
+    html,
+    /yingContextRequest\.editorSnapshot&&[\s\S]*?yingContextRequest\.editorSnapshot\.pageHtml/,
+  );
+  assert.match(
+    html,
+    /var timelinePageSource=window\.XiaoyingEditorV2\.expandSnippetHtml\([\s\S]*?if\(noteCanvasIsPageSource\(timelinePageSource\)\)\{[\s\S]*?pageEditor:true,[\s\S]*?applyEditorV2AiPlan\(\)/,
+  );
+  assert.match(
+    html,
+    /function editorV2PageAiSnapshot\(overrides,sourceOverride\)/,
+  );
+  assert.match(
+    html,
+    /var externalSource=typeof sourceOverride==="string"&&[\s\S]*?sourceOverride\.trim\(\)/,
+  );
 });
 
 test("keeps Ying visible in MA and routes timeline edits into the real editor", () => {
@@ -4214,11 +4288,11 @@ test("keeps Ying visible in MA and routes timeline edits into the real editor", 
   assert.match(html, /function yingTimelineActionOpensEditor\(action\)/);
   assert.match(
     html,
-    /yingContextRequest\.page==="timeline-post"[\s\S]*?openTimelineEntryForYingAction\(action,styleId\)/,
+    /yingContextRequest\.page==="timeline-post"[\s\S]*?openTimelineEntryForYingAction\([\s\S]*?layoutOptions/,
   );
   assert.match(
     html,
-    /async function openTimelineEntryForYingAction\(action,styleId\)\{[\s\S]*?openEditorV2\(entry,\{[\s\S]*?pageEditor:true,[\s\S]*?openMa:true,[\s\S]*?loadDraft:false[\s\S]*?openYingForEditor\(\);[\s\S]*?runYingEditorQuickAction\(action,styleId\)/,
+    /async function openTimelineEntryForYingAction\([\s\S]*?layoutOptions[\s\S]*?openEditorV2\(entry,\{[\s\S]*?pageEditor:true,[\s\S]*?openMa:true,[\s\S]*?loadDraft:false[\s\S]*?openYingForEditor\([\s\S]*?layoutOptions[\s\S]*?runYingEditorQuickAction\(action,styleId,layoutOptions\)/,
   );
   assert.match(
     html,
@@ -4227,12 +4301,109 @@ test("keeps Ying visible in MA and routes timeline edits into the real editor", 
   assert.match(html, /function normalizeOneClickLayoutPlan\(plan\)/);
   assert.match(
     html,
-    /var rich=guidance\.allowContents===true[\s\S]*?Number\(guidance\.bodyChars\)>=480[\s\S]*?"sakura-fusion-v2":"fused-journal"/,
+    /var modelTemplateOperation=operations\.find\([\s\S]*?op==="apply_page_template"[\s\S]*?available\.indexOf/,
   );
   assert.match(
     html,
+    /target=modelTemplateOperation[\s\S]*?String\(modelTemplateOperation\.templateId\|\|""\)/,
+  );
+  assert.match(html, /var recommendations=Array\.isArray\(snapshot\.designRecommendations\)/);
+  assert.doesNotMatch(
+    html,
     /var oneClickTemplates=\["fused-journal","sakura-fusion-v2"\]\.filter/,
   );
+  assert.match(
+    html,
+    /从 availablePageTemplates 全部模板中自主选择最合适的一个/,
+  );
+  assert.match(html, /一键 Ying 排版不固定任何模板/);
+  assert.match(html, /selectedLayoutOptions=layoutOptions[\s\S]*?\{autoApply:true\}/);
+  assert.match(html, /if\(autoApplyLayout\)autoApplyButton=apply/);
+  assert.match(html, /autoApplyButton\.isConnected[\s\S]*?autoApplyButton\.click\(\)/);
+  assert.match(html, /autoApplyLayout&&[\s\S]*?editorV2PageAiApplied[\s\S]*?closeYing\(\)/);
+  assert.match(html, /text blocks updated\. Tap Send to keep\./);
+  assert.match(html, /function yingPromptRequestsAutoRelayout\(value\)/);
+  assert.match(html, /function yingPromptRejectsCurrentLayout\(value\)/);
+  assert.match(
+    html,
+    /var requestedRelayout=!requestedInsight&&[\s\S]*?yingPromptRequestsAutoRelayout\(prompt\)/,
+  );
+  assert.match(html, /relayoutOptions\.autoApply=true/);
+  assert.match(html, /layoutOptions\.autoApply=true/);
+  assert.match(
+    html,
+    /action==="polish-style"[\s\S]*?autoApplyPolish=true/,
+  );
+  assert.match(html, /yingContextRequest\.autoApplyPolish===true/);
+  assert.match(html, /runRequest\.autoRelayout=true/);
+  assert.match(
+    html,
+    /yingPromptRejectsCurrentLayout\(prompt\)&&[\s\S]*?"rejected"/,
+  );
+  assert.match(
+    html,
+    /XiaoyingDesignIntelligence\.remember\([\s\S]*?nextTemplateId,[\s\S]*?"selected"/,
+  );
+  assert.match(html, /var bodyPolishOperations=operations\.filter/);
+  assert.match(html, /normalizeFullPolishPlan\([\s\S]*?bodyPolishBlocks/);
+  assert.match(html, /filtered=filtered\.concat\(normalizedBodyPolish\)/);
+  assert.match(html, /正文有两条合法路径/);
+  assert.match(html, /全文润色：必须为每个可润色 paragraph、heading、blockquote 返回从首字到末字的完整 replace_text/);
+  assert.match(html, /function yingPromptRequestsEditorialBeautify\(value\)/);
+  assert.match(html, /runRequest\.oneClickLayout=true/);
+  assert.match(html, /relayoutOptions\.polish=false/);
+  assert.match(html, /if\(autoApplyLayout\)autoApplyButton=applyToPost/);
+  assert.match(html, /段没有实际改写（或只改了标点\/空格\/首字大小写）/);
+  assert.match(html, /这次要求全文润色，但 Ying 没有返回正文改写/);
+  assert.match(html, /自动重新生成完整计划/);
+  assert.match(html, /yingPolishRetryPending=true/);
+  assert.match(html, /setTimeout\(sendYingPrompt,260\)/);
+  assert.match(html, /function yingRemapTimelinePlanToSnapshot\(/);
+  assert.match(html, /activePlan=yingRemapTimelinePlanToSnapshot\(/);
+  assert.match(html, /内容驱动编排（重要）：先读 editorSnapshot\.editorialBrief/);
+  assert.match(html, /editorSnapshot\.editorialBrief/);
+  assert.match(html, /requiredModules 中的模块必须优先实现/);
+  assert.match(html, /必须产出 2–4 个不同的 insert_component 内容模块/);
+  assert.match(html, /availableOrnaments/);
+  assert.match(html, /insert_component \{component:\\"ornament\\",variant:\\"<id>\\"\}/);
+  assert.match(html, /没有从正文提取至少 2 个内容元素/);
+  assert.match(html, /"div\[data-component-role\]"/);
+  assert.match(html, /function normalizeFullPolishPlan\(plan,blockOverride(?:,options)?\)/);
+  assert.match(
+    html,
+    /action==="polish-post"[\s\S]*?yingContextRequest\.fullPolish=true/,
+  );
+  assert.match(
+    html,
+    /yingContextRequest\.fullPolish=target==="document"/,
+  );
+  assert.match(
+    html,
+    /全文润色计划不完整：缺少第[\s\S]*?原文未被修改/,
+  );
+  assert.match(html, /重新生成全文润色/);
+  assert.match(html, /function yingNormalizeLayoutOptions\(value\)/);
+  assert.match(html, /function yingLayoutRequestInstruction\(value\)/);
+  assert.match(
+    html,
+    /action==="layout-options"[\s\S]*?action==="layout-option-template"[\s\S]*?action==="layout-option-toggle"[\s\S]*?action==="layout-start"/,
+  );
+  assert.match(
+    html,
+    /if\(action==="layout-start"\)[\s\S]*?yingNormalizeLayoutOptions[\s\S]*?openTimelineEntryForYingAction\([\s\S]*?layoutOptions/,
+  );
+  assert.match(html, /function yingLayoutGuardBlocks\(snapshot\)/);
+  assert.match(html, /function yingVerifyOneClickLayoutText\(/);
+  assert.match(html, /排版预览会丢失原文第/);
+  assert.match(html, /排版结果会丢失原文第/);
+  assert.match(html, /"p,h1,h2,h3,h4,blockquote,li,\.rb-stop"/);
+  assert.match(html, /if\(child\.matches\("\.rb-stop"\)\)/);
+  assert.match(html, /if\(node\.matches\("\.rb-stop"\)\)return "roadbook-stop"/);
+  assert.match(
+    html,
+    /pendingSnapshot&&[\s\S]*?\(pendingSnapshot\.planHtml\|\|pendingSnapshot\.pageHtml\)/,
+  );
+  assert.doesNotMatch(html, /var switchesPageTemplate=planOperations\.some/);
 });
 
 test("offers skip controls for pending Ying changes", () => {
@@ -4693,6 +4864,49 @@ test("ME selects a layout before confirming media insertion", () => {
   assert.match(html, /\.post-studio-media-layouts\.is-video\{\s*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 });
 
+test("media entry has a visible Done path and editor edits autosave", () => {
+  assert.match(html, /\.note-canvas-title>strong\{display:none\}/);
+  assert.match(
+    html,
+    /\.note-canvas\.media-entry #noteCanvasSend\{\s*display:block!important/,
+  );
+  assert.match(html, /function syncNoteCanvasMediaEntryChrome\(\)/);
+  assert.match(
+    html,
+    /\$\("noteCanvasSend"\)\.textContent=mediaOnly\?"Done":"Send"/,
+  );
+  assert.match(html, /function finishNoteCanvasMediaEntry\(count\)/);
+  assert.match(
+    html,
+    /if\(audioSaved&&noteCanvasState\.mediaOnly===true\)\{\s*setTimeout\(function\(\)\{\s*finishNoteCanvasMediaEntry\(files\.length\)/,
+  );
+  assert.match(
+    html,
+    /if\(mediaSaved&&noteCanvasState\.mediaOnly===true\)\{\s*setTimeout\(function\(\)\{\s*finishNoteCanvasMediaEntry\(files\.length\)/,
+  );
+  assert.match(
+    html,
+    /\$\("noteCanvasSend"\)\.onclick=async function\(\)\{[\s\S]*?noteCanvasState\.mediaOnly===true[\s\S]*?finishNoteCanvasMediaEntry\(\)/,
+  );
+  assert.match(
+    html,
+    /\$\("noteCanvasClose"\)\.onclick=function\(\)\{[\s\S]*?finishNoteCanvasMediaEntry\(\)/,
+  );
+  assert.match(
+    html,
+    /if\(noteCanvasState\)\{\s*if\(noteCanvasState\.mediaOnly===true\)\{\s*finishNoteCanvasMediaEntry\(\)/,
+  );
+  assert.match(html, /function noteCanvasMarkDirty\(\)/);
+  assert.match(
+    html,
+    /function noteCanvasCommitMutation\(before\)\{[\s\S]*?noteCanvasMarkDirty\(\)/,
+  );
+  assert.match(
+    html,
+    /function closeNoteCanvas\(options\)\{[\s\S]*?if\([\s\S]*?closeWholeEditor&&[\s\S]*?editorV2State\.dirty[\s\S]*?persistNoteCanvasDraftNow\(\)/,
+  );
+});
+
 test("sends and closes an existing template post in one action", () => {
   const closeStart = html.indexOf("function closeNoteCanvas()");
   const closeEnd = html.indexOf(
@@ -4711,7 +4925,7 @@ test("sends and closes an existing template post in one action", () => {
   );
   assert.match(
     html,
-    /\$\("noteCanvasSave"\)\.hidden=\$\("noteCanvasApply"\)\.hidden/,
+    /\$\("noteCanvasSave"\)\.hidden=false/,
   );
   assert.match(
     html,
@@ -5926,6 +6140,41 @@ test("loads Daily Leaf and Roadbook into the Ma article template flow", () => {
   assert.match(html, /id:"roadbook"/);
   assert.match(html, /bestFor:"ordinary daily entries/);
   assert.match(html, /bestFor:"motorcycle, bicycle, walking routes/);
+});
+
+test("loads Hermes Moto Tour and Coffee Notes into MA and Ying", () => {
+  assert.match(
+    html,
+    /journal-moto-tour\.js[\s\S]*journal-coffee-notes\.js[\s\S]*journal-app-page-templates\.js/,
+  );
+  assert.match(html, /\["moto-tour","Moto Tour"\],[\s\S]*?\["coffee-notes","Coffee Notes"\]/);
+  assert.match(html, /"sakura-daybook",\s*"moto-tour",\s*"coffee-notes"/);
+  assert.match(html, /if\(action==="moto-tour"\)\{/);
+  assert.match(html, /if\(action==="coffee-notes"\)\{/);
+  assert.match(html, /id:"moto-tour",[\s\S]*?label:"Moto Tour"/);
+  assert.match(html, /id:"coffee-notes",[\s\S]*?label:"Coffee Notes"/);
+  assert.match(designIntelligenceSource, /"moto-tour":\{/);
+  assert.match(designIntelligenceSource, /"coffee-notes":\{/);
+  assert.match(html, /snapshot\.templateSkills/);
+  assert.match(html, /function targetAllowsModule\(component\)/);
+  assert.match(html, /recordYingDesignDecision\("accepted"/);
+  assert.match(html, /rememberAdjustment\(/);
+  assert.match(
+    html,
+    /function scheduleNoteCanvasHistory\(\)[\s\S]*?rememberAdjustment\(/,
+  );
+  assert.match(html, /snapshot\.designPreferredIntent/);
+  assert.match(html, /design learning/);
+  assert.match(html, /undoLastPreference\(\)/);
+  assert.match(html, /forgetDesignPreferences\(\)/);
+  assert.match(html, /function noteCanvasRenderedReview\(/);
+  assert.match(html, /function noteCanvasReviewCriticalChecks\(/);
+  assert.match(html, /var criticalLayoutChecks=/);
+  assert.match(html, /排版预览检查未通过/);
+  assert.match(html, /component==="ornament"/);
+  assert.match(html, /targetSkill\.grammar\.freeMix===true/);
+  assert.match(designIntelligenceSource, /var TEMPLATE_SKILL_SPECS=\{/);
+  assert.match(designIntelligenceSource, /function evaluateRenderedMetrics\(/);
 });
 
 test("delegates page design guides to Design Intelligence profiles", () => {
@@ -7940,7 +8189,7 @@ test("Polaroid is a three-column photo layout inserted at the chosen cursor", ()
   );
   assert.match(
     documentCss,
-    /\[data-media-preset="polaroids"\]\{[\s\S]*?grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/,
+    /\[data-media-preset="polaroids"\]\{[\s\S]*?display:flex;flex-wrap:nowrap;[\s\S]*?overflow-x:auto/,
   );
   assert.match(
     unifiedPolishSource,

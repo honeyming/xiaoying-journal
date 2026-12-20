@@ -1,5 +1,6 @@
 import { normalizeCommandPlan } from "./ai-command.mjs";
 import { evaluateEditorialQuality } from "./editorial-quality.mjs";
+import { findSafeOrnament } from "./svg-accessories.mjs";
 import {
   createBlockId,
   createPolishId,
@@ -1112,6 +1113,17 @@ function semanticComponentHtml(block, operation) {
     );
   }
   if (operation.component === "ornament") {
+    const variant = String(operation.variant || "").trim();
+    const snippet = variant ? findSafeOrnament(variant) : null;
+    if (snippet) {
+      return (
+        `<div${blockIdAttribute} data-component-role="ornament" ` +
+        `data-ornament-variant="${escapeHtml(snippet.id)}" ` +
+        `aria-hidden="true"${polishIdAttribute}>` +
+        snippet.html +
+        "</div>"
+      );
+    }
     return (
       `<div${blockIdAttribute} data-component-role="ornament" ` +
       `aria-hidden="true"${polishIdAttribute}>` +

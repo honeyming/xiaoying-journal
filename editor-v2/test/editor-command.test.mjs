@@ -471,6 +471,29 @@ test("inserts a safe ornament and a user media slot", () => {
   assert.match(result.nextHtml, /data-component-role="media-slot"/);
 });
 
+test("inserts a curated SVG ornament variant from the library", () => {
+  const result = planCommand(
+    buildAiSnapshot(galleryState.html),
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "insert_component",
+          afterBlockId: "blk-body",
+          component: "ornament",
+          variant: "petals",
+        },
+      ],
+    },
+    galleryState,
+  );
+  assert.equal(result.ok, true);
+  assert.match(result.nextHtml, /data-ornament-variant="petals"/);
+  assert.match(result.nextHtml, /data-svg-ornament="petals"/);
+  assert.match(result.nextHtml, /class="sp-svg-ornament"/);
+});
+
 test("applies typography to every paragraph without changing text", () => {
   let sequence = 0;
   const html =

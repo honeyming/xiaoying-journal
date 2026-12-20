@@ -50,6 +50,30 @@ test("empty adaptation opens the rich showcase while real posts stay source-driv
   assert.doesNotMatch(real, /折多山|稻城|红灯牌收音机/);
 });
 
+test("fused draft acts as a flexible composer for semantic elements", () => {
+  const post =
+    "<h1>潮白河半日骑行</h1>"+
+    "<p>风停了，沿右堤路慢慢向北。</p>"+
+    '<p data-component-role="summary">从渠阳新苑出发，午后到潮白河边折返。</p>'+
+    '<ol data-component-role="timeline"><li><p>12:30 穿好护具出发</p></li><li><p>13:10 到达河边</p></li></ol>'+
+    '<ul data-component-role="checklist"><li><p>带了手套和热茶</p></li></ul>'+
+    '<details data-component-role="fold"><summary>路况补充</summary><p>桥下有薄冰，提前减速。</p></details>'+
+    "<p>回到家时，天色刚刚暗下来。</p>";
+  const html = fused.adapt(post, {});
+  for (const role of ["summary", "timeline", "checklist", "fold"]) {
+    assert.match(
+      html,
+      new RegExp(`data-component-role=["']${role}["']`),
+    );
+  }
+  assert.match(html, /12:30 穿好护具出发/);
+  assert.match(html, /带了手套和热茶/);
+  assert.match(html, /桥下有薄冰，提前减速/);
+  assert.match(html, /回到家时，天色刚刚暗下来/);
+  assert.match(source, /\[data-component-role='timeline'\]/);
+  assert.match(source, /\[data-component-role='checklist'\]/);
+});
+
 test("reapplying Sakura Fusion preserves existing rich modules", () => {
   const rich = fused.blankHtml({});
   const kept = fused.adapt(rich, {});
@@ -224,7 +248,12 @@ test("ends fused posts with the three-sakura divider", () => {
   assert.match(html, /color:var\(--fj-accent,var\(--pink,#a5534f\)\)/);
   assert.match(html, /<svg viewBox="0 0 120 26"/);
   assert.equal((html.match(/<path\b/g) || []).length, 15);
+  assert.equal((html.match(/<path\b[^>]*\bfill="var\(--fj-accent/g) || []).length, 15);
+  assert.equal((html.match(/<path\b[^>]*\bopacity="0\.72"/g) || []).length, 5);
+  assert.equal((html.match(/<path\b[^>]*\bopacity="0\.42"/g) || []).length, 5);
+  assert.doesNotMatch(html, /<g\b|currentColor/);
   assert.match(fused.pageCss(), /data-fused-role='end'].*sakura-divider/);
+  assert.doesNotMatch(fused.pageCss(), /currentColor/);
 });
 
 test("upgrades the legacy end mark without changing the post body", () => {
@@ -286,4 +315,55 @@ test("does not invent a placeholder title for an untitled post", () => {
   const html = fused.adapt("<p>只有正文，没有标题。</p>", {});
   assert.doesNotMatch(html, /未命名随记/);
   assert.doesNotMatch(html, /data-fused-role="title"/);
+});
+
+test("keeps overflow photos in one horizontally scrollable fused strip", () => {
+  const photos = Array.from(
+    { length: 9 },
+    (_, index) =>
+      `<img data-attachment-id="pic-${index + 1}" alt="photo ${index + 1}">`,
+  ).join("");
+  const html = fused.adapt(
+    "<h1>九张照片的骑行</h1><p>一路向北，照片都留在路上。</p>" + photos,
+    {},
+  );
+  assert.equal(
+    (html.match(/data-media-preset="polaroids"/g) || []).length,
+    1,
+  );
+  assert.ok(source.includes("[data-media-preset='polaroids']>*,"));
+  assert.ok(
+    source.includes("[data-media-preset='filmstrip']>*{flex:0 0 30%"),
+  );
+  for (let index = 1; index <= 9; index += 1) {
+    assert.equal(
+      (html.match(new RegExp(`data-attachment-id="pic-${index}"`, "g")) || [])
+        .length,
+      1,
+    );
+  }
+});
+
+test("keeps positioned quote, callout and SVG ornament variants in body order", () => {
+  const html = fused.adapt(
+    "<h1>冬日骑行</h1>" +
+      '<p class="lead" data-component-role="lead">出发时风很冷。</p>' +
+      "<p>第一段正文。</p>" +
+      '<blockquote data-component-role="quote" data-block-id="quote-1"><p>一路无语，手指脚趾开始抗议。</p></blockquote>' +
+      '<blockquote data-component-role="callout" data-block-id="callout-1"><p>每到此处必堵。</p></blockquote>' +
+      '<div data-component-role="ornament" data-ornament-variant="petals" data-block-id="orn-1"><div class="sp-svg-ornament" data-svg-ornament="petals"><svg viewBox="0 0 180 56"><path d="M1 1"></path></svg></div></div>' +
+      "<p>第二段正文。</p>",
+    {},
+  );
+  const first = html.indexOf("第一段正文");
+  const quote = html.indexOf("一路无语");
+  const callout = html.indexOf("每到此处必堵");
+  const ornament = html.indexOf('data-ornament-variant="petals"');
+  const second = html.indexOf("第二段正文");
+  assert.ok(
+    first < quote && quote < callout && callout < ornament && ornament < second,
+  );
+  assert.match(html, /data-fused-role="quote"/);
+  assert.match(html, /data-component-role="callout"/);
+  assert.match(html, /data-ornament-variant="petals"/);
 });

@@ -25,6 +25,15 @@ object YingLocalActionPlanner {
     ): YingLocalActionPlan? {
         val prompt = request.optString("prompt").trim()
         if (prompt.isBlank()) return null
+        // Editorial portfolio decisions and whole-post rewrites need the
+        // configured model to read the full snapshot. Prompt text such as
+        // "remove_page_format" is an instruction, not a local command.
+        if (
+            request.optBoolean("oneClickLayout", false) ||
+            request.optBoolean("fullPolish", false)
+        ) {
+            return null
+        }
         val now = runCatching {
             ZonedDateTime.parse(
                 context.optJSONObject("now")
@@ -181,7 +190,7 @@ object YingLocalActionPlanner {
             .trim()
         if (body.length < 40) return null
         val title = draftTitle(fenced ?: previous).ifBlank {
-            if ("Travel Recap" in previous) "青岚湖摩旅回顾" else ""
+            if ("Travel Recap" in previous) "潮白河摩旅回顾" else ""
         }
         return YingLocalActionPlan(
             tool = "stage_new_note",
@@ -464,7 +473,12 @@ object YingLocalActionPlanner {
         val available = snapshot.optJSONArray("availablePageTemplates")
             ?: return null
         if (
-            !Regex("""(?i)套用|应用|使用|换成|模板|template|apply|use""")
+            !Regex(
+                """(?i)套用|应用|使用|采用|选用|改用|换回|换成|""" +
+                    """安排|重排|重新排版|重新布局|模板|template|apply|use|""" +
+                    """用\s*(?:moto|coffee|roadbook|travel|long|daily|""" +
+                    """sakura|fused|摩旅|咖啡|樱日|叶片|路线|融合)""",
+            )
                 .containsMatchIn(prompt)
         ) return null
         val templateId = when {
@@ -478,6 +492,12 @@ object YingLocalActionPlanner {
             Regex(
                 """(?i)daily[\s-]*leaf|叶片日记|叶片模板""",
             ).containsMatchIn(prompt) -> "daily-leaf"
+            Regex(
+                """(?i)moto[\s-]*tour|摩旅手札|摩旅手记|摩旅模板""",
+            ).containsMatchIn(prompt) -> "moto-tour"
+            Regex(
+                """(?i)coffee[\s-]*notes?|咖啡手札|咖啡手记|咖啡模板""",
+            ).containsMatchIn(prompt) -> "coffee-notes"
             Regex(
                 """(?i)roadbook|路线手帐|路线手账|路书""",
             ).containsMatchIn(prompt) -> "roadbook"
@@ -505,10 +525,24 @@ object YingLocalActionPlanner {
         val colorMode = if (
             Regex("""(?i)dark|深色|暗色|夜间""").containsMatchIn(prompt)
         ) "dark" else "light"
+        val designIntent = when {
+            Regex("""(?i)更克制|克制一点|低调|安静|restrained|quieter""")
+                .containsMatchIn(prompt) -> "restrained"
+            Regex("""(?i)更紧凑|紧凑一点|缩短间距|compact|tighter""")
+                .containsMatchIn(prompt) -> "compact"
+            Regex("""(?i)照片优先|图片优先|photo[\s-]*first|photos first""")
+                .containsMatchIn(prompt) -> "photo-first"
+            Regex("""(?i)文字优先|正文优先|text[\s-]*first""")
+                .containsMatchIn(prompt) -> "text-first"
+            else -> ""
+        }
         val templateOperation = JSONObject()
             .put("op", "apply_page_template")
             .put("templateId", templateId)
             .put("colorMode", colorMode)
+        if (designIntent.isNotBlank()) {
+            templateOperation.put("designIntent", designIntent)
+        }
         return YingLocalActionPlan(
             tool = "stage_editor_plan",
             effect = YingToolEffect.NOTE_MUTATION,
@@ -823,8 +857,6 @@ object YingLocalActionPlanner {
         if (request.optString("page") != "editor") return null
         val snapshot = request.optJSONObject("editorSnapshot") ?: return null
         val intent = when {
-            Regex("""(?i)重做|换一版|重新排版|重新设计|redo|another version""")
-                .containsMatchIn(prompt) -> "redo"
             Regex("""(?i)更克制|克制一点|低调|安静|restrained|quieter""")
                 .containsMatchIn(prompt) -> "restrained"
             Regex("""(?i)更紧凑|紧凑一点|缩短间距|compact|tighter""")
@@ -833,6 +865,14 @@ object YingLocalActionPlanner {
                 .containsMatchIn(prompt) -> "photo-first"
             Regex("""(?i)文字优先|正文优先|text[\s-]*first""")
                 .containsMatchIn(prompt) -> "text-first"
+            Regex(
+                """(?i)重做|换一版|再来一版|重新(?:排版|布局|设计)|""" +
+                    """换(?:个|一个|一种|一套|种|套)?(?:模板|排版|布局|风格)|""" +
+                    """(?:修改|调整|优化)(?:一下)?(?:排版|布局|模板)|""" +
+                    """这版不满意|不喜欢(?:这版|这个排版)|""" +
+                    """redo|another version|relayout""",
+            )
+                .containsMatchIn(prompt) -> "redo"
             else -> return null
         }
         val available = buildSet {

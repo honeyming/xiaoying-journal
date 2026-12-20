@@ -303,6 +303,35 @@
       fullPageCss:String(daybook.css)
     });
   }
+  var motoTour=window.XiaoyingMotoTour;
+  var appPageStoryCss=[
+    '.app-moto-tour .mt-story,.app-coffee-notes .cn-story{display:flex;flex-direction:column;gap:var(--gap);}',
+    '.app-moto-tour .mt-story p,.app-coffee-notes .cn-story p{margin:0;font-size:var(--fs);line-height:var(--lh);}',
+    '.app-moto-tour .mt-story h3,.app-coffee-notes .cn-story h3{font-size:1.08em;line-height:1.35;margin:2px 0 0;}',
+    '.app-moto-tour .mt-story ul,.app-coffee-notes .cn-story ul{margin:0;padding-left:1.15em;font-size:var(--fs);line-height:var(--lh);}',
+    '.app-moto-tour .mt-story li,.app-coffee-notes .cn-story li{margin:0 0 3px;overflow-wrap:anywhere;}'
+  ].join("");
+  if(motoTour&&motoTour.html&&motoTour.css){
+    templates["moto-tour"]=Object.freeze({
+      id:"moto-tour",
+      label:"Moto Tour",
+      pageStyleId:"app-moto-tour",
+      pageTemplate:true,
+      html:String(motoTour.html),
+      fullPageCss:String(motoTour.css)+appPageStoryCss
+    });
+  }
+  var coffeeNotes=window.XiaoyingCoffeeNotes;
+  if(coffeeNotes&&coffeeNotes.html&&coffeeNotes.css){
+    templates["coffee-notes"]=Object.freeze({
+      id:"coffee-notes",
+      label:"Coffee Notes",
+      pageStyleId:"app-coffee-notes",
+      pageTemplate:true,
+      html:String(coffeeNotes.html),
+      fullPageCss:String(coffeeNotes.css)+appPageStoryCss
+    });
+  }
 
   window.XiaoyingAppPageTemplates=Object.freeze({
     templates:Object.freeze(templates)

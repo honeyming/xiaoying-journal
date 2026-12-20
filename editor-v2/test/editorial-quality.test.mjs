@@ -39,6 +39,22 @@ test("extracts and compares protected facts", () => {
   );
 });
 
+test("accepts correcting spaces between digits without inventing a number", () => {
+  const before = "整装完毕，接近 1 3 点时出发。";
+  const after = "整装完毕，接近 13 点时出发。";
+  assert.ok(extractProtectedFacts(before).includes("13"));
+  assert.deepEqual(addedProtectedFacts(before, after), []);
+  const report = evaluateTextRewrite(before, after);
+  assert.equal(
+    codes(report.gate.blockers).has("facts_added"),
+    false,
+  );
+  assert.equal(
+    codes(report.gate.blockers).has("facts_removed"),
+    false,
+  );
+});
+
 test("rewards a grounded rewrite that preserves facts and voice", () => {
   const item = REWRITE_CASES.find(
     (entry) => entry.id === "grounded-river-rewrite",
@@ -139,6 +155,17 @@ test("evaluates layout fidelity, density, media and restraint", () => {
   assert.equal(overloaded.gate.ready, false);
   assert.ok(codes(overloaded.gate.blockers).has("layout_overstructured"));
   assert.ok(codes(overloaded.issues).has("decorative_overload"));
+});
+
+test("ignores synthetic draft media-item ids when checking real attachments", () => {
+  const before =
+    '<figure data-media-item="draft-0"><img data-attachment-id="real-1" src="a.jpg"></figure>' +
+    '<figure data-media-item="draft-1"><img data-attachment-id="real-2" src="b.jpg"></figure>';
+  const after =
+    '<figure data-media-item="real-1"><img data-attachment-id="real-1" src="a.jpg"></figure>' +
+    '<figure data-media-item="real-2"><img data-attachment-id="real-2" src="b.jpg"></figure>';
+  const result = evaluateLayout(before, after);
+  assert.equal(codes(result.gate.blockers).has("media_missing"), false);
 });
 
 test("blocks loss of a page template unless removal was requested", () => {

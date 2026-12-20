@@ -79,12 +79,12 @@
       return (index?"L":"M")+" "+point[0].toFixed(1)+" "+point[1];
     }).join(" ");
     return '<svg viewBox="0 0 300 76" aria-hidden="true">'+
-      '<path d="'+path+'" fill="none" stroke="currentColor" '+
+      '<path d="'+path+'" fill="none" stroke="var(--accent,#e7a4b7)" '+
       'stroke-width="1.7" stroke-dasharray="5 4.5" opacity=".78"/>'+
       points.map(function(point,index){
         return '<circle cx="'+point[0].toFixed(1)+'" cy="'+point[1]+
           '" r="'+(index===0||index===points.length-1?"3.4":"2.6")+
-          '" fill="currentColor" opacity="'+
+          '" fill="var(--accent,#e7a4b7)" opacity="'+
           (index===0||index===points.length-1?"1":".7")+'"/>';
       }).join("")+"</svg>";
   }

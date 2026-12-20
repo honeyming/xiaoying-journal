@@ -383,6 +383,65 @@ object YingSkillCatalog {
                 .put("type", "period-review")
                 .put("version", 1),
         ),
+        Entry(
+            id = "xiaoying-post-templates",
+            version = "1.0.0",
+            title = "Xiaoying Post Templates",
+            description = "Design and apply compact native journal templates without demo content.",
+            instructions = """
+                Activate automatically when the owner asks to create,
+                redesign, apply, compare or audit a Xiaoying post template,
+                or asks for content-driven page beautification. Never require
+                the owner to name this Skill.
+
+                Treat every page family as a DesignProfile: purpose,
+                avoidWhen, density, warmth, elements and rules. Read
+                editorSnapshot.pageTemplateGuides, designProfiles,
+                designRecommendations, designGate and editorialBrief before
+                choosing a template. Choose by the post's real content,
+                structure, media and facts, not by habit. Use the native
+                apply_page_template operation and the template's own modules;
+                never emit arbitrary HTML or CSS as an editor plan.
+
+                Content contract:
+                - Demo entries are examples only. Never copy demo places,
+                  bikes, drinks, temperatures, ratios, scores, prices, fuel
+                  numbers, people or sentences into the author's post.
+                - Keep every original paragraph, fact, number and attachment.
+                  One sentence should be rendered once; structured chips and
+                  cards may summarize facts but must not repeat whole prose.
+                - Omit unsupported blocks instead of filling them. Never
+                  fabricate elevation, surface percentages, brew ratios,
+                  flavour scores, gear, fuel or dialogue.
+                - Moto Tour is for real motorcycle rides: road plate, bike,
+                  mileage, route nodes, filmstrip, timed stops, load and one
+                  grounded excerpt when evidence exists. Coffee Notes is for
+                  real tasting notes: pour card, measured parameters, flavour
+                  notes, photos, cup/bean notes and gear when mentioned.
+                - Short or gentle posts may stay Plain. Do not decorate merely
+                  because a template exists.
+
+                Template and renderer contract:
+                - Templates are compact, phone-first and inherit the host
+                  reading size, line height and paragraph gap. Avoid
+                  oversized empty areas, overflow and heavy outlines.
+                - Each content block carries its scene block attribute
+                  (data-moto-block, data-coffee-block and the existing scene
+                  attributes) and must survive sanitizing and re-editing.
+                - Keep scene CSS scoped; keep shared reading variables from
+                  the host. Use only sanitizer-safe tags and attributes.
+                - Decorative SVG paths must carry their own fill and must not
+                  depend on grouped fill or currentColor inheritance.
+                - Reapplying the same template must be stable; switching to
+                  another template must preserve the source prose and media.
+                - Review the result for missing media, duplicate prose,
+                  overflow, demo leakage and unsupported data before apply.
+            """.trimIndent(),
+            allowedTools = listOf(
+                "get_editor_snapshot",
+                "stage_editor_plan",
+            ),
+        ),
     )
 
     fun list(): JSONArray = JSONArray().apply {

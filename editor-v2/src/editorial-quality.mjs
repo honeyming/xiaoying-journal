@@ -20,6 +20,29 @@ const CLICHES = [
   "留下深刻印象",
   "治愈了我",
   "诗和远方",
+  "仿佛在诉说着",
+  "仿佛在诉说",
+  "那一刻",
+  "不禁让人感叹",
+  "不禁感叹",
+  "让人不禁",
+  "内心久久不能平静",
+  "仿佛时间静止",
+  "时间仿佛静止",
+  "大自然的鬼斧神工",
+  "宛如仙境",
+  "美不胜收",
+  "心旷神怡",
+  "岁月如歌",
+  "烟火气",
+  "小确幸",
+  "松弛感",
+  "总有一种",
+  "这不仅是一次",
+  "更是对生活的热爱",
+  "生活的美好",
+  "愿每一个",
+  "奔赴山海",
   "in today's fast-paced world",
   "it is worth noting",
   "delve into",
@@ -90,14 +113,17 @@ function quotedInterior(fact) {
 }
 
 export function extractProtectedFacts(text) {
-  const source = String(text ?? "");
+  const source = String(text ?? "")
+    .replace(/(\d)[ \t\u00a0]+(?=\d)/g, "$1");
   const matches = source.match(FACT_PATTERN) || [];
   return Array.from(new Set(matches.map((value) => value.trim())))
     .filter(Boolean);
 }
 
 function factPresent(fact, text) {
-  return String(text ?? "").includes(quotedInterior(fact));
+  return String(text ?? "")
+    .replace(/(\d)[ \t\u00a0]+(?=\d)/g, "$1")
+    .includes(quotedInterior(fact));
 }
 
 export function missingProtectedFacts(source, nextText) {
@@ -450,7 +476,7 @@ function extractAttachmentIds(html) {
     ids.add(match[1]);
   }
   for (const match of source.matchAll(/\bdata-media-item="([^"]+)"/g)) {
-    ids.add(match[1]);
+    if (!/^draft-\d+$/.test(match[1])) ids.add(match[1]);
   }
   for (const match of source.matchAll(/attachment:([A-Za-z0-9._:-]+)/g)) {
     ids.add(match[1]);

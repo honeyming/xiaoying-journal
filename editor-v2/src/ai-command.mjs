@@ -6,6 +6,7 @@ import {
 import {
   normalizeMindMap,
 } from "./mind-map.mjs";
+import { findSafeOrnament } from "./svg-accessories.mjs";
 
 const MAX_OPERATIONS = 24;
 const BLOCK_TYPES = new Set([
@@ -194,6 +195,7 @@ const ALLOWED_KEYS = {
     "component",
     "text",
     "items",
+    "variant",
     "sourceBlockIds",
   ]),
   replace_with_component: new Set([
@@ -202,6 +204,7 @@ const ALLOWED_KEYS = {
     "component",
     "text",
     "items",
+    "variant",
     "sourceBlockIds",
   ]),
   set_gallery_layout: new Set(["op", "blockId", "layout"]),
@@ -562,9 +565,18 @@ function normalizeComponentPayload(operation, allowEmptyText) {
     if (operation.text !== undefined || operation.items !== undefined) {
       return failure("Ornament does not accept text or items.");
     }
+    const variant = cleanText(operation.variant, 80);
+    if (variant && !findSafeOrnament(variant)) {
+      return failure(`${variant} is not an available ornament variant.`);
+    }
     return {
       ok: true,
-      value: { component, items: [], text: "" },
+      value: {
+        component,
+        items: [],
+        text: "",
+        ...(variant ? { variant } : {}),
+      },
     };
   }
 

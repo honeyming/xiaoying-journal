@@ -4433,6 +4433,15 @@
     .ying-editor-quick-actions{
       display:flex;gap:5px;overflow-x:auto;scrollbar-width:none
     }
+    .ying-editor-quick-actions.is-layout-options{
+      flex-wrap:wrap;overflow:visible
+    }
+    .ying-editor-quick-actions.is-layout-options button[aria-pressed="true"]{
+      border-color:var(--pink);background:var(--pink-field);color:var(--pink)
+    }
+    .ying-editor-quick-actions .layout-start{
+      border-color:var(--pink);background:var(--pink);color:var(--send-ink)
+    }
     .ying-editor-quick-actions[hidden],
     .ying-editor-tag-suggestions[hidden]{display:none}
     .ying-editor-quick-actions::-webkit-scrollbar,
@@ -6431,6 +6440,7 @@
     .note-canvas-title{
       min-width:0;display:flex;align-items:center;gap:7px
     }
+    .note-canvas-title>strong{display:none}
     .note-canvas-template-launch{
       min-height:32px;padding:0 10px;border:1px solid var(--line);
       border-radius:999px;background:var(--control-bg);color:var(--pink);
@@ -6658,13 +6668,16 @@
     }
     .post-studio-media-confirm:active{filter:brightness(.96)}
     .note-canvas.media-entry .note-canvas-head{
-      grid-template-columns:44px minmax(0,1fr);gap:8px
+      grid-template-columns:44px minmax(0,1fr) auto;gap:8px
     }
     .note-canvas.media-entry .note-canvas-icon:not(#noteCanvasClose),
     .note-canvas.media-entry .note-canvas-save,
-    .note-canvas.media-entry .note-canvas-apply,
+    .note-canvas.media-entry #noteCanvasApply,
     .note-canvas.media-entry .note-canvas-template-launch{
       display:none!important
+    }
+    .note-canvas.media-entry #noteCanvasSend{
+      display:block!important
     }
     .post-studio-sheet.is-media-only .post-studio-section,
     .post-studio-sheet.is-media-only .post-studio-sheet-toggle{
@@ -11417,6 +11430,8 @@
 <script src="journal-sakura-style.js"></script>
 <script src="journal-littleh-page-templates.js"></script>
 <script src="journal-sakura-daybook-data.js"></script>
+<script src="journal-moto-tour.js"></script>
+<script src="journal-coffee-notes.js"></script>
 <script src="journal-app-page-templates.js"></script>
 <script src="journal-fused-template.js"></script>
 <script src="journal-sakura-fusion-v2-data.js"></script>
@@ -11765,6 +11780,7 @@
   var editorV2AiTemplateUndo = null;
   var editorV2DesignReview = null;
   var noteCanvasState = null;
+  var noteCanvasDraftTimer = 0;
   var noteCanvasPolishTargetState = null;
   var unifiedPolishState = {
     open: false,
@@ -12157,6 +12173,12 @@
   var yingContextRequest = {};
   var yingEditorPolishTarget = "";
   var yingPendingExpressionStyle = "";
+  var yingPolishRetryPrompt = "";
+  var yingPolishRetryCount = 0;
+  var yingPolishRetryPending = false;
+  var yingEditorMoreActions = false;
+  var yingLayoutOptionState = null;
+  var yingPendingLayoutGuard = [];
   var yingMcpPanel = null;
   var yingSkillMarketplaceGithubItems = [];
   var yingSkillRepositoryCandidates = [];
@@ -17467,6 +17489,7 @@
     yingContextRequest=next;
     yingEditorPolishTarget="";
     yingPendingExpressionStyle="";
+    yingEditorMoreActions=false;
     closeYingSearch();
     $("yingOverlay").classList.toggle(
       "ying-over-editor",
@@ -17531,18 +17554,119 @@
       $("yingPrompt").focus();
     });
   }
+  function yingLayoutTemplateChoices(){
+    return [
+      ["auto","推荐"],
+      ["fused-journal","Fusion"],
+      ["sakura-fusion-v2","Fusion v2"],
+      ["long-journal","Long"],
+      ["travel-story","Travel"],
+      ["roadbook","Roadbook"],
+      ["moto-tour","Moto Tour"],
+      ["coffee-notes","Coffee Notes"]
+    ];
+  }
+  function yingNormalizeLayoutOptions(value){
+    var source=value&&typeof value==="object"?value:{};
+    var template=String(source.template||"auto");
+    if(!yingLayoutTemplateChoices().some(function(item){
+      return item[0]===template;
+    })){
+      template="auto";
+    }
+    return {
+      template:template,
+      summary:source.summary!==false,
+      outline:(template==="roadbook"||template==="moto-tour"||
+        template==="coffee-notes")
+        ?false
+        :source.outline!==false,
+      quote:source.quote!==false,
+      polish:source.polish!==false,
+      autoApply:source.autoApply===true
+    };
+  }
+  function yingLayoutRequestInstruction(value){
+    var options=yingNormalizeLayoutOptions(value);
+    var label="";
+    yingLayoutTemplateChoices().some(function(item){
+      if(item[0]!==options.template)return false;
+      label=item[1];
+      return true;
+    });
+    return (options.autoApply
+        ?"本次使用“一键智能排版”设置。"
+        :"本次使用“自选排版”设置。")+
+      (options.template==="auto"
+        ?"模板：不预先固定。请结合全文、媒体、结构、主题，以及 editorSnapshot.templateSkills、designProfiles、designRecommendations、designGate、designPreferences 中学到的接受/拒绝偏好，从 availablePageTemplates 全部模板中自主选择最合适的一个；先读 templateSkills[].when.use/avoid、grammar.order、grammar.mixableModules、elements 和 polish，再按该模板的原生模块重组内容。只有 grammar.freeMix=true 的 fused-journal 可以自由混排通用模块；其它模板必须遵守各自 grammar 与原生模块，不得硬塞通用目录或小标题。内容适配优先，偏离偏好的选择要说明理由。"
+        :"模板：用户已明确选择 "+options.template+"（"+label+
+          "）；必须返回该 templateId 的 apply_page_template，不得替换成其它模板或 Plain。")+
+      "模块选择：摘要"+(options.summary?"开启":"关闭")+
+      "；目录与小标题"+(options.outline?"开启":"关闭")+
+      "；引用"+(options.quote?"开启":"关闭")+
+      "；智能润色"+(options.polish?"开启":"关闭")+"。"+
+      (options.autoApply
+        ?"摘要、目录标题、引用均已开放，但只在所选模板原生支持时生成对应操作；不支持时使用模板自己的等价模块或直接省略，不得把通用模块塞进日志/正文。"
+        :"只为开启的模块生成操作；关闭的模块，以及 contents、对应 heading、对应 quote 操作都不要出现。")+
+      (["roadbook","moto-tour","coffee-notes"].indexOf(options.template)>=0
+        ?"Roadbook、Moto Tour、Coffee Notes 使用各自原生场景模块，不生成通用目录、小标题或 split_paragraph。"
+        :"")+
+      "正文语义、全部段落、顺序、事实、数字与媒体必须完整保留。"+
+      (options.summary
+        ?"摘要：若 editorSnapshot.finishGuidance.allowSummary===true，必须插入 insert_component summary（1–2 句，只基于正文，不重复原句）；若 hasSummary 已为 true 则保留现有摘要，不要重复添加。"
+        :"摘要关闭：不要生成 summary 操作。")+
+      (options.outline
+        ?"目录与小标题：若 allowContents===true，必须插入 insert_component contents；若 allowNewHeadings===true，必须补 2–3 个自然 H2 小标题，并让目录项绑定真实标题。所选模板原生不支持通用目录/小标题时，改用该模板自己的章节结构；作者同时要求美化润色和小标题/目录且没有指定模板时，优先选择支持这些结构的模板，避免选 Roadbook、Daily Leaf、Sakura Daybook。"
+        :"目录与小标题关闭：不要生成 contents、insert_heading 或带 heading 的 split_paragraph。")+
+      (options.quote
+        ?"引用：只要正文有一句 10–45 字的完整原句能代表画面、情绪或转折，必须插入至少 1 条（最多 2 条）quote；text 必须逐字摘录，不拼改。"
+        :"引用关闭：不要生成 quote 操作。")+
+      (options.polish
+        ?"全文润色：必须为每个可润色 paragraph、heading、blockquote 返回从首字到末字的完整 replace_text，每个正文段落都要有实际措辞提升，不能只改标点、空格、首字大小写或个别错字，也不能只返回模板/标题/摘要操作。"
+        :"本次关闭润色：正文逐字保持原样，不返回任何 replace_text。")+
+      "作者在本轮消息中明确补充的见闻、动作、对象或画面（例如飞机、家狗、公鸡、麻雀、冰凌等）属于已授权素材，必须自然写进对应段落，不能因为原稿没有就删掉；作者没有提供且原文也没有的具体对象、事件、数据仍不得凭空添加。"+
+      "内容驱动编排（重要）：先读 editorSnapshot.editorialBrief——它是手机本地从正文提取的内容分析（候选引用 candidateQuotes、时间线 candidateTimeline、路线句 candidateRouteClauses、装备/清单 candidateChecklist、提醒 candidateTips、建议模块 suggestedModules、必做模块 requiredModules、已有模块 existingModules、润色重点 polishFocus、要避免的 avoid）。不要只做模板+摘要+标题：requiredModules 中的模块必须优先实现；已有模块不要重复插入，保留并只优化；quote 优先从 candidateQuotes 选一条逐字原句；timeline/route/checklist 用本地候选证据生成，不得凭空编数据。润色时优先处理 polishFocus 标出的冗长段、套话和重复填充，不删事实。通读全文后做一次元素提取：时间/行程→timeline（3–8 项，每项含时间和事件）；地点顺序→route（5–8 个关键地点：起点、途经重点、折返点、终点，不逐村罗列）；装备/待办/步骤→checklist 或 steps；原句→quote；路况/提醒/经验→tip 或 warning；补充说明→callout 或 fold；对比/预算→before-after 或 budget。若正文有至少两类证据（长帖、游记、骑行等通常满足），必须产出 2–4 个不同的 insert_component 内容模块，放在对应段落之后并带 sourceBlockIds；同一类不连续，不虚构事实。\n"+
+      "装饰：只有 targetSkill.grammar.freeMix===true（目前为 fused-journal）才允许用 insert_component {component:\"ornament\",variant:\"<id>\"} 添加 1–2 个通用点缀，variant 从 editorSnapshot.availableOrnaments 选择。其它模板只能使用 templateSkills[].nativeDecor 中声明的原生装饰/分隔线，不得额外注入通用 SVG、图表、节气章或标题牌。装饰只点睛，不能替代引用、列表、时间线或路线。"+
+      "如果所选模板不支持通用组件，优先 fused-journal 自由画布，不要退化成只有模板+标题。";
+  }
+  function yingPromptRequestsAutoRelayout(value){
+    var text=String(value||"").trim();
+    if(!text)return false;
+    return /(?:换|改|切换|另选)[^。！？\n]{0,10}(?:模板|排版|布局|风格|一版)|(?:修改|调整|优化|重新|再)[^。！？\n]{0,8}(?:排版|布局|设计|模板)|重做|换一版|再来一版|更克制|克制一点|更紧凑|紧凑一点|照片优先|图片优先|文字优先|正文优先|(?:这版|这个排版|当前排版)[^。！？\n]{0,6}(?:不满意|不喜欢|不行)/i
+      .test(text);
+  }
+  function yingPromptRejectsCurrentLayout(value){
+    var text=String(value||"").trim();
+    return /(?:换|切换|另选)[^。！？\n]{0,10}(?:模板|排版|布局|一版)|重做|换一版|再来一版|(?:这版|这个排版|当前排版)[^。！？\n]{0,6}(?:不满意|不喜欢|不行)/i
+      .test(text);
+  }
+  function yingPromptRequestsEditorialBeautify(value){
+    var text=String(value||"").trim();
+    if(!text)return false;
+    if(
+      /(?:只|仅|仅仅).{0,8}(?:润色|改文字|改写|文字)|(?:不要|别|不改|保持|维持).{0,10}(?:结构|模板|排版|摘要|小标题|目录|标题|段落|格式)|only\s+(?:polish|rewrite|text)|text\s+only|no\s+(?:layout|template|structure)/i
+        .test(text)
+    ){
+      return false;
+    }
+    return /(?:美化|美化润色|润色美化|排版美化|美化排版|布局美化|全文美化|整体美化|一键美化|漂亮点|更好看|更吸引人|beautify|make\s+(?:it|this|the\s+post)\s+(?:beautiful|attractive|pretty))/i
+      .test(text);
+  }
   function renderYingEditorQuickActions(enabled,selection){
     var host=$("yingEditorQuickActions");
     var tags=$("yingEditorTagSuggestions");
     if(!host)return;
     host.hidden=!enabled;
     host.scrollLeft=0;
+    host.classList.remove("is-layout-options");
     if(tags){
       tags.hidden=true;
       tags.innerHTML="";
     }
     if(!enabled){
       yingEditorPolishTarget="";
+      yingEditorMoreActions=false;
+      yingLayoutOptionState=null;
       host.innerHTML="";
       return;
     }
@@ -17550,6 +17674,7 @@
     if(yingEditorPolishTarget==="selection"&&!hasSelection){
       yingEditorPolishTarget="";
     }
+    if(hasSelection)yingEditorMoreActions=false;
     var polishStyles=window.XiaoyingWritingStyles&&
       typeof window.XiaoyingWritingStyles.list==="function"
       ?window.XiaoyingWritingStyles.list()
@@ -17566,6 +17691,62 @@
         }).join("");
       return;
     }
+    if(yingLayoutOptionState&&!hasSelection){
+      var layoutTemplates=yingLayoutTemplateChoices();
+      var normalizedLayoutOptions=yingNormalizeLayoutOptions(
+        yingLayoutOptionState
+      );
+      var layoutModules=[
+        ["summary","摘要"],
+        ["outline","目录标题"],
+        ["quote","引用"],
+        ["polish","智能润色"]
+      ].filter(function(item){
+        return ["roadbook","moto-tour","coffee-notes"].indexOf(
+          normalizedLayoutOptions.template
+        )<0||
+          item[0]!=="outline";
+      });
+      host.classList.add("is-layout-options");
+      host.innerHTML=
+        '<button type="button" data-ying-editor-action="layout-cancel" '+
+        'aria-label="Back to Ying actions">‹</button>'+
+        '<button type="button" class="layout-start" '+
+        'data-ying-editor-action="layout-start">开始排版</button>'+
+        layoutTemplates.map(function(item){
+          return '<button type="button" data-ying-editor-action="layout-option-template" '+
+            'data-ying-polish-style="'+escapeHtml(item[0])+'" '+
+            'aria-pressed="'+(yingLayoutOptionState.template===item[0]?"true":"false")+
+            '">'+escapeHtml(item[1])+"</button>";
+        }).join("")+
+        layoutModules.map(function(item){
+          return '<button type="button" data-ying-editor-action="layout-option-toggle" '+
+            'data-ying-polish-style="'+escapeHtml(item[0])+'" '+
+            'aria-pressed="'+(normalizedLayoutOptions[item[0]]===true?"true":"false")+
+            '">'+escapeHtml(item[1])+(normalizedLayoutOptions[item[0]]===true?" ✓":"")+
+            "</button>";
+        }).join("");
+      return;
+    }
+    var primaryActions=[
+      ["finish-post","一键排版","通读全文后自动决定模板、元素组合、摘要目录、引用与是否润色"],
+      ["layout-options","自选排版","选择模板、模块与是否润色"],
+      ["polish-post","全文润色","可选自然、温柔、俏皮、克制等七种风格"],
+      ["proofread","校对","检查错别字、标点、数字、时间和称呼"],
+      ["more-editor-actions",yingEditorMoreActions?"收起":"更多","摘要、目录、标题、媒体、多版本等工具"]
+    ];
+    var moreActions=[
+      ["summary","摘要总结","生成一句话、三行、要点、分享文案和今日一句"],
+      ["outline","目录标题","拆分长段、补 H2/H3 小标题并生成目录"],
+      ["title","标题"],
+      ["flow","理顺逻辑"],
+      ["organize-media","编排媒体"],
+      ["extract-elements","提取元素"],
+      ["versions","多版本"],
+      ["smart-page","仅换模板"],
+      ["tags","标签"],
+      ["metadata","信息"]
+    ];
     var actions=hasSelection
       ?[
         ["polish","润色","保留原意和语气，让文字更有画面感"],
@@ -17574,27 +17755,8 @@
         ["rewrite","改写","理顺逻辑和节奏"],
         ["translate","翻译","中英互译并保留数字与名称"]
       ]
-      :[
-        ["finish-post","一键排版","自动选择 Sakura Fusion、摘要、目录、小标题、引用与模板美化"],
-        ["summary","摘要总结","生成一句话、三行、要点、分享文案和今日一句"],
-        ["outline","目录标题","拆分长段、补 H2/H3 小标题并生成目录"],
-        ["polish-post","全文润色","可选自然、温柔、俏皮、克制等七种风格"],
-        ["proofread","校对","检查错别字、标点、数字、时间和称呼"],
-        ["tags","标签"],
-        ["metadata","信息"],
-        ["title","标题"],
-        ["flow","理顺逻辑"],
-        ["organize-media","编排媒体"],
-        ["extract-elements","提取元素"],
-        ["versions","多版本"],
-        ["smart-page","仅换模板"]
-      ];
-    var templateActions=hasSelection
-      ?[]
-      :editorV2AiAvailablePageTemplates().map(function(id){
-        return [id,postStudioTemplateLabel({id:id})[0]];
-      });
-    host.innerHTML=actions.concat(templateActions).map(function(action){
+      :primaryActions.concat(yingEditorMoreActions?moreActions:[]);
+    host.innerHTML=actions.map(function(action){
       return '<button type="button" data-ying-editor-action="'+
         escapeHtml(action[0])+'"'+
         (action[2]?' title="'+escapeHtml(action[2])+'"':"")+'>'+
@@ -17603,7 +17765,7 @@
   }
   function yingEditorCommand(action,selection,guidance){
     if(action==="polish"){
-      return "润色选中的文字。保留意思、事实和个人语气，允许少量俏皮、画面感和自然的余韵，不要堆辞藻。必须产生实际字句变化，不要用“在这个快节奏的时代/不禁让人/值得一提”等套话，多写有根据的动作、感官和具体细节。";
+      return "润色选中的文字。保留意思、事实、对象和个人语气，允许少量俏皮、准确新鲜的比喻/拟人/通感、光影声音、画面感和自然的余韵，可以充实表达层但不要引入原文没有的飞机、车辆、人物、地点或事件，不要堆辞藻。必须产生实际字句变化，不要用“在这个快节奏的时代/不禁让人/值得一提”等套话，多写有根据的动作、感官和具体细节。";
     }
     if(action==="shorten"){
       return "Shorten the selected text. Preserve names, dates, numbers and meaning.";
@@ -17612,7 +17774,7 @@
       return "Expand the selected text with useful detail. Do not invent facts.";
     }
     if(action==="rewrite"){
-      return "改写选中的文字，让逻辑更清楚、节奏更顺，同时保留意思、事实和原有的个人声音；可有少量自然的幽默和画面感。必须产生实际句段变化，避免套话、空泛形容词和重复句。";
+      return "改写选中的文字，让逻辑更清楚、节奏更顺，同时保留意思、事实、对象和原有的个人声音；可用有根据的比喻、拟人、通感、光影声音、自然的幽默和画面感充实表达层，但不得新增原文没有的具体对象或经历。必须产生实际句段变化，避免套话、空泛形容词和重复句。";
     }
     if(action==="translate"){
       return "Translate the selected text. Translate Chinese to English and other languages to Chinese. Preserve names, dates and numbers.";
@@ -17668,33 +17830,44 @@
     if(action==="finish-post"){
       return "Finish post。作为 Ying Editorial Director 与 Layout Director，为当前帖子返回一个可审阅的完整计划。"+
         "先读 editorSnapshot.finishGuidance、designRecommendations、designGate、pageTemplateGuides；所有操作都必须用规范键 op。"+
-        "不得改写、缩写或替换正文段落，保留原文、引用、列表、媒体、日期、数字、事实以及已有的摘要/目录/小标题。"+
-        "唯一允许优化的既有文字是 H1 标题：原标题空泛或缺失时，可在不改事实和作者语气的前提下用 replace_text 修改 H1（allowFactChanges=false），没有标题则用 insert_title；原标题已经贴切就保留。"+
+        "先完整阅读全文再决定编辑力度。正文有两条合法路径：A 只在作者明确要求只排版、不改文字时，逐字保留所有正文、引用、列表、媒体、日期、数字、事实以及已有摘要/目录/小标题；B 当作者要求美化润色、全文润色、排版美化、一键美化，或原文确有啰嗦、病句、重复、衔接生硬、内容偏干时，必须进行全文润色，为 editorSnapshot.blocks 中每一个可润色的 paragraph、heading、blockquote 分别返回一条 replace_text {blockId,text}，text 是该块首字到末字的完整结果；每段必须有实际措辞提升，不能只改标点、空格、首字大小写或个别错字，也不能只返回模板/标题/摘要操作；不得只润色部分段落，不得遗漏、重复、合并、拆分、清空、缩写或删除任何块，不使用 find/from/to 局部补丁，不返回 replace_text 以外的正文改写操作。润色保留作者声音、原意、事实、人物、地点、时间、数字、单位、引用原话与媒体；允许增加有根据的比喻、拟人、通感、光影、声音、质感、空间层次与余韵，把一句概括写成有画面而不过度堆砌的文字，也可有克制俏皮或哲思；不得新增原文和作者本轮补充都没有的具体对象、航班、车辆、人物、动物、建筑、经历、事件或模板水词；作者本轮消息中明确给出的见闻、动作、对象或画面（例如飞机、家狗、公鸡、麻雀、冰凌等）属于已授权素材，必须自然融入对应段落，不能因为原稿没写就删掉。"+
+        "H1 标题可单独优化：原标题空泛或缺失时，可在不改事实和作者语气的前提下用 replace_text 修改 H1（allowFactChanges=false），没有标题则用 insert_title；原标题已经贴切就保留。"+
         "operations 建议按以下顺序返回：title 操作（如有）→ summary → contents → split_paragraph / insert_heading → 必要的证据模块与媒体布局 → apply_page_template 或 Plain。"+
         "若第一段正文就属于第一个章节，首个小标题也锚定标题块；同一锚点会按计划顺序排在摘要/目录之后，后续章节标题则锚定其前一段已有块。"+
         "每个小标题必须插在它概括的第一段正文之前，绝不能放在该段之后；afterBlockId 必须是上一节最后一段，不是本节第一段。"+
         "分界不确定时宁可少加一个小标题，也不要错位；长帖通常 2–3 个自然章节最稳妥。"+
         "结构按 finishGuidance 自适应："+
-        "allowSummary=true 时才在标题后插入 insert_component summary（1–2 句，只基于正文，不重复原句）；否则跳过。"+
-        "allowContents=true 时才加 insert_component contents，items 取 2–8 个真实章节名；"+
-        "allowNewHeadings=true 时再用 insert_heading level=2 在自然分段前的已有块后补 2–3 个短小标题；"+
+        "allowSummary=true 时必须在标题后插入 insert_component summary（1–2 句，只基于正文，不重复原句）；hasSummary=true 时保留现有摘要，不要重复添加。"+
+        "allowContents=true 时必须加 insert_component contents，items 取 2–8 个真实章节名；"+
+        "allowNewHeadings=true 时必须用 insert_heading level=2 在自然分段前的已有块后补 2–3 个短小标题；"+
         "只有在长段确实拥挤且没有内联格式时，才可用 split_paragraph 按原文拆分并填入自然小标题；"+
         "如果已有不少于两个小标题，就只从现有小标题提炼目录，不再重复加标题。"+
         "添加目录时必须有至少两个小标题；gentle/minimal 时不要硬加目录或小标题，preserve-existing 时保留现状。"+
-        "除 summary/contents/heading 外，只有在正文有明确证据时最多再添加 1–3 个轻量证据模块，可选用 insert_component 的 lead、quote、highlight、tip、steps、callout、closing；每个都必须带 sourceBlockIds 指向真实正文块，text/items 只能提炼自这些来源块，不得增补来源里没有的事实。"+
+        "除 summary/contents/heading 外，只有在正文有明确证据时才添加轻量证据模块，可选用 insert_component 的 lead、quote、highlight、tip、steps、callout、warning、closing、timeline、route、dialogue、checklist、budget、before-after、fold、word-card、ornament、media-slot；每个内容模块都必须带 sourceBlockIds 指向真实正文块，text/items 只能提炼自这些来源块，不得增补来源里没有的事实。"+
+        "若选择 fused-journal，可把它当作灵活组合画布：根据内容自由混排任意这些语义组件、媒体、留白与少量装饰，不必局限于固定章节模板；组合数量由内容证据决定，不做机械凑数，但要控制手机端密度，同一类模块不连续堆叠，装饰最多 1–2 个，优先让标题、正文、时间线、路线、引用与照片轮流承担节奏。"+
         "quote 只能从所引用的正文块中逐字选取一句最有分寸的原句，不添字、不改写、不把不同位置的句子拼成假引语；其他模块也要尽量保留作者原话和具体细节。"+
         "照片或视频：只有存在 mediaGallery 且当前布局不适合内容时才用 set_gallery_layout 选择 single、duo、grid、polaroid 或 filmstrip；只有正文明确提到某张照片/某段画面位置时才用 move_block 调整到相关段落后，绝不删除媒体或凭空补图。"+
         "Plain 路径：当 finishGuidance 为 gentle/minimal，或模板会明显过度装饰这篇内容时，不套页面模板；若当前已有页面模板，用 remove_page_format 回到 Plain，若本来就是 Plain 则不添加模板操作。Plain 路径不要再加 apply_page_template。"+
-        "模板路径：需要页面设计时，从 availablePageTemplates 选一个最适合的模板，追加 apply_page_template，默认 colorMode=light；designGate 要求模型选择时比较前两名并说明取舍。"+
-        "一键 Ying 排版默认选择 fused-journal（Sakura Fusion）；长篇多阶段且需要更丰富区块时可选 sakura-fusion-v2。两者都能承载标题、摘要/导语、Contents、H2/H3、原句引用和首字下沉；只有用户明确点名其它模板时，才改用对应模板的原生模块，不能插入该模板不支持的通用目录或小标题再指望适配器保留。"+
+        "模板路径：需要页面设计时，从 availablePageTemplates 选一个最适合的模板，追加 apply_page_template，默认 colorMode=light；designGate 要求模型选择时比较前两名并说明取舍。作者同时要求美化润色与小标题/目录且没有指定模板时，优先选支持通用章节结构的 Fusion、Fusion v2、Long journal 或 Travel story，避免 Roadbook、Daily Leaf、Sakura Daybook、Moto Tour、Coffee Notes 把通用标题结构过滤掉。"+
+        "一键 Ying 排版不固定任何模板。先通读 availablePageTemplates、templateSkills、pageTemplateGuides、designProfiles、designRecommendations、designGate、designPreferences、designPreferredIntent、designPreferredMediaLayouts 和 editorialBrief：逐个检查 templateSkills[].when.use/avoid、grammar.order、grammar.mixableModules、grammar.freeMix、elements、mobile、intents 和 polish，把内容长度、叙事结构、时间线、路线/数据密度、照片视频、情绪语气与用户接受/拒绝过的模板、模块、媒体布局和意图偏好一起权衡；editorialBrief.suggestedModules[].preferenceBias 为负的模块不要反复硬塞，首选 designPreferredMediaLayouts 中被证据支持的布局，再从全部已学模板中选最贴合这篇帖子的一个；不要机械默认 fused-journal 或 sakura-fusion-v2，也不要因为以前常用就忽略内容差异。"+
+        "Sakura Fusion 是唯一自由组合画布，承接时间线、清单、引用、图注、照片组等混合内容；Sakura Fusion v2 必须按 31-block 原生语汇选择真实章节；Long journal 用对话、回顾、反思、折叠补充；Travel story 把路线、停留、照片和叙事串起来；Daily Leaf 用一天中的几个时刻、今日词卡、当时/后来；Roadbook 优先原生路线、时间地点日志、路况提醒、装备清单和小票；Sakura Daybook 用生活切片、对话、清单、花费和旁注；Moto Tour 用路牌、车辆、里程、路线、停靠、装备和骑行照片；Coffee Notes 用冲煮、参数、风味、杯记、豆子和器具。先读内容，再选模板，再决定原生模块；不得只套壳或把通用模块硬塞进专用模板。"+
+        "通用摘要、Contents、H2/H3、引用与首字下沉只在所选模板原生支持时使用；Roadbook、Daily Leaf、Sakura Daybook、Moto Tour、Coffee Notes 不能硬塞通用目录或小标题。无论选哪个模板，都必须完整保留原文、段落、媒体与事实，不得截短或重排成摘要。"+
         "如果正文中有一句最能代表当时画面、情绪或转折的原句，优先插入一条 quote（最多 1–2 条），text 必须逐字摘录原文，不得润色或拼接；没有合适原句时才省略。"+
         "首字下沉：优先用所选模板自带的首字下沉样式（如 Sakura Fusion 的正文首字），不要为了首字效果改写原文首字；不要额外编造模板不支持的模块。"+
+        "内容驱动编排（硬要求）：先读 editorSnapshot.editorialBrief（本地内容分析：candidateQuotes、candidateTimeline、candidateRouteClauses、candidateChecklist、candidateTips、suggestedModules、requiredModules、existingModules、polishFocus、avoid）。不要只返回模板+摘要+标题；requiredModules 必须优先实现，已有模块不要重复插入，quote 优先从 candidateQuotes 逐字选取，润色时优先处理 polishFocus 标出的冗长段、套话和重复填充但不删事实。通读全文后至少做一次元素提取——时间/行程→timeline（3–8 项，每项含时间和事件）；地点顺序→route（5–8 个关键地点：起点、途经重点、折返点、终点，不逐村罗列，最多 10 项）；装备/待办/步骤→checklist 或 steps；最有余味的原句→quote（text 逐字摘自正文，10–45 字）；路况/提醒/经验→tip 或 warning；补充说明→callout 或 fold；对比/预算→before-after 或 budget。若正文有至少两类证据（长帖、游记、骑行通常满足），必须产出 2–4 个不同的 insert_component 内容模块，放在对应段落之后并带 sourceBlockIds，同一类不连续，不虚构事实。"+
+        "装饰（svg/css 资产）：只有所选模板 templateSkills[].grammar.freeMix===true（目前为 fused-journal）才可用 insert_component {afterBlockId,component:\"ornament\",variant:\"<id>\"} 添加 1–2 个通用点缀，variant 从 editorSnapshot.availableOrnaments 选择。其它模板必须使用自己的 nativeDecor/原生装饰块，不得额外注入通用 ornament、固定数据图表、节气章或标题牌。装饰不能替代引用、列表、时间线或路线。"+
+        "如果所选模板不支持这些自由组件，优先 fused-journal 自由画布；不要退化成只有模板+标题。"+
         "如果完成上述评估后确实不应做任何改动（例如 minimal 短帖已经适合 Plain），必须返回且只返回一个 {op:\"no_change\",reason:\"…\"}，不要返回空 operations。"+
         "计划 summary 要说明标题是否优化、所选模板或 Plain、添加或跳过了哪些结构/证据模块/媒体调整。返回一个可审阅的编辑计划。";
     }
     if(action==="polish-post"){
       return "全文改写并润色这篇文章（rewrite the whole post）。请保留原意、事实、地名、人物、时间、数字、引用和全部媒体，只改善措辞、节奏、过渡和冗余；必须产生实际句段变化，不要返回原句占位。"+
-        "允许加入少量克制的俏皮幽默、漂亮的画面感和一两处有根据的哲思或余韵，让文章更丰满，但不要煽情、堆辞藻或编造事实。"+
+        "允许加入克制的俏皮幽默、准确新鲜的比喻与拟人、通感、光影、声音、山色云烟等画面感，以及一两处有根据的哲思或余韵，让文章更丰满；可以充实表达层，但不得新增原文和作者本轮补充都没有的飞机、车辆、人物、地点、事件、经历或数据；作者本轮明确给出的见闻、动作、对象或画面必须视为已授权素材自然融入，不要煽情、堆辞藻或为了漂亮而编造。"+
+        "默认要有文采但不端着，有小幽默但不贫嘴，引人入胜但不写成广告：优先用具体的动作、反差和细节制造画面与轻笑，一段里最多一个新比喻和一两处喜感；语气根据原帖情绪调节，悲伤严肃题材不强行搞笑；核心是让读者愿意顺着读下去，而不是展示词库。"+
+        "整体必须贴着作者原本的说话方式：直白、口语、像当事人讲给朋友听，不要突然文绉绉。少用书面抒情词、古风词、四字成语和工整长句，三五个段落有一两处新鲜表达即可，其余保留日常说法和本人的停顿；改完朗读一遍，若不像是作者本人写的，就收回到更自然的口语。"+
+        "去 AI 味是硬约束：保留作者原本的口语、地方词、短句、停顿、句长不均和轻微毛边；不要总分总、首先其次最后、三连排比、整齐对仗或每段都要升华；不要把“仿佛/似乎/宛如/那一刻/不禁/让人/岁月/时光/治愈/烟火气/小确幸/松弛感”当装饰高频使用；每段最多一处新鲜意象，其余用朴素具体的动作、物件和声音；情绪让动作与环境承担，不替作者总结人生道理；读起来要像本人随手写下，而不是模型交作业。允许有必要的粗糙，但不要病句、重复和错别字。"+
+        "默认编辑人格：对于日常、骑行、旅行和见闻类且情绪允许的帖子，把文字写成一位会观察、会讲故事的同行者所写：开头从真实的小场面或反差切入，句长有变化，文采来自准确的动作、环境与新鲜但不堆砌的意象；喜感来自小荒诞、反差、轻描淡写、自嘲或恰到好处的转折，一小段里最多一两处，让读者会心一笑即可，不要硬抖机灵、网络烂梗或每段都写金句。遇到病痛、亲人、冲突、悲伤、严肃或私密内容时完全收起玩笑，只保留温度、克制和体面。以上是通用编辑方法，不是要求复刻某篇示例的内容或句式。"+
+        "作者本人的说话方式优先于文采：以原帖的口头语、直白程度和叙述习惯为底稿，改完必须仍像作者本人会说的话，不能突然变成散文家、导游文案或公众号写手。不要文绉绉，不堆四字词、古风词和抒情形容词；优先用日常动词、具体物件和短短一句真实反应。三五个段落里有一两处点睛就够，其余保持顺口、朴素、自然。读起来像作者骑车回来跟朋友讲这一路，而不是一篇朗诵稿。"+
         "避免“在这个快节奏的时代/不禁让人/值得一提/流连忘返”等套话和重复填充，句子长短要有变化，多写具体动作、感官和环境细节。"+
         "可以参考随记中相似帖子的语气和素材线索，但不能把别的帖子的事实搬进来。"+
         "润色后把文章落到紧凑、不浮夸的 Hermes/Codex 风格页面：标题、导读、必要的引用/时间线/照片位置和收尾，只有内容有证据时才加元素。返回可审阅的编辑计划。";
@@ -17769,8 +17942,10 @@
         "long-journal for reflective narrative; travel-story for journey storytelling; "+
         "roadbook for a practical ride or route log with stops, distance, gear or conditions; "+
         "daily-leaf for a soft single-day diary with a few moments and one photo; "+
-        "and sakura-daybook for everyday life mixes such as food, cafés, walks, shopping and small gatherings. "+
-        "Use availablePageTemplates, pageTemplateGuides and designRecommendations together; never substitute fused-journal for an explicitly requested newer template. "+
+        "sakura-daybook for everyday life mixes such as food, cafés, walks, shopping and small gatherings; "+
+        "moto-tour for motorcycle trips centred on bike setup, road numbers, mileage, stops and fuel; "+
+        "and coffee-notes for tasting notes with brew method, parameters, flavour, cups and beans. "+
+        "Use availablePageTemplates, templateSkills, pageTemplateGuides and designRecommendations together. Read each TemplateSkill's when.use/avoid, grammar.order, native elements, mixableModules and mobile limits first; use the chosen template's native modules instead of forcing generic headings or cards; never substitute fused-journal for an explicitly requested newer template. "+
         "Use the compact Hermes/Codex page direction: tight spacing, restrained but attractive decoration, and no oversized empty areas. "+
         "Keep hierarchy clear, paragraphs scannable and decoration restrained for the post length. "+
         "Add only one to three evidence-based elements that improve this article, such as a lead, quote, timeline, route, or closing; "+
@@ -17809,6 +17984,12 @@
     }
     if(action==="sakura-daybook"){
       return "内容写好了。请把当前帖子自动套用 Sakura Daybook 浅色模板：紧凑标题、轻量状态、短段落、两到四段生活切片、两三张小照片、旁注、真实对话、轻清单、小花费、折叠补充与短收尾，底部保留居中的三樱花。只使用正文、媒体和真实数据中已有的内容，删除不合适或空白的模块，不要使用示例文章，返回可审阅的 apply_page_template 计划。";
+    }
+    if(action==="moto-tour"){
+      return "内容写好了。请把当前帖子套用 Moto Tour 摩旅手记模板：路牌刊头、车辆卡、里程油耗条、路线节点、骑行胶片、停靠时间轴、加油续航、装载清单、沿途摘录、折叠补充与底部居中的三樱花。只使用正文和媒体里已有的摩托、路线、数字与物件，没有证据的模块直接省略，绝不使用康定、新都桥、ADV 650、G318、4300m、412km 或 4.2 油耗等示例内容，也不编造爬升、路面比例或加油记录。返回可审阅的 apply_page_template 计划。";
+    }
+    if(action==="coffee-notes"){
+      return "内容写好了。请把当前帖子套用 Coffee Notes 咖啡手札模板：咖啡刊头、冲煮卡、真实参数、风味笔记、照片组、杯记、豆卡、旁注、器具清单、摘录、折叠补充与短收尾。只使用正文里实际写出的咖啡、做法、参数、风味词、豆子与照片，没有证据的模块省略；绝不使用耶加雪菲孔加、1:16、92℃、云栖或第三杯等示例内容，也不要编造百分比、分数、温度或产地。返回可审阅的 apply_page_template 计划。";
     }
     return "";
   }
@@ -17988,6 +18169,19 @@
       });
     }catch(error){}
   }
+  function recordYingDesignDecision(outcome,operations){
+    try{
+      var intelligence=window.XiaoyingDesignIntelligence;
+      if(
+        !intelligence||
+        typeof intelligence.rememberOperations!=="function"
+      )return;
+      intelligence.rememberOperations(
+        Array.isArray(operations)?operations:[],
+        outcome
+      );
+    }catch(error){}
+  }
   async function openYingVersionDraft(text,variant,button){
     var value=String(text||"").trim();
     if(!value||!window.XiaoyingEditorV2||
@@ -18032,10 +18226,14 @@
       "title","summary","outline","finish-post","flow","proofread",
       "organize-media","extract-elements","smart-page",
       "fused-journal","sakura-fusion-v2","long-journal","travel-story",
-      "daily-leaf","roadbook","sakura-daybook"
+      "daily-leaf","roadbook","sakura-daybook","moto-tour","coffee-notes"
     ].indexOf(String(action||""))>=0;
   }
-  async function openTimelineEntryForYingAction(action,styleId){
+  async function openTimelineEntryForYingAction(
+    action,
+    styleId,
+    layoutOptions
+  ){
     var entry=entryById(String(yingContextRequest.entryId||""));
     if(!entry){
       showToast("This post is no longer available");
@@ -18058,8 +18256,10 @@
         });
       }
       if(!noteCanvasState)throw new Error("MA editor could not open");
-      openYingForEditor();
-      runYingEditorQuickAction(action,styleId);
+      openYingForEditor(
+        layoutOptions?{layoutOptions:Object.assign({},layoutOptions)}:null
+      );
+      runYingEditorQuickAction(action,styleId,layoutOptions);
     }catch(error){
       showToast(
         error&&error.message
@@ -18068,17 +18268,119 @@
       );
     }
   }
-  function runYingEditorQuickAction(action,styleId){
+  function runYingEditorQuickAction(action,styleId,layoutOptions){
+    var selectionText=String(yingContextRequest.selection||"");
+    if(action==="more-editor-actions"){
+      yingEditorMoreActions=!yingEditorMoreActions;
+      renderYingEditorQuickActions(true,selectionText);
+      return;
+    }
+    if(action!=="layout-options"&&action!=="layout-cancel"&&
+       action!=="layout-option-template"&&action!=="layout-option-toggle"){
+      yingEditorMoreActions=false;
+    }
+    if(action==="layout-options"){
+      yingLayoutOptionState=yingNormalizeLayoutOptions(
+        yingLayoutOptionState||{}
+      );
+      renderYingEditorQuickActions(true,selectionText);
+      return;
+    }
+    if(action==="layout-cancel"){
+      yingLayoutOptionState=null;
+      renderYingEditorQuickActions(true,selectionText);
+      return;
+    }
+    if(action==="layout-option-template"){
+      var chosenTemplate=String(styleId||"auto");
+      if(!yingLayoutTemplateChoices().some(function(item){
+        return item[0]===chosenTemplate;
+      })){
+        chosenTemplate="auto";
+      }
+      var nextOptions=yingNormalizeLayoutOptions(
+        yingLayoutOptionState||{}
+      );
+      nextOptions.template=chosenTemplate;
+      if(["roadbook","moto-tour","coffee-notes"].indexOf(chosenTemplate)>=0){
+        nextOptions.outline=false;
+      }
+      yingLayoutOptionState=nextOptions;
+      renderYingEditorQuickActions(true,selectionText);
+      return;
+    }
+    if(action==="layout-option-toggle"){
+      var toggleName=String(styleId||"");
+      var currentOptions=yingNormalizeLayoutOptions(
+        yingLayoutOptionState||{}
+      );
+      if(
+        ["roadbook","moto-tour","coffee-notes"].indexOf(
+          currentOptions.template
+        )<0||toggleName!=="outline"
+      ){
+        if(["summary","outline","quote","polish"].indexOf(toggleName)>=0){
+          currentOptions[toggleName]=!currentOptions[toggleName];
+        }
+      }
+      yingLayoutOptionState=currentOptions;
+      renderYingEditorQuickActions(true,selectionText);
+      return;
+    }
+    if(action==="layout-start"){
+      layoutOptions=yingNormalizeLayoutOptions(
+        yingLayoutOptionState||{}
+      );
+      layoutOptions.autoApply=true;
+      yingLayoutOptionState=null;
+      yingContextRequest.layoutOptions=Object.assign({},layoutOptions);
+      if(yingContextRequest.page==="timeline-post"){
+        openTimelineEntryForYingAction(
+          "finish-post",
+          null,
+          layoutOptions
+        );
+        return;
+      }
+      renderYingEditorQuickActions(true,selectionText);
+      action="finish-post";
+    }
     if(action==="finish-post"){
       yingContextRequest.oneClickLayout=true;
+      var selectedLayoutOptions=layoutOptions
+        ?Object.assign({},layoutOptions)
+        :{autoApply:true};
+      yingContextRequest.layoutOptions=yingNormalizeLayoutOptions(
+        selectedLayoutOptions
+      );
+      delete yingContextRequest.autoApplyPolish;
+      delete yingContextRequest.fullPolish;
     }else{
       delete yingContextRequest.oneClickLayout;
+      delete yingContextRequest.layoutOptions;
+      yingPendingLayoutGuard=[];
+      if(action==="polish-style"){
+        yingContextRequest.autoApplyPolish=true;
+      }else{
+        delete yingContextRequest.autoApplyPolish;
+      }
+    }
+    if(action==="polish-post"){
+      yingContextRequest.fullPolish=true;
+    }else if(action==="polish"){
+      yingContextRequest.fullPolish=false;
+    }else if(action!=="polish-style"){
+      delete yingContextRequest.fullPolish;
     }
     if(
       yingContextRequest.page==="timeline-post"&&
       yingTimelineActionOpensEditor(action)
     ){
-      openTimelineEntryForYingAction(action,styleId);
+      openTimelineEntryForYingAction(
+        action,
+        styleId,
+        layoutOptions||yingContextRequest.layoutOptions
+      );
       return;
     }
     if(action!=="polish-style")yingPendingExpressionStyle="";
@@ -18102,7 +18404,7 @@
       }
     }
     if(action==="polish-back"){
-      var selectionText=String(yingContextRequest.selection||"");
+      selectionText=String(yingContextRequest.selection||"");
       yingEditorPolishTarget="";
       renderYingEditorQuickActions(true,selectionText);
       return;
@@ -18113,6 +18415,7 @@
           ?"selection"
           :"document"
       );
+      yingContextRequest.fullPolish=target==="document";
       var prompt=window.XiaoyingWritingStyles&&
         typeof window.XiaoyingWritingStyles.prompt==="function"
         ?window.XiaoyingWritingStyles.prompt(styleId,target)
@@ -18183,7 +18486,7 @@
           String(entry.body||entry.transcript||"")
         );
       }
-      var snapshot=window.XiaoyingEditorV2.buildAiSnapshot(html,{
+      var snapshotOptions={
         documentId:String(entry.id||""),
         availableThemes:[
           "plain",
@@ -18195,7 +18498,10 @@
         availableStylePresets:editorV2AiAvailablePresets(),
         availablePageTemplates:editorV2AiAvailablePageTemplates(),
         pageTemplateGuides:editorV2AiPageTemplateGuides()
-      });
+      };
+      var snapshot=noteCanvasIsPageSource(html)
+        ?editorV2PageAiSnapshot(snapshotOptions,html)
+        :window.XiaoyingEditorV2.buildAiSnapshot(html,snapshotOptions);
       snapshot=editorV2WithDesignIntelligence(
         snapshot,
         html,
@@ -18212,7 +18518,9 @@
         blockId:String(snapshot&&snapshot.selection&&snapshot.selection.blockId||""),
         editorMode:"readonly",
         editorSnapshot:snapshot,
-        editorSourceHtml:html,
+        editorSourceHtml:String(
+          snapshot&&(snapshot.planHtml||snapshot.pageHtml)||html
+        ),
         editorThemeId:String(entry.theme_id||"plain")
       });
     })().catch(function(error){
@@ -18222,6 +18530,67 @@
           :"Ying could not open this post."
       );
     });
+  }
+  function yingNormalizePlanMatchText(value){
+    return String(value||"").replace(/\s+/g," ").trim();
+  }
+  function yingRemapTimelinePlanToSnapshot(plan,fromSnapshot,toSnapshot){
+    if(!plan||!Array.isArray(plan.operations))return plan;
+    var fromBlocks=Array.isArray(fromSnapshot&&fromSnapshot.blocks)
+      ?fromSnapshot.blocks
+      :[];
+    var toBlocks=Array.isArray(toSnapshot&&toSnapshot.blocks)
+      ?toSnapshot.blocks
+      :[];
+    if(!fromBlocks.length||!toBlocks.length)return plan;
+    var oldTextById={};
+    fromBlocks.forEach(function(block){
+      var id=String(block&&block.id||"");
+      if(id)oldTextById[id]=String(block.text||"");
+    });
+    var queues={};
+    toBlocks.forEach(function(block){
+      var key=yingNormalizePlanMatchText(block&&block.text);
+      var id=String(block&&block.id||"");
+      if(!key||!id)return;
+      if(!queues[key])queues[key]=[];
+      queues[key].push(id);
+    });
+    var mapped={};
+    fromBlocks.forEach(function(block){
+      var id=String(block&&block.id||"");
+      if(!id)return;
+      var key=yingNormalizePlanMatchText(block.text);
+      var list=queues[key];
+      if(list&&list.length)mapped[id]=list.shift();
+    });
+    var idOf=function(id){
+      var value=String(id||"");
+      return mapped[value]||value;
+    };
+    var operations=[];
+    plan.operations.forEach(function(operation){
+      if(!operation)return;
+      var copy=Object.assign({},operation);
+      var originalId=String(copy.blockId||"");
+      if(
+        String(copy.op||"")==="replace_text"&&
+        copy.find===undefined&&copy.from===undefined&&
+        yingNormalizePlanMatchText(copy.text)===
+          yingNormalizePlanMatchText(oldTextById[originalId])
+      ){
+        return;
+      }
+      if(copy.blockId)copy.blockId=idOf(copy.blockId);
+      if(copy.afterBlockId)copy.afterBlockId=idOf(copy.afterBlockId);
+      if(copy.nextBlockId)copy.nextBlockId=idOf(copy.nextBlockId);
+      if(Array.isArray(copy.sourceBlockIds)){
+        copy.sourceBlockIds=copy.sourceBlockIds.map(idOf);
+      }
+      operations.push(copy);
+    });
+    if(!operations.length)return plan;
+    return Object.assign({},plan,{operations:operations});
   }
   async function applyYingPlanToTimelinePost(plan,button){
     var entryId=String(yingContextRequest.entryId||"");
@@ -18269,6 +18638,58 @@
     button.textContent="Opening editor…";
     closeYing();
     try{
+      var timelinePageSource=window.XiaoyingEditorV2.expandSnippetHtml(
+        String(entry.body_html||"")
+      );
+      if(noteCanvasIsPageSource(timelinePageSource)){
+        var pageOpened=await openEditorV2(entry,{
+          pageEditor:true,
+          openMa:true,
+          loadDraft:false
+        });
+        if(!pageOpened||!editorV2State.api){
+          throw new Error("Editor could not open");
+        }
+        var pageDeadline=Date.now()+3000;
+        while(Date.now()<pageDeadline&&!noteCanvasState){
+          await new Promise(function(resolve){setTimeout(resolve,25)});
+        }
+        if(!noteCanvasState)throw new Error("MA editor could not open");
+        editorV2AiPendingSnapshot=editorV2AiSnapshot();
+        activePlan=yingRemapTimelinePlanToSnapshot(
+          activePlan,
+          yingContextRequest.editorSnapshot,
+          editorV2AiPendingSnapshot
+        );
+        editorV2AiResultPlan=null;
+        editorV2AiResultOriginalPlan=JSON.parse(
+          JSON.stringify(activePlan)
+        );
+        editorV2AiResultDisabled=new Set();
+        editorV2AiResultEdited=new Set();
+        editorV2AiResultDirty=false;
+        var pageResult=editorV2PageAiPreview(activePlan);
+        if(!pageResult||!pageResult.ok){
+          throw new Error(
+            pageResult&&pageResult.error||
+              "This edit plan is not valid for this page."
+          );
+        }
+        editorV2PageAiPreviewData=pageResult;
+        applyEditorV2AiPlan();
+        if(!editorV2PageAiApplied){
+          throw new Error(
+            String($("editorV2AiError").textContent||"").trim()||
+              "This edit could not be applied safely."
+          );
+        }
+        if(button){
+          button.disabled=true;
+          button.textContent="Applied";
+        }
+        showToast("Applied · Tap Send to publish.");
+        return;
+      }
       var opened=await openEditorV2(entry,{loadDraft:false});
       if(!opened||!editorV2State.api){
         throw new Error("Editor could not open");
@@ -18309,12 +18730,17 @@
         beforeHtml,
         afterHtml
       );
+      recordYingDesignDecision("accepted",activePlan.operations||[]);
       if(expressionRejectedOperations.length){
         recordYingExpressionDecision(
           "rejected",
           expressionRejectedOperations,
           beforeHtml,
           ""
+        );
+        recordYingDesignDecision(
+          "rejected",
+          expressionRejectedOperations
         );
       }
       scheduleEditorV2Draft();
@@ -20447,48 +20873,535 @@
       }
     );
   }
-  function normalizeOneClickLayoutPlan(plan){
+  function yingLayoutGuardBlocks(snapshot){
+    var excluded={
+      meta:true,contents:true,summary:true,
+      "media-slot":true,ornament:true,quote:true
+    };
+    return (Array.isArray(snapshot&&snapshot.blocks)?snapshot.blocks:[])
+      .filter(function(block){
+        if(!block||!String(block.id||"").trim())return false;
+        var type=String(block.type||"");
+        if(["paragraph","heading","blockquote"].indexOf(type)<0)return false;
+        if(Number(block.headingLevel)===1)return false;
+        if(excluded[String(block.role||"")])return false;
+        return String(block.text||"").replace(/\s+/g," ").trim().length>0;
+      })
+      .map(function(block,index){
+        return {
+          index:index+1,
+          text:String(block.text||"").replace(/\s+/g," ").trim()
+        };
+      });
+  }
+  function expandTimelineTextPatches(plan){
     if(!plan||!Array.isArray(plan.operations))return plan;
-    var operations=plan.operations.slice();
-    var meaningful=operations.filter(function(operation){
-      return operation&&String(operation.op||"")!=="no_change";
+    var snapshot=yingContextRequest.editorSnapshot||{};
+    var texts={};
+    (Array.isArray(snapshot.blocks)?snapshot.blocks:[]).forEach(
+      function(block){
+        if(block&&block.id){
+          texts[String(block.id)]=String(block.text||"");
+        }
+      }
+    );
+    var changed=false;
+    var operations=plan.operations.map(function(operation){
+      if(!operation||operation.op!=="replace_text"){
+        return operation;
+      }
+      var id=String(operation.blockId||"");
+      if(!Object.prototype.hasOwnProperty.call(texts,id)){
+        return operation;
+      }
+      var original=texts[id];
+      var replacement=String(operation.text||"");
+      var next=replacement;
+      if(operation.find!==undefined){
+        var find=String(operation.find||"");
+        var at=original.indexOf(find);
+        if(!find||at<0||original.indexOf(find,at+1)>=0){
+          return operation;
+        }
+        next=original.slice(0,at)+replacement+
+          original.slice(at+find.length);
+      }else if(
+        operation.from!==undefined&&
+        operation.to!==undefined
+      ){
+        var from=Math.max(
+          0,Math.min(Number(operation.from)||0,original.length)
+        );
+        var to=Math.max(
+          from,
+          Math.min(Number(operation.to)||from,original.length)
+        );
+        next=original.slice(0,from)+replacement+
+          original.slice(to);
+      }else if(operation.find===undefined&&
+        operation.from===undefined){
+        next=replacement;
+      }else{
+        return operation;
+      }
+      texts[id]=next;
+      changed=true;
+      return {
+        op:"replace_text",
+        blockId:id,
+        text:next
+      };
     });
-    if(!meaningful.length)return plan;
+    return changed
+      ?Object.assign({},plan,{operations:operations})
+      :plan;
+  }
+  function normalizeOneClickLayoutPlan(plan){
+    yingPendingLayoutGuard=[];
+    if(!plan||!Array.isArray(plan.operations))return plan;
+    var options=yingNormalizeLayoutOptions(
+      yingContextRequest.layoutOptions
+    );
+    var operations=plan.operations.slice();
     var available=editorV2AiAvailablePageTemplates();
-    var guidance=yingContextRequest.editorSnapshot&&
-      yingContextRequest.editorSnapshot.finishGuidance||{};
+    var snapshot=yingContextRequest.editorSnapshot||{};
+    var guidance=snapshot.finishGuidance||{};
     var rich=guidance.allowContents===true||
       Number(guidance.bodyChars)>=480||
       Number(guidance.substantiveParagraphs)>=6;
-    var target=rich?"sakura-fusion-v2":"fused-journal";
-    if(available.indexOf(target)<0){
-      target=available.indexOf("sakura-fusion-v2")>=0
-        ?"sakura-fusion-v2"
-        :(available.indexOf("fused-journal")>=0?"fused-journal":"");
+    var modelTemplateOperation=operations.find(function(operation){
+      return operation&&operation.op==="apply_page_template"&&
+        available.indexOf(String(operation.templateId||""))>=0;
+    })||null;
+    var target=options.template;
+    if(target==="auto"){
+      target=modelTemplateOperation
+        ?String(modelTemplateOperation.templateId||"")
+        :"";
+      if(available.indexOf(target)<0){
+        var recommendations=Array.isArray(snapshot.designRecommendations)
+          ?snapshot.designRecommendations
+          :[];
+        var recommendation=recommendations.find(function(item){
+          return item&&available.indexOf(
+            String(item.templateId||"")
+          )>=0;
+        });
+        target=recommendation
+          ?String(recommendation.templateId||"")
+          :(rich?"sakura-fusion-v2":"fused-journal");
+        if(available.indexOf(target)<0){
+          target=available.indexOf("sakura-fusion-v2")>=0
+            ?"sakura-fusion-v2"
+            :(available.indexOf("fused-journal")>=0?"fused-journal":"");
+        }
+      }
     }
-    if(!target)return plan;
-    var found=false;
-    operations=operations.map(function(operation){
-      if(!operation||operation.op!=="apply_page_template")return operation;
-      found=true;
-      return Object.assign({},operation,{
-        templateId:target,
-        colorMode:operation.colorMode==="dark"?"dark":"light",
-        designIntent:operation.designIntent&&
-          operation.designIntent!=="redo"
-          ?operation.designIntent
-          :"balanced"
+    if(!target||available.indexOf(target)<0)return plan;
+    var broad=(["fused-journal","sakura-fusion-v2",
+      "long-journal","travel-story"].indexOf(target)>=0);
+    var targetSkill=window.XiaoyingDesignIntelligence&&
+      typeof window.XiaoyingDesignIntelligence.skill==="function"
+      ?window.XiaoyingDesignIntelligence.skill(target)
+      :null;
+    var targetMixable=targetSkill&&targetSkill.grammar&&
+      Array.isArray(targetSkill.grammar.mixableModules)
+      ?targetSkill.grammar.mixableModules
+      :[];
+    function targetAllowsModule(component){
+      var name=String(component||"");
+      if(!targetSkill)return true;
+      if(targetSkill.grammar&&targetSkill.grammar.freeMix)return true;
+      if(broad)return true;
+      if(name==="checklist")return targetMixable.indexOf("checklist")>=0||
+        targetMixable.indexOf("list")>=0;
+      if(name==="fold")return targetMixable.indexOf("fold")>=0||
+        targetMixable.indexOf("details")>=0;
+      if(name==="quote")return targetMixable.indexOf("quote")>=0;
+      if(name==="timeline")return targetMixable.indexOf("timeline")>=0||
+        targetMixable.indexOf("moments")>=0;
+      return targetMixable.indexOf(name)>=0;
+    }
+    var titleIds={};
+    (Array.isArray(snapshot.blocks)?snapshot.blocks:[]).forEach(
+      function(block){
+        if(
+          block&&Number(block.headingLevel)===1&&
+          String(block.id||"")
+        ){
+          titleIds[String(block.id)]=true;
+        }
+      }
+    );
+    var bodyPolishOperations=operations.filter(function(operation){
+      return options.polish&&operation&&operation.op==="replace_text"&&
+        !titleIds[String(operation.blockId||"")];
+    });
+    var normalizedBodyPolish=[];
+    var bodyPolishBlocks=yingFullPolishBlocks(snapshot).filter(
+      function(block){
+        return Number(block.headingLevel)!==1;
+      }
+    );
+    var hasPolishableParagraph=bodyPolishBlocks.some(function(block){
+      return String(block.type||"")==="paragraph";
+    });
+    if(
+      options.polish&&hasPolishableParagraph&&
+      !bodyPolishOperations.length
+    ){
+      yingPendingLayoutGuard=[];
+      return Object.assign({},plan,{
+        operations:[
+          {
+            op:"no_change",
+            reason:"这次要求全文润色，但 Ying 没有返回正文改写，未应用。请重新生成。"
+          }
+        ]
+      });
+    }
+    if(bodyPolishOperations.length){
+      var bodyPolishCheck=normalizeFullPolishPlan(
+        {
+          version:1,
+          scope:"document",
+          operations:bodyPolishOperations
+        },
+        bodyPolishBlocks,
+        {allowPartial:true}
+      );
+      if(!bodyPolishCheck.plan){
+        yingPendingLayoutGuard=[];
+        return Object.assign({},plan,{
+          operations:[
+            {
+              op:"no_change",
+              reason:bodyPolishCheck.error||
+                "这次润色不完整，为保护原文没有应用。"
+            }
+          ]
+        });
+      }
+      normalizedBodyPolish=bodyPolishCheck.plan.operations;
+    }
+    var templateOperation=modelTemplateOperation||{};
+    var existingSummaryTexts=(Array.isArray(snapshot.blocks)
+      ?snapshot.blocks
+      :[]).filter(function(block){
+        if(!block)return false;
+        var role=String(block.role||"");
+        if(role==="summary")return true;
+        return role==="lead"&&
+          yingCompactPolishText(block.text).length>=24;
+      }).map(function(block){
+        return String(block.text||"");
+      }).filter(Boolean);
+    var filtered=[];
+    operations.forEach(function(operation){
+      if(!operation)return;
+      var op=String(operation.op||"");
+      if(!op||op==="no_change"||op==="apply_page_template")return;
+      if(op==="replace_text"){
+        if(titleIds[String(operation.blockId||"")]){
+          filtered.push(operation);
+        }
+        return;
+      }
+      if(
+        op==="insert_title"||
+        op==="set_gallery_layout"||
+        op==="set_gallery_item_caption"
+      ){
+        filtered.push(operation);
+        return;
+      }
+      if(op==="insert_heading"||op==="split_paragraph"){
+        if(broad&&options.outline)filtered.push(operation);
+        return;
+      }
+      if(op==="insert_component"){
+        var component=String(operation.component||"");
+        if(component==="summary"){
+          var duplicateSummary=existingSummaryTexts.some(function(text){
+            return yingTextBigramSimilarity(
+              text,
+              String(operation.text||"")
+            )>=0.62;
+          });
+          if(options.summary&&!duplicateSummary&&targetAllowsModule("summary")){
+            filtered.push(operation);
+          }
+          return;
+        }
+        if(component==="lead"){
+          if(options.summary&&targetAllowsModule("lead"))filtered.push(operation);
+          return;
+        }
+        if(component==="contents"){
+          if(broad&&options.outline)filtered.push(operation);
+          return;
+        }
+        if(component==="quote"){
+          if(options.quote&&targetAllowsModule("quote"))filtered.push(operation);
+          return;
+        }
+        if(component==="ornament"){
+          if(
+            targetSkill&&
+            targetSkill.grammar&&
+            targetSkill.grammar.freeMix===true
+          )filtered.push(operation);
+          return;
+        }
+        if(broad)filtered.push(operation);
+        else if(targetAllowsModule(component))filtered.push(operation);
+      }
+    });
+    filtered=filtered.concat(normalizedBodyPolish);
+    var contentModuleNames={
+      timeline:true,route:true,checklist:true,steps:true,quote:true,
+      budget:true,"before-after":true,dialogue:true,tip:true,
+      callout:true,warning:true,highlight:true,fold:true,"word-card":true
+    };
+    var contentModules=filtered.filter(function(operation){
+      return operation&&operation.op==="insert_component"&&
+        contentModuleNames[String(operation.component||"")]===true;
+    });
+    var moduleTypes={};
+    contentModules.forEach(function(operation){
+      moduleTypes[String(operation.component||"")]=true;
+    });
+    var brief=snapshot.editorialBrief||{};
+    var existingModules=Array.isArray(brief.existingModules)
+      ?brief.existingModules
+      :[];
+    var requiredModules=Array.isArray(brief.requiredModules)
+      ?brief.requiredModules.slice()
+      :[];
+    if(
+      options.quote!==false&&
+      Array.isArray(brief.candidateQuotes)&&
+      brief.candidateQuotes.length&&
+      existingModules.indexOf("quote")<0&&
+      requiredModules.indexOf("quote")<0
+    ){
+      requiredModules.push("quote");
+    }
+    var missingRequired=requiredModules.filter(function(component){
+      if(existingModules.indexOf(component)>=0)return false;
+      if(component==="checklist"&&moduleTypes.steps)return false;
+      if(component==="steps"&&moduleTypes.checklist)return false;
+      return !moduleTypes[component];
+    });
+    var combinedTypes={};
+    existingModules.forEach(function(component){
+      if(contentModuleNames[String(component||"")]){
+        combinedTypes[String(component||"")]=true;
+      }
+    });
+    Object.keys(moduleTypes).forEach(function(component){
+      combinedTypes[component]=true;
+    });
+    var totalModuleCount=Object.keys(combinedTypes).length;
+    var enrichmentFailure="";
+    if(options.polish===true&&rich&&broad){
+      if(totalModuleCount<2&&contentModules.length<2){
+        enrichmentFailure="Ying 只换了模板和标题，没有从正文提取至少 2 个内容元素（路线/时间线/清单/引用等），未应用。请重新生成。";
+      }else if(totalModuleCount<2){
+        enrichmentFailure="Ying 提取的内容元素类型过于单一，至少需要两类不同模块，未应用。请重新生成。";
+      }else if(missingRequired.length){
+        enrichmentFailure="没有落实内容分析建议的 "+
+          missingRequired.join("、")+" 模块，未应用。请重新生成。";
+      }
+    }
+    if(enrichmentFailure){
+      yingPendingLayoutGuard=[];
+      return Object.assign({},plan,{
+        operations:[
+          {
+            op:"no_change",
+            reason:enrichmentFailure
+          }
+        ]
+      });
+    }
+    filtered.push({
+      op:"apply_page_template",
+      templateId:target,
+      colorMode:templateOperation.colorMode==="dark"?"dark":"light",
+      designIntent:templateOperation.designIntent&&
+        templateOperation.designIntent!=="redo"
+        ?templateOperation.designIntent
+        :"balanced"
+    });
+    yingPendingLayoutGuard=normalizedBodyPolish.length
+      ?[]
+      :yingLayoutGuardBlocks(snapshot);
+    return Object.assign({},plan,{
+      version:1,
+      scope:"document",
+      operations:filtered
+    });
+  }
+  function yingFullPolishBlocks(snapshot){
+    var excluded={
+      meta:true,contents:true,summary:true,
+      "media-slot":true,ornament:true,"roadbook-stop":true
+    };
+    return (Array.isArray(snapshot&&snapshot.blocks)?snapshot.blocks:[])
+      .filter(function(block){
+        if(!block||!String(block.id||"").trim())return false;
+        var type=String(block.type||"");
+        if(["paragraph","heading","blockquote"].indexOf(type)<0)return false;
+        if(excluded[String(block.role||"")])return false;
+        return String(block.text||"").replace(/\s+/g," ").trim().length>0;
+      });
+  }
+  function yingCompactPolishText(value){
+    return String(value||"").toLowerCase()
+      .replace(/\s+/g,"")
+      .replace(/[，。！？、；：,.!?;:'"“”‘’「」『』（）()【】\[\]\-—…·～~]/g,"");
+  }
+  function yingTextBigramSimilarity(left,right){
+    var a=yingCompactPolishText(left);
+    var b=yingCompactPolishText(right);
+    if(!a||!b)return 0;
+    if(a===b||a.indexOf(b)>=0||b.indexOf(a)>=0)return 1;
+    var leftSet={};
+    for(var i=0;i<a.length-1;i+=1)leftSet[a.slice(i,i+2)]=true;
+    var total=0;
+    var shared=0;
+    var rightSet={};
+    for(var j=0;j<b.length-1;j+=1){
+      var gram=b.slice(j,j+2);
+      if(rightSet[gram])continue;
+      rightSet[gram]=true;
+      total+=1;
+      if(leftSet[gram])shared+=1;
+    }
+    return total?shared/Math.min(Object.keys(leftSet).length,total):0;
+  }
+  function normalizeFullPolishPlan(plan,blockOverride,options){
+    var allowPartial=!!(options&&options.allowPartial);
+    var blocks=Array.isArray(blockOverride)
+      ?blockOverride
+      :yingFullPolishBlocks(yingContextRequest.editorSnapshot);
+    if(!blocks.length){
+      return {plan:null,error:"当前帖子没有可润色的正文，未应用任何改动。"};
+    }
+    if(!plan||!Array.isArray(plan.operations)){
+      return {plan:null,error:"Ying 没有返回全文润色计划，未应用任何改动。"};
+    }
+    var invalid=plan.operations.filter(function(operation){
+      return !operation||String(operation.op||"")!=="replace_text";
+    });
+    if(invalid.length){
+      return {plan:null,error:"全文润色包含非文字操作，为保护原文已拒绝应用。"};
+    }
+    var byBlock={};
+    var duplicated=[];
+    plan.operations.forEach(function(operation){
+      var id=String(operation.blockId||"");
+      if(!id)return;
+      if(byBlock[id])duplicated.push(id);
+      else byBlock[id]=operation;
+    });
+    var normalized=[];
+    var missing=[];
+    var shortened=[];
+    var unchanged=[];
+    var bodyParagraphCount=0;
+    blocks.forEach(function(block,index){
+      var original=String(block.text||"").replace(/\s+/g," ").trim();
+      var operation=byBlock[String(block.id||"")];
+      if(!operation){
+        missing.push(index+1);
+        return;
+      }
+      var replacement=String(operation.text||"");
+      if(operation.find!==undefined){
+        var find=String(operation.find||"");
+        var position=original.indexOf(find);
+        if(!find||position<0||original.indexOf(find,position+1)>=0){
+          missing.push(index+1);
+          return;
+        }
+        replacement=original.slice(0,position)+replacement+
+          original.slice(position+find.length);
+      }else if(operation.from!==undefined&&operation.to!==undefined){
+        var from=Math.max(0,Math.min(Number(operation.from)||0,original.length));
+        var to=Math.max(from,Math.min(Number(operation.to)||from,original.length));
+        replacement=original.slice(0,from)+replacement+original.slice(to);
+      }
+      replacement=replacement.replace(/\s+/g," ").trim();
+      if(!replacement){
+        shortened.push(index+1);
+        return;
+      }
+      var minimum=original.length>=24
+        ?Math.max(12,Math.floor(original.length*0.55))
+        :Math.max(1,Math.floor(original.length*0.5));
+      if(replacement.length<minimum){
+        shortened.push(index+1);
+        return;
+      }
+      var isBodyParagraph=String(block.type||"")==="paragraph"&&
+        String(block.role||"")!=="quote";
+      if(
+        isBodyParagraph&&
+        yingCompactPolishText(replacement)===
+          yingCompactPolishText(original)
+      ){
+        unchanged.push(index+1);
+      }
+      if(isBodyParagraph)bodyParagraphCount+=1;
+      normalized.push({
+        op:"replace_text",
+        blockId:String(block.id),
+        text:replacement
       });
     });
-    if(!found){
-      operations.push({
-        op:"apply_page_template",
-        templateId:target,
-        colorMode:"light",
-        designIntent:"balanced"
-      });
+    if(duplicated.length){
+      return {plan:null,error:"全文润色重复修改了同一段，为保护原文已拒绝应用。"};
     }
-    return Object.assign({},plan,{operations:operations});
+    if(missing.length&&!allowPartial){
+      return {
+        plan:null,
+        error:"全文润色计划不完整：缺少第 "+missing.join("、")+
+          " 段，原文未被修改。请重新生成。"
+      };
+    }
+    if(shortened.length){
+      return {
+        plan:null,
+        error:"全文润色把第 "+shortened.join("、")+
+          " 段缩得过短，疑似内容丢失，未应用。请重新生成。"
+      };
+    }
+    var changedCount=bodyParagraphCount-unchanged.length;
+    var changesTooFew=bodyParagraphCount>0&&(
+      allowPartial
+        ?changedCount===0
+        :unchanged.length>Math.max(
+          1,
+          Math.floor(bodyParagraphCount*0.4)
+        )
+    );
+    if(changesTooFew){
+      return {
+        plan:null,
+        error:"全文润色第 "+unchanged.join("、")+
+          " 段没有实际改写（或只改了标点/空格/首字大小写），未应用。请重新生成。"
+      };
+    }
+    return {
+      plan:Object.assign({},plan,{
+        version:1,
+        scope:"document",
+        operations:normalized
+      }),
+      error:""
+    };
   }
   function renderYingResult(payload){
     editorV2AiResultPlan=null;
@@ -20566,6 +21479,35 @@
       stagedPlan=normalizeOneClickLayoutPlan(stagedPlan);
       delete yingContextRequest.oneClickLayout;
     }
+    var fullPolishFailure="";
+    var autoApplyLayout=!!(
+      (
+        yingContextRequest.layoutOptions&&
+        yingContextRequest.layoutOptions.autoApply===true
+      )||yingContextRequest.autoApplyPolish===true
+    );
+    delete yingContextRequest.autoApplyPolish;
+    var autoApplyButton=null;
+    if(stagedPlan&&yingContextRequest.fullPolish===true){
+      var fullPolishCheck=normalizeFullPolishPlan(stagedPlan);
+      stagedPlan=fullPolishCheck.plan;
+      fullPolishFailure=fullPolishCheck.error||"";
+      delete yingContextRequest.fullPolish;
+    }
+    if(fullPolishFailure)answer.textContent=fullPolishFailure;
+    if(fullPolishFailure){
+      var retryFullPolish=document.createElement("button");
+      retryFullPolish.type="button";
+      retryFullPolish.className="primary";
+      retryFullPolish.textContent="重新生成全文润色";
+      retryFullPolish.onclick=function(){
+        runYingEditorQuickAction(
+          "polish-style",
+          yingPendingExpressionStyle
+        );
+      };
+      actions.appendChild(retryFullPolish);
+    }
     var noChangeOperation=stagedPlan&&
       Array.isArray(stagedPlan.operations)&&
       stagedPlan.operations.length===1&&
@@ -20579,6 +21521,42 @@
         "No structural changes needed — Plain already fits."
       );
       stagedPlan=null;
+    }
+    var editorialFailure=fullPolishFailure||(
+      noChangeOperation&&
+      /未应用|重新生成/.test(String(noChangeOperation.reason||""))
+        ?String(noChangeOperation.reason||"")
+        :""
+    );
+    if(!editorialFailure&&stagedPlan){
+      yingPolishRetryCount=0;
+      yingPolishRetryPrompt="";
+    }
+    if(
+      editorialFailure&&
+      yingPolishRetryCount<2&&
+      (yingPendingExpressionStyle||yingPolishRetryPrompt)
+    ){
+      yingPolishRetryCount+=1;
+      yingPolishRetryPending=true;
+      var retryNotice=document.createElement("p");
+      retryNotice.className="ying-plan-source";
+      retryNotice.textContent="自动重新生成完整计划…";
+      answer.appendChild(retryNotice);
+      if(yingPendingExpressionStyle){
+        setTimeout(function(){
+          runYingEditorQuickAction(
+            "polish-style",
+            yingPendingExpressionStyle
+          );
+        },260);
+      }else{
+        $("yingPrompt").value=yingPolishRetryPrompt+"\n\n"+
+          "上一次结果未通过安全校验："+editorialFailure+
+          " 请重新生成完整计划：每一段正文都要实际改写，不能保留原句或只改标点；同时必须从正文提取至少 2 个内容模块（路线、时间线、清单、引用等）和 1 个贴合主题的 ornament，并保留作者补充的见闻、摘要、目录、小标题和模板。";
+        updateYingComposer();
+        setTimeout(sendYingPrompt,260);
+      }
     }
     var autoReference=stagedItems.filter(function(item){
       return item&&item.autoSave===true&&item.capturedStyle;
@@ -20653,6 +21631,8 @@
         editorV2AiResultDisabled=new Set();
         editorV2AiResultEdited=new Set();
         editorV2AiResultDirty=false;
+        stagedPlan=expandTimelineTextPatches(stagedPlan);
+        var timelineOrnamentPrep=yingPrepareOrnamentVariantPlan(stagedPlan);
         var timelinePreview=null;
         try{
           if(
@@ -20662,9 +21642,14 @@
           ){
             timelinePreview=window.XiaoyingEditorV2.planCommand(
               yingContextRequest.editorSnapshot,
-              stagedPlan,
+              timelineOrnamentPrep.plan,
               {
-                html:String(yingContextRequest.editorSourceHtml||""),
+                html:String(
+                  yingContextRequest.editorSnapshot&&
+                  (yingContextRequest.editorSnapshot.planHtml||
+                    yingContextRequest.editorSnapshot.pageHtml)||
+                  yingContextRequest.editorSourceHtml||""
+                ),
                 themeId:String(yingContextRequest.editorThemeId||"plain"),
                 themeCss:"",
                 polishRules:{}
@@ -20673,6 +21658,12 @@
           }
         }catch(error){}
         if(timelinePreview&&timelinePreview.ok){
+          if(timelineOrnamentPrep.variants.length){
+            timelinePreview.nextHtml=yingApplyOrnamentVariantsToHtml(
+              timelinePreview.nextHtml,
+              timelineOrnamentPrep.variants
+            );
+          }
           editorV2AiPreviewData=timelinePreview;
           var timelineLabels=document.createElement("div");
           if(renderYingChangeGroups(timelineLabels,timelinePreview)){
@@ -20724,6 +21715,7 @@
             applyYingPlanToTimelinePost(stagedPlan,applyToPost);
           };
           actions.appendChild(applyToPost);
+          if(autoApplyLayout)autoApplyButton=applyToPost;
         }
       }
     }else if(
@@ -20751,6 +21743,7 @@
           stagedPlan,
           {snapshot:editorV2AiPendingSnapshot}
         );
+      if(pagePlan)yingPendingLayoutGuard=[];
       editorV2PageAiPreviewData=pagePlan?preview:null;
       if(!preview||!preview.ok){
         answer.textContent=
@@ -20858,6 +21851,14 @@
         apply.className="primary";
         apply.textContent="Apply edit";
         apply.onclick=function(){
+          var wasApplied=editorV2PageAiApplied;
+          var polishedBlocks=(
+            stagedPlan&&Array.isArray(stagedPlan.operations)
+              ?stagedPlan.operations
+              :[]
+          ).filter(function(operation){
+            return operation&&operation.op==="replace_text";
+          }).length;
           try{
             applyEditorV2AiPlan();
           }finally{
@@ -20868,7 +21869,23 @@
               editorV2State.api.aiCommandState().canUndo
             );
           }
+          if(
+            autoApplyLayout&&
+            editorV2PageAiApplied&&
+            !wasApplied
+          ){
+            setTimeout(function(){
+              closeYing();
+              showToast(
+                polishedBlocks
+                  ?"Applied · "+polishedBlocks+
+                    " text blocks updated. Tap Send to keep."
+                  :"Applied · Tap Send to keep."
+              );
+            },160);
+          }
         };
+        if(autoApplyLayout)autoApplyButton=apply;
         var undo=document.createElement("button");
         undo.type="button";
         undo.textContent="Undo";
@@ -20929,6 +21946,16 @@
     if(actions.childElementCount)result.appendChild(actions);
     $("yingOutput").appendChild(result);
     pinYingOutputToEnd(true);
+    if(autoApplyButton){
+      setTimeout(function(){
+        if(
+          autoApplyButton.isConnected&&
+          !autoApplyButton.disabled
+        ){
+          autoApplyButton.click();
+        }
+      },120);
+    }
   }
   function applyYingTimelineSuggestion(kind,text,button){
     var snapshot=yingContextRequest.editorSnapshot||{};
@@ -21108,6 +22135,7 @@
     yingLiveDegradation="";
     var requestedInsight=yingInsightPending;
     yingInsightPending=false;
+    if(!yingContextRequest.quickAction)yingPendingExpressionStyle="";
     if(
       yingContextRequest.page==="editor"&&
       editorV2State.api
@@ -21149,47 +22177,141 @@
         projectId:yingProjectId,
         attachments:requestAttachments
       });
+    var requestedBeautify=!requestedInsight&&
+      (
+        yingContextRequest.page==="editor"||
+        yingContextRequest.page==="timeline-post"
+      )&&
+      !!yingContextRequest.editorSnapshot&&
+      yingContextRequest.fullPolish!==true&&
+      yingContextRequest.oneClickLayout!==true&&
+      yingPromptRequestsEditorialBeautify(prompt);
+    var requestedRelayout=!requestedInsight&&!requestedBeautify&&
+      yingContextRequest.page==="editor"&&
+      yingPromptRequestsAutoRelayout(prompt);
+    if(requestedBeautify){
+      var beautifyOptions=yingNormalizeLayoutOptions({
+        template:"auto",
+        summary:true,
+        outline:true,
+        quote:true,
+        polish:true,
+        autoApply:true
+      });
+      yingContextRequest.oneClickLayout=true;
+      yingContextRequest.layoutOptions=beautifyOptions;
+      delete yingContextRequest.fullPolish;
+      delete yingContextRequest.autoApplyPolish;
+      runRequest.oneClickLayout=true;
+      runRequest.layoutOptions=Object.assign({},beautifyOptions);
+      delete runRequest.fullPolish;
+      delete runRequest.autoApplyPolish;
+      var beautifyGuidance=yingEditorCommand(
+        "finish-post",
+        "",
+        (yingContextRequest.editorSnapshot||{}).finishGuidance||null
+      );
+      if(beautifyGuidance){
+        runRequest.prompt=String(runRequest.prompt||"")+"\n\n"+
+          yingWithExpressionGuidance(beautifyGuidance);
+      }
+    }
+    if(requestedRelayout){
+      var previousLayoutTemplate=String(
+        yingContextRequest.editorSnapshot&&
+        yingContextRequest.editorSnapshot.currentPageTemplateId||
+        noteCanvasState&&noteCanvasState.templateId||""
+      );
+      if(
+        previousLayoutTemplate&&
+        yingPromptRejectsCurrentLayout(prompt)&&
+        window.XiaoyingDesignIntelligence&&
+        typeof window.XiaoyingDesignIntelligence.remember==="function"
+      ){
+        window.XiaoyingDesignIntelligence.remember(
+          previousLayoutTemplate,
+          "rejected"
+        );
+      }
+      var relayoutOptions=yingNormalizeLayoutOptions(
+        yingContextRequest.layoutOptions||{}
+      );
+      relayoutOptions.template="auto";
+      relayoutOptions.polish=false;
+      relayoutOptions.autoApply=true;
+      yingContextRequest.oneClickLayout=true;
+      yingContextRequest.layoutOptions=relayoutOptions;
+      delete runRequest.oneClickLayout;
+      delete runRequest.layoutOptions;
+      runRequest.autoRelayout=true;
+    }
     if(
       runRequest.oneClickLayout===true&&
       runRequest.editorSnapshot
     ){
-      var oneClickTemplates=["fused-journal","sakura-fusion-v2"].filter(
-        function(id){
-          return editorV2AiAvailablePageTemplates().indexOf(id)>=0;
-        }
+      var layoutOptions=yingNormalizeLayoutOptions(
+        runRequest.layoutOptions
       );
-      if(oneClickTemplates.length){
-        var originalSnapshot=runRequest.editorSnapshot;
-        var originalRecommendations=Array.isArray(
-          originalSnapshot.designRecommendations
-        )?originalSnapshot.designRecommendations:[];
-        var filteredRecommendations=originalRecommendations.filter(
-          function(item){
-            return item&&oneClickTemplates.indexOf(
-              String(item.templateId||"")
-            )>=0;
+      yingContextRequest.layoutOptions=Object.assign({},layoutOptions);
+      runRequest.layoutOptions=Object.assign({},layoutOptions);
+      runRequest.prompt=String(runRequest.prompt||"")+"\n\n"+
+        yingLayoutRequestInstruction(layoutOptions);
+      if(layoutOptions.template!=="auto"){
+        var oneClickTemplates=[layoutOptions.template].filter(function(id){
+          return editorV2AiAvailablePageTemplates().indexOf(id)>=0;
+        });
+        if(oneClickTemplates.length){
+          var originalSnapshot=runRequest.editorSnapshot;
+          var originalRecommendations=Array.isArray(
+            originalSnapshot.designRecommendations
+          )?originalSnapshot.designRecommendations:[];
+          var filteredRecommendations=originalRecommendations.filter(
+            function(item){
+              return item&&oneClickTemplates.indexOf(
+                String(item.templateId||"")
+              )>=0;
+            }
+          );
+          if(!filteredRecommendations.length){
+            filteredRecommendations=oneClickTemplates.map(function(id){
+              return {
+                templateId:id,
+                label:postStudioTemplateLabel({id:id})[0],
+                score:100,
+                reasons:["用户手动选择"]
+              };
+            });
           }
-        );
-        if(!filteredRecommendations.length){
-          filteredRecommendations=oneClickTemplates.map(function(id){
-            return {
-              templateId:id,
-              label:postStudioTemplateLabel({id:id})[0],
-              score:0,
-              reasons:[]
-            };
+          var nextDesignGate=originalSnapshot.designGate;
+          if(nextDesignGate&&typeof nextDesignGate==="object"){
+            nextDesignGate=Object.assign({},nextDesignGate,{
+              topTemplateId:layoutOptions.template,
+              topScore:100,
+              margin:100,
+              requiresModelChoice:false,
+              reason:"user selected template"
+            });
+          }
+          runRequest.editorSnapshot=Object.assign({},originalSnapshot,{
+            availablePageTemplates:oneClickTemplates,
+            designRecommendations:filteredRecommendations,
+            designGate:nextDesignGate
           });
         }
-        runRequest.editorSnapshot=Object.assign({},originalSnapshot,{
-          availablePageTemplates:oneClickTemplates,
-          designRecommendations:filteredRecommendations
-        });
       }
     }
     if(requestedInsight){
       runRequest.taskMode=YING_INSIGHT_TASK_MODE;
     }
     delete yingContextRequest.skillIds;
+    if(requestedBeautify){
+      yingPolishRetryPrompt=String(prompt||"");
+    }
+    if(yingPolishRetryPending){
+      yingPolishRetryPending=false;
+    }else{
+      yingPolishRetryCount=0;
+    }
     native.startYingRun(JSON.stringify(runRequest),yingRequestId);
   }
   function sendYingPrompt(){
@@ -21730,6 +22852,57 @@
         setTimeout(runYingWorkspaceDiagnosis,0);
       };
       advancedDetails.appendChild(diagnoseButton);
+      var designIntelligence=window.XiaoyingDesignIntelligence;
+      if(
+        designIntelligence&&
+        typeof designIntelligence.preferences==="function"&&
+        typeof designIntelligence.undoLastPreference==="function"
+      ){
+        var designRow=document.createElement("div");
+        designRow.className="ying-profile-head";
+        var designLabel=document.createElement("strong");
+        var designUndo=document.createElement("button");
+        designUndo.type="button";
+        designUndo.className="ying-profile-edit";
+        designUndo.textContent="Undo";
+        var designClear=document.createElement("button");
+        designClear.type="button";
+        designClear.className="ying-profile-edit";
+        designClear.textContent="Clear";
+        function refreshDesignPreferenceRow(){
+          var state=designIntelligence.preferences();
+          var count=Array.isArray(state.events)?state.events.length:0;
+          designLabel.textContent="design learning"+(count?" · "+count:"");
+          designUndo.disabled=count===0;
+          designClear.disabled=
+            count===0&&
+            !Object.keys(state.modules||{}).length&&
+            !Object.keys(state.mediaLayouts||{}).length&&
+            !Object.keys(state.templates||{}).length;
+          designClear.textContent="Clear";
+          designClear.removeAttribute("data-armed");
+        }
+        designUndo.onclick=function(){
+          designIntelligence.undoLastPreference();
+          refreshDesignPreferenceRow();
+          showToast("Undid the latest design preference");
+        };
+        designClear.onclick=function(){
+          if(designClear.getAttribute("data-armed")!=="true"){
+            designClear.setAttribute("data-armed","true");
+            designClear.textContent="Clear?";
+            return;
+          }
+          designIntelligence.forgetDesignPreferences();
+          refreshDesignPreferenceRow();
+          showToast("Cleared design preferences");
+        };
+        designRow.appendChild(designLabel);
+        designRow.appendChild(designUndo);
+        designRow.appendChild(designClear);
+        advancedDetails.appendChild(designRow);
+        refreshDesignPreferenceRow();
+      }
       function memoryTypeLabel(memory){
         var category=String(memory.category||"memory");
         var type=String(memory.memoryType||"");
@@ -33912,7 +35085,10 @@
           editorV2State.place.name||
           ""
         )
-        :""
+        :"",
+      layoutModules:yingContextRequest.layoutOptions
+        ?yingNormalizeLayoutOptions(yingContextRequest.layoutOptions)
+        :null
     };
   }
   function runEditorV2HtmlWrapAction(actionId){
@@ -35571,6 +36747,10 @@
       return true;
     }
     if(noteCanvasState){
+      if(noteCanvasState.mediaOnly===true){
+        finishNoteCanvasMediaEntry();
+        return true;
+      }
       closeNoteCanvas();
       return true;
     }
@@ -39706,6 +40886,10 @@
     if(applied)closeMaTemplateChooser();
   };
   $("noteCanvasClose").onclick=function(){
+    if(noteCanvasState&&noteCanvasState.mediaOnly===true){
+      finishNoteCanvasMediaEntry();
+      return;
+    }
     closeNoteCanvas();
   };
   $("noteCanvasApply").onclick=applyNoteCanvas;
@@ -40241,6 +41425,10 @@
   };
   $("noteCanvasSend").onclick=async function(){
     if(this.disabled)return;
+    if(noteCanvasState&&noteCanvasState.mediaOnly===true){
+      finishNoteCanvasMediaEntry();
+      return;
+    }
     var directPostEdit=!!(
       editorV2State.pageEditor===true&&
       editorV2State.entryId
@@ -41124,8 +42312,148 @@
       "travel-story",
       "daily-leaf",
       "roadbook",
-      "sakura-daybook"
+      "sakura-daybook",
+      "moto-tour",
+      "coffee-notes"
     ];
+  }
+  function editorV2AiAvailableOrnaments(){
+    var safeIds=[
+      "sprig","petals","leaves","flourish","tape","bookmark","moon",
+      "stars","paperclip","stamp","arrow","bracket",
+      "eu-11","eu-12","eu-13","eu-14","eu-15","eu-16","eu-17","eu-18",
+      "eu-19","eu-20","eu-35","eu-36","eu-37","eu-38","eu-39","eu-40",
+      "v5-04","k2-w5","k2-w7","k2-p4","k2-p5","k2-a1","k2-m1","k2-m2"
+    ];
+    try{
+      var api=window.XiaoyingEditorV2||{};
+      if(typeof api.safeOrnaments==="function"){
+        return api.safeOrnaments().map(function(item){
+          return {
+            id:String(item.id||""),
+            key:String(item.key||""),
+            label:String(item.label||""),
+            category:String(item.category||"")
+          };
+        });
+      }
+      if(Array.isArray(api.STRUCTURE_SNIPPETS)){
+        return api.STRUCTURE_SNIPPETS.filter(function(item){
+          var id=String(item&&item.key||"")
+            .replace(/^structure:svg:/,"");
+          return safeIds.indexOf(id)>=0;
+        }).map(function(item){
+          return {
+            id:String(item.key||"").replace(/^structure:svg:/,""),
+            key:String(item.key||""),
+            label:String(item.label||""),
+            category:String(item.category||"")
+          };
+        });
+      }
+    }catch(error){}
+    return [];
+  }
+  function yingOrnamentSnippet(id){
+    var key="structure:svg:"+String(id||"")
+      .replace(/^structure:svg:/,"");
+    try{
+      if(window.XiaoyingEditorV2&&
+         typeof window.XiaoyingEditorV2.findSnippet==="function"){
+        var item=window.XiaoyingEditorV2.findSnippet(key);
+        return item&&item.html?String(item.html):"";
+      }
+    }catch(error){}
+    return "";
+  }
+  function yingPrepareOrnamentVariantPlan(plan){
+    if(!plan||!Array.isArray(plan.operations)){
+      return {plan:plan,variants:[]};
+    }
+    var variants=[];
+    var changed=false;
+    var operations=plan.operations.map(function(operation){
+      if(!operation||operation.op!=="insert_component")return operation;
+      var component=String(operation.component||"");
+      var maxItems=component==="route"?10:(component==="timeline"?12:0);
+      if(
+        maxItems&&Array.isArray(operation.items)&&
+        operation.items.length>maxItems
+      ){
+        changed=true;
+        return Object.assign({},operation,{
+          items:operation.items.slice(0,maxItems)
+        });
+      }
+      if(
+        component!=="ornament"||
+        !String(operation.variant||"").trim()
+      ){
+        return operation;
+      }
+      changed=true;
+      variants.push(String(operation.variant||"").trim());
+      var copy=Object.assign({},operation);
+      delete copy.variant;
+      return copy;
+    });
+    return {
+      plan:changed?Object.assign({},plan,{operations:operations}):plan,
+      variants:variants
+    };
+  }
+  function yingApplyOrnamentVariantsToHtml(html,variants){
+    var value=String(html||"");
+    if(!variants||!variants.length)return value;
+    var queue=variants.slice();
+    return value.replace(
+      /<div\b[^>]*\bdata-component-role=["']ornament["'][^>]*>[\s\S]*?<\/div>/gi,
+      function(block){
+        if(!queue.length)return block;
+        if(block.indexOf("M3 18C22 5")<0)return block;
+        var id=queue.shift();
+        var snippet=yingOrnamentSnippet(id);
+        if(!snippet)return block;
+        var blockIdMatch=block.match(
+          /\bdata-block-id=["']([^"']+)["']/i
+        );
+        var attrs=' data-component-role="ornament" data-ornament-variant="'+
+          escapeHtml(id)+'"'+
+          (blockIdMatch
+            ?' data-block-id="'+escapeHtml(blockIdMatch[1])+'"'
+            :"")+
+          ' aria-hidden="true"';
+        var snippetDiv=snippet.match(
+          /^<div\b([^>]*)>([\s\S]*)<\/div>$/i
+        );
+        if(snippetDiv){
+          var widths={
+            sprig:120,petals:96,leaves:132,flourish:170,tape:150,
+            bookmark:56,moon:150,stars:150,paperclip:54,stamp:78,
+            arrow:140,bracket:44
+          };
+          var extraStyle="display:block;margin:7px auto;";
+          if(widths[id]){
+            extraStyle+="--svg-ornament-width:"+widths[id]+"px;";
+          }
+          var snippetAttrs=snippetDiv[1];
+          var styleMatch=snippetAttrs.match(/\bstyle=["']([^"']*)["']/i);
+          if(styleMatch){
+            snippetAttrs=snippetAttrs.replace(
+              styleMatch[0],
+              'style="'+extraStyle+styleMatch[1]+'"'
+            );
+          }else{
+            snippetAttrs+=' style="'+extraStyle+'"';
+          }
+          return "<div"+snippetAttrs+attrs+">"+
+            snippetDiv[2]+"</div>";
+        }
+        return '<div style="display:flex;justify-content:center;'+
+          'margin:7px auto;max-width:100%;overflow:hidden"'+attrs+">"+
+          snippet+"</div>";
+      }
+    );
   }
   function editorV2AiPageTemplateGuides(){
     if(window.XiaoyingDesignIntelligence){
@@ -41303,6 +42631,48 @@
           "End with the original three-blossom divider centered at the bottom; no signature or footer",
           "Keep all content short and every block removable"
         ]
+      },
+      {
+        id:"moto-tour",
+        label:"Moto Tour",
+        bestFor:"motorcycle touring posts built from the ride itself: road number, bike setup, mileage, stops and what happened on the road",
+        avoidWhen:"a general diary day, a coffee tasting note, a city walk, or a ride with no motorcycle content",
+        elements:[
+          {id:"road",useWhen:"the post names a road, highway or route number"},
+          {id:"bike",useWhen:"the motorcycle or its setup matters"},
+          {id:"odo",useWhen:"mileage, fuel, time or stops were measured"},
+          {id:"stops",useWhen:"two or more timed moments carry the ride"},
+          {id:"photos",useWhen:"there are ride photos to place"},
+          {id:"load",useWhen:"carried or worn items are genuinely listed"},
+          {id:"quote",useWhen:"one real line captures the road"},
+          {id:"details",useWhen:"a secondary road detail can fold away"}
+        ],
+        layoutRules:[
+          "Use Moto Tour's road plate, bike card, odometer strip, route nodes, filmstrip, stop timeline and compact load grid",
+          "Do not fabricate fuel, elevation, surface percentages or mechanical facts; omit unsupported blocks",
+          "End with the original three-blossom divider centered at the bottom; no signature or footer"
+        ]
+      },
+      {
+        id:"coffee-notes",
+        label:"Coffee Notes",
+        bestFor:"coffee-shop and home-brew notes built from method, parameters, flavour, cup comparison and beans",
+        avoidWhen:"a route log, a long travelogue, a general diary day, or a post with no coffee at all",
+        elements:[
+          {id:"pour",useWhen:"a brewing method or coffee drink is described"},
+          {id:"params",useWhen:"ratio, dose, water, temperature or time were measured"},
+          {id:"flavour",useWhen:"real tasting words are written"},
+          {id:"photos",useWhen:"there are cup, bean or cafe photos"},
+          {id:"cups",useWhen:"two or more drinks are compared"},
+          {id:"beans",useWhen:"origin, process or roast matters"},
+          {id:"aside",useWhen:"a real side note adds rhythm"},
+          {id:"gear",useWhen:"equipment is actually mentioned"}
+        ],
+        layoutRules:[
+          "Use Coffee Notes' pour card, parameter strip, flavour notes, photo group, cup notes and bean cards",
+          "Do not fabricate percentages, scores, temperatures, origins or demo drinks; omit unsupported blocks",
+          "End with the closing note only; no signature or footer"
+        ]
       }
     ];
   }
@@ -41325,13 +42695,34 @@
     );
     snapshot.currentPageTemplateId=currentTemplateId;
     snapshot.designPreferences=preferences;
+    snapshot.designPreferredIntent=
+      typeof intelligence.preferredIntent==="function"
+        ?intelligence.preferredIntent(preferences)
+        :"balanced";
+    snapshot.designPreferredMediaLayouts=
+      typeof intelligence.preferredMediaLayouts==="function"
+        ?intelligence.preferredMediaLayouts(preferences)
+        :[];
     snapshot.designProfiles=intelligence.guides(available);
+    snapshot.templateSkills=
+      typeof intelligence.skills==="function"
+        ?intelligence.skills(available)
+        :[];
     snapshot.designRecommendations=recommendations;
     snapshot.designGate=intelligence.gate(recommendations);
     snapshot.finishGuidance=
       typeof intelligence.finishGuidance==="function"
         ?intelligence.finishGuidance(snapshot.blocks)
         :null;
+    snapshot.editorialBrief=
+      typeof intelligence.editorialBrief==="function"
+        ?intelligence.editorialBrief(snapshot.blocks,{
+          mediaCount:Number(
+            snapshot.mediaPlan&&snapshot.mediaPlan.uniquePhotosAndVideos
+          )||0
+        })
+        :null;
+    snapshot.availableOrnaments=editorV2AiAvailableOrnaments();
     snapshot.designJury=intelligence.jury(
       source,
       available,
@@ -41376,7 +42767,8 @@
     var host=parsed.createElement("div");
     var selectors=[
       "p","h1","h2","h3","h4","blockquote","ul","ol",
-      "table","pre","figure","img","video","audio","details","hr"
+      "table","pre","figure","img","video","audio","details","hr",
+      "div[data-component-role]"
     ].join(",");
     function collect(node){
       Array.prototype.slice.call(node.children||[]).forEach(
@@ -41388,6 +42780,32 @@
               '[data-fused-role="meta"],footer'
             )
           ){
+            return;
+          }
+          if(child.matches(".rb-stop")){
+            var stopTitle=String(
+              child.querySelector("strong")&&
+              child.querySelector("strong").textContent||""
+            ).trim();
+            var stopDetail=String(
+              child.querySelector("span")&&
+              child.querySelector("span").textContent||""
+            ).trim();
+            var stopText=stopTitle&&stopDetail
+              ?stopTitle+"，"+stopDetail
+              :(stopTitle||stopDetail||
+                String(child.textContent||"").trim());
+            if(stopText){
+              var stopParagraph=parsed.createElement("p");
+              var stopId=String(
+                child.getAttribute("data-block-id")||""
+              ).trim();
+              if(stopId){
+                stopParagraph.setAttribute("data-block-id",stopId);
+              }
+              stopParagraph.textContent=stopText;
+              host.appendChild(stopParagraph);
+            }
             return;
           }
           if(child.matches(selectors)){
@@ -41410,12 +42828,14 @@
     collect(root);
     return host.innerHTML||value;
   }
-  function editorV2PageAiSnapshot(overrides){
-    if(
-      !noteCanvasState||
-      typeof DOMParser==="undefined"
-    )return null;
-    var source=String($("noteCanvasSource").value||"");
+  function editorV2PageAiSnapshot(overrides,sourceOverride){
+    if(typeof DOMParser==="undefined")return null;
+    var externalSource=typeof sourceOverride==="string"&&
+      sourceOverride.trim();
+    if(!noteCanvasState&&!externalSource)return null;
+    var source=String(
+      externalSource||$("noteCanvasSource").value||""
+    );
     if(!source.trim())return null;
     var parsed=new DOMParser().parseFromString(
       "<body>"+source+"</body>",
@@ -41432,7 +42852,7 @@
     var counters={};
     var nodes=Array.prototype.filter.call(
       parsed.body.querySelectorAll(
-        "p,h1,h2,h3,h4,blockquote,li"
+        "p,h1,h2,h3,h4,blockquote,li,.rb-stop"
       ),
       function(node){
         if(node.closest('[data-editor-only="true"],[aria-hidden="true"]')){
@@ -41467,6 +42887,21 @@
         :(tagName==="BLOCKQUOTE"
         ?"blockquote"
         :(/^H[1-4]$/.test(tagName)?"heading":"paragraph"));
+      var blockText=String(node.textContent||"")
+        .replace(/\s+/g," ").trim();
+      if(node.matches(".rb-stop")){
+        var blockTitle=String(
+          node.querySelector("strong")&&
+          node.querySelector("strong").textContent||""
+        ).replace(/\s+/g," ").trim();
+        var blockDetail=String(
+          node.querySelector("span")&&
+          node.querySelector("span").textContent||""
+        ).replace(/\s+/g," ").trim();
+        blockText=blockTitle&&blockDetail
+          ?blockTitle+"，"+blockDetail
+          :(blockTitle||blockDetail||blockText);
+      }
       return {
         id:id,
         type:type,
@@ -41474,11 +42909,27 @@
           ?1
           :(tagName==="H2"?2:(tagName==="H3"?3:
             (tagName==="H4"?4:undefined))),
-        role:String(
-          node.getAttribute("data-fused-role")||
-          container&&container.getAttribute("data-fused-role")||""
-        ),
-        text:String(node.textContent||"").replace(/\s+/g," ").trim()
+        role:(function(){
+          var explicit=String(
+            node.getAttribute("data-fused-role")||
+            container&&container.getAttribute("data-fused-role")||""
+          );
+          if(explicit)return explicit;
+          if(node.matches(".rb-kicker,.dl-kicker,.sdb-kicker")){
+            return "ornament";
+          }
+          if(node.matches(".rb-intro"))return "summary";
+          if(node.matches(".rb-quote,.dl-quote"))return "quote";
+          if(node.matches(".rb-stop"))return "roadbook-stop";
+          return "";
+        })(),
+        component:(function(){
+          var componentContainer=node.closest("[data-component-role]");
+          return componentContainer
+            ?String(componentContainer.getAttribute("data-component-role")||"")
+            :"";
+        })(),
+        text:blockText
       };
     });
     var withIds=parsed.body.innerHTML;
@@ -41608,10 +43059,11 @@
     return next;
   }
   function editorV2PageAiPreview(plan){
+    var pendingSnapshot=editorV2AiPendingSnapshot||
+      editorV2PageAiSnapshot();
     var source=String(
-      editorV2AiPendingSnapshot&&
-      (editorV2AiPendingSnapshot.planHtml||
-        editorV2AiPendingSnapshot.pageHtml)||
+      pendingSnapshot&&
+      (pendingSnapshot.planHtml||pendingSnapshot.pageHtml)||
       $("noteCanvasSource").value||
       ""
     );
@@ -41624,14 +43076,15 @@
     ){
       return editorV2PageAiLegacyPreview(plan);
     }
-    var snapshot=editorV2AiPendingSnapshot||
-      editorV2PageAiSnapshot();
+    var snapshot=pendingSnapshot;
     if(!snapshot){
       return {ok:false,error:"This post is not ready for AI editing."};
     }
+    var ornamentPrep=yingPrepareOrnamentVariantPlan(plan);
+    var workingPlan=ornamentPrep.plan;
     var planned=window.XiaoyingEditorV2.planCommand(
       snapshot,
-      plan,
+      workingPlan,
       {
         html:source,
         themeId:editorV2State.themeId||"plain",
@@ -41644,6 +43097,31 @@
         ok:false,
         error:"Ying's edit plan could not be prepared."
       };
+    }
+    if(ornamentPrep.variants.length){
+      planned.nextHtml=yingApplyOrnamentVariantsToHtml(
+        planned.nextHtml,
+        ornamentPrep.variants
+      );
+    }
+    if(yingPendingLayoutGuard.length){
+      var guardedLayoutHtml=editorV2SimulatedPlanHtml(
+        planned,
+        source
+      );
+      var guardedLayoutCheck=yingVerifyOneClickLayoutText(
+        yingPendingLayoutGuard,
+        guardedLayoutHtml
+      );
+      if(!guardedLayoutCheck.ok){
+        return {
+          ok:false,
+          error:"排版预览会丢失原文第 "+
+            guardedLayoutCheck.missing.join("、")+
+            " 段，已拦截，原文未改动。"
+        };
+      }
+      planned.layoutGuardBlocks=yingPendingLayoutGuard.slice();
     }
     var textOperations=(plan&&Array.isArray(plan.operations)
       ?plan.operations
@@ -43095,6 +44573,9 @@
       postScope:"current-post",
       editorSnapshot:snapshot,
       yiLayout:openOptions.yiLayout||null,
+      layoutOptions:openOptions.layoutOptions
+        ?Object.assign({},openOptions.layoutOptions)
+        :null,
       suggestedPrompt:String(openOptions.suggestedPrompt||"")
     });
     if(openOptions.forcePrompt===true){
@@ -43388,6 +44869,49 @@
     $("editorV2AiError").hidden=false;
     $("editorV2AiApply").disabled=true;
   }
+  function yingLayoutComparableText(value){
+    return String(value||"")
+      .toLowerCase()
+      .replace(/[\s\u00a0\u3000]/g,"")
+      .replace(/[，。,.!?！？、；;：:·•—\-–…“”"'「」『』（）()【】\[\]《》<>]/g,"");
+  }
+  function yingLayoutVisibleText(value){
+    var html=String(value||"");
+    if(typeof DOMParser!=="function"){
+      return html
+        .replace(/<style\b[\s\S]*?<\/style>/gi," ")
+        .replace(/<script\b[\s\S]*?<\/script>/gi," ")
+        .replace(/<[^>]*>/g," ");
+    }
+    var parsed=new DOMParser().parseFromString(html,"text/html");
+    Array.prototype.forEach.call(
+      parsed.querySelectorAll("style,script"),
+      function(node){node.remove()}
+    );
+    return String(parsed.body&&parsed.body.textContent||"");
+  }
+  function yingLayoutTextPreserved(expected,afterText){
+    var needle=yingLayoutComparableText(expected);
+    var haystack=yingLayoutComparableText(afterText);
+    if(!needle)return true;
+    if(haystack.indexOf(needle)>=0)return true;
+    var cursor=0;
+    for(var index=0;index<needle.length;index+=1){
+      cursor=haystack.indexOf(needle.charAt(index),cursor);
+      if(cursor<0)return false;
+      cursor+=1;
+    }
+    return true;
+  }
+  function yingVerifyOneClickLayoutText(blocks,afterHtml){
+    var expected=Array.isArray(blocks)?blocks:[];
+    if(!expected.length)return {ok:true,missing:[]};
+    var visible=yingLayoutVisibleText(afterHtml);
+    var missing=expected.filter(function(block){
+      return !yingLayoutTextPreserved(block.text,visible);
+    }).map(function(block){return block.index});
+    return {ok:!missing.length,missing:missing};
+  }
   function verifyEditorV2AppliedIntegrity(beforeSource,afterSource,options){
     var before=editorV2VisualIntegrity(beforeSource);
     var after=editorV2VisualIntegrity(afterSource);
@@ -43467,6 +44991,7 @@
       var beforeSource=$("noteCanvasSource").value;
       var planned=editorV2PageAiPreviewData;
       var next=String(planned.nextHtml||"");
+      var layoutWarningText="";
       var templateId=String(planned.nextPageTemplateId||"");
       var nextTemplateId=noteCanvasState.templateId;
       var nextStyleId=noteCanvasState.styleId;
@@ -43544,6 +45069,22 @@
           nextStyleId="editorial";
         }
       }
+      if(Array.isArray(planned.layoutGuardBlocks)&&
+         planned.layoutGuardBlocks.length){
+        var layoutTextCheck=yingVerifyOneClickLayoutText(
+          planned.layoutGuardBlocks,
+          next
+        );
+        if(!layoutTextCheck.ok){
+          $("editorV2AiError").textContent=
+            "排版结果会丢失原文第 "+
+            layoutTextCheck.missing.join("、")+
+            " 段，已拦截，原文未改动。";
+          $("editorV2AiError").hidden=false;
+          $("editorV2AiStatus").textContent="Preview blocked";
+          return;
+        }
+      }
       var integrity=verifyEditorV2AppliedIntegrity(
         beforeSource,
         next,
@@ -43554,6 +45095,75 @@
         $("editorV2AiError").hidden=false;
         $("editorV2AiStatus").textContent="Preview blocked";
         return;
+      }
+      if(nextTemplateId){
+        var renderedReview=noteCanvasRenderedReview(
+          next,
+          nextTemplateId,
+          planned.nextPageDesignIntent||"balanced",
+          beforeSource
+        );
+        if(renderedReview){
+          var criticalLayoutChecks=
+            noteCanvasReviewCriticalChecks(renderedReview);
+          if(criticalLayoutChecks.length){
+            $("editorV2AiError").textContent=
+              "排版预览检查未通过："+
+              criticalLayoutChecks.map(function(check){
+                return check.label;
+              }).join("、")+
+              "。原文未改动，请重新生成或调整后再应用。";
+            $("editorV2AiError").hidden=false;
+            $("editorV2AiStatus").textContent="Preview blocked";
+            return;
+          }
+          if(renderedReview.findings.length){
+            layoutWarningText=renderedReview.findings.slice(0,2).join(" · ");
+          }
+          noteCanvasState.designReview=renderedReview;
+        }
+      }
+      if(window.XiaoyingDesignIntelligence){
+        var acceptedDesignOperations=(
+          editorV2AiResultPlan||
+          editorV2AiResultOriginalPlan||
+          {}
+        ).operations||[];
+        recordYingDesignDecision(
+          "accepted",
+          acceptedDesignOperations
+        );
+        if(
+          editorV2AiResultOriginalPlan&&
+          editorV2AiResultDisabled&&
+          editorV2AiResultDisabled.size
+        ){
+          recordYingDesignDecision(
+            "rejected",
+            (editorV2AiResultOriginalPlan.operations||[]).filter(
+              function(_operation,index){
+                return editorV2AiResultDisabled.has(index);
+              }
+            )
+          );
+        }
+        if(
+          nextTemplateId&&
+          typeof window.XiaoyingDesignIntelligence.remember==="function"
+        ){
+          window.XiaoyingDesignIntelligence.remember(
+            nextTemplateId,
+            "selected"
+          );
+        }
+        if(
+          planned.nextPageDesignIntent&&
+          typeof window.XiaoyingDesignIntelligence.rememberIntent==="function"
+        ){
+          window.XiaoyingDesignIntelligence.rememberIntent(
+            planned.nextPageDesignIntent
+          );
+        }
       }
       noteCanvasState.templateId=nextTemplateId;
       recordYingExpressionDecision(
@@ -43588,7 +45198,12 @@
       $("editorV2AiUndo").disabled=false;
       $("editorV2AiStatus").textContent=
         "Applied · media and structure preserved";
-      showToast("Applied to this post. Tap Send to publish.");
+      showToast(
+        layoutWarningText
+          ?"Applied with layout warning: "+layoutWarningText+
+            ". Tap Send to publish."
+          :"Applied to this post. Tap Send to publish."
+      );
       return;
     }
     if(!editorV2State.api||!editorV2AiPreviewData)return;
@@ -45473,8 +47088,12 @@
     if(/\bxy-sakura-daybook\b/i.test(value))return "sakura-daybook";
     if(/\bapp-daily-leaf\b/i.test(value))return "daily-leaf";
     if(/\bapp-roadbook\b/i.test(value))return "roadbook";
+    if(/\bapp-moto-tour\b/i.test(value))return "moto-tour";
+    if(/\bapp-coffee-notes\b/i.test(value))return "coffee-notes";
     var style=String(themeId||"");
     if(style==="sakura-daybook")return "sakura-daybook";
+    if(style==="moto-tour")return "moto-tour";
+    if(style==="coffee-notes")return "coffee-notes";
     if(style==="littleh-long-journal")return "long-journal";
     if(style==="littleh-travel-story")return "travel-story";
     return "";
@@ -46582,7 +48201,13 @@
       );
       noteCanvasState.pendingUnifiedMedia=null;
       noteCanvasState.contentAnchor=null;
-      return noteCanvasPersistPreviewHtml(article,before);
+      var audioSaved=noteCanvasPersistPreviewHtml(article,before);
+      if(audioSaved&&noteCanvasState.mediaOnly===true){
+        setTimeout(function(){
+          finishNoteCanvasMediaEntry(files.length);
+        },60);
+      }
+      return audioSaved;
     }
     var preset=layout==="polaroid"?"polaroids":layout;
     var presetLayout=!!preset;
@@ -46657,7 +48282,13 @@
     );
     noteCanvasState.pendingUnifiedMedia=null;
     noteCanvasState.contentAnchor=null;
-    return noteCanvasPersistPreviewHtml(article,before);
+    var mediaSaved=noteCanvasPersistPreviewHtml(article,before);
+    if(mediaSaved&&noteCanvasState.mediaOnly===true){
+      setTimeout(function(){
+        finishNoteCanvasMediaEntry(files.length);
+      },60);
+    }
+    return mediaSaved;
   }
   function applyPageMediaLayout(kind,layout){
     var article=noteCanvasPreviewArticle();
@@ -46805,12 +48436,47 @@
     }
     $("noteCanvasUndo").disabled=!noteCanvasUndoAvailable();
   }
+  function noteCanvasMarkDirty(){
+    if(!noteCanvasState||!editorV2State.open)return;
+    editorV2State.dirty=true;
+    if(editingSessionRegistry&&editorV2SessionToken){
+      editingSessionRegistry.update(
+        editorV2SessionToken,
+        {dirty:true}
+      );
+    }
+    clearTimeout(noteCanvasDraftTimer);
+    noteCanvasDraftTimer=setTimeout(function(){
+      noteCanvasDraftTimer=0;
+      if(noteCanvasState&&editorV2State.open){
+        persistNoteCanvasDraftNow();
+      }
+    },650);
+  }
   function noteCanvasCommitMutation(before){
     if(!noteCanvasState)return;
+    var previous=before||noteCanvasState.lastStable;
+    var currentSource=$("noteCanvasSource")
+      ?$("noteCanvasSource").value
+      :"";
+    if(
+      previous&&
+      previous.templateId&&
+      previous.templateId===noteCanvasState.templateId&&
+      window.XiaoyingDesignIntelligence&&
+      typeof window.XiaoyingDesignIntelligence.rememberAdjustment==="function"
+    ){
+      window.XiaoyingDesignIntelligence.rememberAdjustment(
+        previous.templateId,
+        previous.source,
+        currentSource
+      );
+    }
     noteCanvasState.aiUndo=null;
-    noteCanvasPushSnapshot(before||noteCanvasState.lastStable);
+    noteCanvasPushSnapshot(previous);
     noteCanvasState.lastStable=noteCanvasSnapshot();
     $("noteCanvasUndo").disabled=!noteCanvasUndoAvailable();
+    noteCanvasMarkDirty();
   }
   function scheduleNoteCanvasHistory(){
     if(!noteCanvasState)return;
@@ -46819,7 +48485,22 @@
       noteCanvasHistoryTimer=0;
       if(!noteCanvasState)return;
       var current=noteCanvasSnapshot();
-      noteCanvasPushSnapshot(noteCanvasState.lastStable);
+      var previous=noteCanvasState.lastStable;
+      if(
+        previous&&
+        previous.templateId&&
+        previous.templateId===current.templateId&&
+        previous.source!==current.source&&
+        window.XiaoyingDesignIntelligence&&
+        typeof window.XiaoyingDesignIntelligence.rememberAdjustment==="function"
+      ){
+        window.XiaoyingDesignIntelligence.rememberAdjustment(
+          previous.templateId,
+          previous.source,
+          current.source
+        );
+      }
+      noteCanvasPushSnapshot(previous);
       noteCanvasState.lastStable=current;
     },420);
   }
@@ -47905,7 +49586,9 @@
       "travel-story":["Travel story","Journey"],
       "daily-leaf":["Daily leaf","Short daily"],
       "roadbook":["Roadbook","Route log"],
-      "sakura-daybook":["Sakura Daybook","Life mix"]
+      "sakura-daybook":["Sakura Daybook","Life mix"],
+      "moto-tour":["Moto Tour","Ride journal"],
+      "coffee-notes":["Coffee Notes","Tasting note"]
     };
     return labels[String(template&&template.id||"")]||[
       String(template&&template.label||"Template"),
@@ -47923,6 +49606,77 @@
     );
     renderPostStudioTemplatePanel();
     return noteCanvasState.designReview;
+  }
+  function noteCanvasRenderedReview(sourceHtml,templateId,intent,beforeHtml){
+    var intelligence=window.XiaoyingDesignIntelligence;
+    var htmlTemplate=window.XiaoyingHtmlTemplate;
+    if(
+      !intelligence||
+      typeof intelligence.reviewDocument!=="function"||
+      !htmlTemplate||
+      typeof htmlTemplate.pageCssForStyle!=="function"||
+      !templateId
+    )return null;
+    var kit=window.XiaoyingNoteCanvas||{};
+    var template=typeof kit.templateById==="function"
+      ?kit.templateById(templateId)
+      :null;
+    var styleId=String(
+      template&&template.pageStyleId||
+      (templateId==="long-journal"
+        ?"littleh-long-journal"
+        :(templateId==="travel-story"
+          ?"littleh-travel-story"
+          :templateId))
+    );
+    var css=htmlTemplate.pageCssForStyle(styleId);
+    var frame=document.createElement("iframe");
+    frame.setAttribute("aria-hidden","true");
+    frame.tabIndex=-1;
+    frame.style.cssText=
+      "position:fixed;left:-10000px;top:0;width:375px;height:900px;"+
+      "border:0;visibility:hidden;pointer-events:none";
+    document.body.appendChild(frame);
+    try{
+      var doc=frame.contentDocument;
+      if(!doc)return null;
+      doc.open();
+      doc.write(
+        "<!doctype html><html><head><meta charset='utf-8'><style>"+
+        "html,body{margin:0;padding:0;width:375px;max-width:375px;"+
+        "overflow-x:hidden}"+
+        String(css||"")+
+        "</style></head><body><main class='journal-document' "+
+        "data-theme='page-template'>"+
+        String(sourceHtml||"")+
+        "</main></body></html>"
+      );
+      doc.close();
+      return intelligence.reviewDocument(
+        doc,
+        String(beforeHtml||""),
+        templateId,
+        intent||"balanced"
+      );
+    }catch(error){
+      return null;
+    }finally{
+      frame.remove();
+    }
+  }
+  function noteCanvasReviewCriticalChecks(review){
+    var critical={
+      no_horizontal_overflow:true,
+      media_complete:true,
+      media_aspect:true,
+      media_single_row:true,
+      component_overlap:true
+    };
+    return (Array.isArray(review&&review.layoutChecks)
+      ?review.layoutChecks
+      :[]).filter(function(check){
+        return check&&!check.ok&&critical[String(check.id||"")];
+      });
   }
   function postStudioTemplateCardsMarkup(reviewMarkup,activeTemplateId,plainActive){
     var kit=window.XiaoyingNoteCanvas||{};
@@ -48964,6 +50718,34 @@
     if(next==="style")renderPostStudioStylePanel();
     setPostStudioPanelOpen(true);
     setPostStudioPanelHeight(postStudioPanelDefaultHeight(),true);
+    syncNoteCanvasMediaEntryChrome();
+    return true;
+  }
+  function syncNoteCanvasMediaEntryChrome(){
+    if(!noteCanvasState)return;
+    var mediaOnly=noteCanvasState.mediaOnly===true;
+    var canvas=$("noteCanvas");
+    canvas.classList.toggle("media-entry",mediaOnly);
+    $("postStudioPanel").classList.toggle("is-media-only",mediaOnly);
+    canvas.setAttribute("aria-label",mediaOnly?"ME":"MA");
+    $("noteCanvasTitleLabel").textContent=mediaOnly?"ME":"MA";
+    $("noteCanvasSend").textContent=mediaOnly?"Done":"Send";
+  }
+  function finishNoteCanvasMediaEntry(count){
+    if(!noteCanvasState)return false;
+    noteCanvasState.mediaOnly=false;
+    postStudioCloseSections();
+    setPostStudioPanelOpen(false);
+    syncNoteCanvasMediaEntryChrome();
+    setNoteCanvasViewMode();
+    scheduleNoteCanvasPreview();
+    var added=Number(count)||0;
+    showToast(
+      added
+        ?added+(added===1?" media item added":" media items added")+
+          " · review, then tap Send"
+        :"Media closed"
+    );
     return true;
   }
   function setNoteCanvasViewMode(){
@@ -49725,7 +51507,7 @@
       editorV2State.pageEditor===true&&
       editorV2State.entryId
     );
-    $("noteCanvasSave").hidden=$("noteCanvasApply").hidden;
+    $("noteCanvasSave").hidden=false;
     $("noteCanvasTemplatesButton").hidden=false;
     var styles=Array.isArray(htmlKit.styleVariants)
       ?htmlKit.styleVariants
@@ -49755,6 +51537,7 @@
     $("noteCanvasTitleLabel").textContent=mediaOnly?"ME":"MA";
     if(mediaOnly)postStudioSetTool("media");
     else if(openOptions.tools===true)setPostStudioPanelOpen(true);
+    syncNoteCanvasMediaEntryChrome();
     setNoteCanvasViewMode();
     $("noteCanvasPreview").onload=bindNoteCanvasPreviewEditing;
     scheduleNoteCanvasPreview();
@@ -49780,13 +51563,16 @@
     clearTimeout(noteCanvasLocateTimer);
     clearTimeout(noteCanvasMarkerTimer);
     clearTimeout(noteCanvasSourceMarkerTimer);
+    clearTimeout(noteCanvasDraftTimer);
     noteCanvasPreviewTimer=0;
     noteCanvasHistoryTimer=0;
     noteCanvasLocateTimer=0;
     noteCanvasMarkerTimer=0;
     noteCanvasSourceMarkerTimer=0;
+    noteCanvasDraftTimer=0;
     noteCanvasSourceScrollGuard=false;
     $("noteCanvasSend").disabled=false;
+    $("noteCanvasSend").textContent="Send";
     $("noteCanvasSourceLocator").hidden=true;
     closeNoteCanvasPageMediaActions();
     $("noteCanvas").classList.remove("page-photo-actions");
@@ -49808,6 +51594,13 @@
     postStudioTargetState=null;
     clearPostStudioPortraitSelection();
     postStudioTextSelectionRange=null;
+    if(
+      closeWholeEditor&&
+      editorV2State.open&&
+      editorV2State.dirty
+    ){
+      persistNoteCanvasDraftNow();
+    }
     noteCanvasState=null;
     if(closeWholeEditor)closeEditorV2();
   }
@@ -50201,6 +51994,15 @@
       native.saveEditorDraft(
         JSON.stringify(payload),
         String(Date.now())
+      );
+    }
+    clearTimeout(noteCanvasDraftTimer);
+    noteCanvasDraftTimer=0;
+    editorV2State.dirty=false;
+    if(editingSessionRegistry&&editorV2SessionToken){
+      editingSessionRegistry.update(
+        editorV2SessionToken,
+        {dirty:false}
       );
     }
     return true;

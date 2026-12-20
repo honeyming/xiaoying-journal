@@ -385,6 +385,10 @@ class YingAgentLoopTest {
         assertTrue(systemPrompt.contains("sakura-daybook"))
         assertTrue(systemPrompt.contains("daily-leaf"))
         assertTrue(systemPrompt.contains("roadbook"))
+        assertTrue(systemPrompt.contains("moto-tour"))
+        assertTrue(systemPrompt.contains("coffee-notes"))
+        assertTrue(systemPrompt.contains("templateSkills"))
+        assertTrue(systemPrompt.contains("grammar.freeMix=true"))
         assertTrue(
             systemPrompt.contains(
                 "never substitute fused-journal for it",
@@ -1010,6 +1014,52 @@ class YingAgentLoopTest {
                 ?.getJSONArray("items")
                 ?.getJSONObject(0)
                 ?.getString("tool"),
+        )
+    }
+
+    @Test
+    fun capsRepeatedPlanTextWhenTheRequestAsksToPreserveOriginalText() {
+        var calls = 0
+        val context = JSONObject()
+            .put("page", "editor")
+            .put("postScope", "current-post")
+            .put(
+                "editorSnapshot",
+                JSONObject()
+                    .put("documentId", "draft-1")
+                    .put("documentHash", "doc-test")
+                    .put(
+                        "blocks",
+                        JSONArray().put(
+                            JSONObject()
+                                .put("id", "blk-1")
+                                .put("type", "paragraph")
+                                .put("text", "保留这段正文。"),
+                        ),
+                    ),
+            )
+        val loop = YingAgentLoop(
+            model = { _, _ ->
+                calls += 1
+                turn(
+                    """{"kind":"plan","message":"按模板原生模块排版"}""",
+                )
+            },
+            readTool = { _, _ -> JSONObject() },
+        )
+
+        val result = loop.run(
+            JSONObject().put(
+                "prompt",
+                "一键排版，不要删除或重复原文，保留全部正文和事实。",
+            ),
+            context,
+        )
+
+        assertEquals("error", result.kind)
+        assertTrue(calls <= 5)
+        assertTrue(
+            result.message.contains("could not turn that plan"),
         )
     }
 

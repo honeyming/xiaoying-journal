@@ -587,11 +587,19 @@ class YingCoordinator(
                     return@execute
                 }
 
-                val localSkillAnswer = localSkillRunner?.run(
-                    requestedSkillIds,
-                    prompt,
-                    context,
-                )
+                val editorModelWork =
+                    request.optBoolean("oneClickLayout", false) ||
+                        request.optBoolean("fullPolish", false) ||
+                        request.optBoolean("autoRelayout", false)
+                val localSkillAnswer = if (editorModelWork) {
+                    null
+                } else {
+                    localSkillRunner?.run(
+                        requestedSkillIds,
+                        prompt,
+                        context,
+                    )
+                }
                 if (localSkillAnswer != null) {
                     val staged = JSONArray()
                     localSkillAnswer.draft?.let { draft ->

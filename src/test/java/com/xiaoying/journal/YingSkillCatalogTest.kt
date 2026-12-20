@@ -51,6 +51,21 @@ class YingSkillCatalogTest {
             "*",
             study.getJSONArray("networkDomains").getString(0),
         )
+        val templates = YingSkillCatalog.bundle("xiaoying-post-templates")
+        assertEquals("1.0.0", templates.getString("version"))
+        assertEquals(0, templates.getJSONArray("networkDomains").length())
+        assertTrue(
+            templates.getString("instructions")
+                .contains("DesignProfile"),
+        )
+        assertTrue(
+            templates.getString("instructions")
+                .contains("Demo entries are examples only"),
+        )
+        assertTrue(
+            templates.getString("instructions")
+                .contains("data-moto-block"),
+        )
     }
 
     @Test

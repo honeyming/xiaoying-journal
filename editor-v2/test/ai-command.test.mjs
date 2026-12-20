@@ -1047,6 +1047,44 @@ test("accepts safe ornamental and media-slot inserts", () => {
   );
 });
 
+test("accepts curated SVG ornament variants and rejects unknown ones", () => {
+  const accepted = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "insert_component",
+          afterBlockId: "blk-body",
+          component: "ornament",
+          variant: "petals",
+        },
+      ],
+    },
+    snapshot,
+  );
+  assert.equal(accepted.ok, true);
+  assert.equal(accepted.plan.operations[0].variant, "petals");
+
+  const rejected = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "insert_component",
+          afterBlockId: "blk-body",
+          component: "ornament",
+          variant: "unknown-ornament",
+        },
+      ],
+    },
+    snapshot,
+  );
+  assert.equal(rejected.ok, false);
+  assert.match(rejected.error, /not an available ornament variant/);
+});
+
 test("normalizes review-only title, summary and draft suggestions", () => {
   const result = normalizeCommandPlan(
     {
