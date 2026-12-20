@@ -7111,7 +7111,7 @@ test("keeps Insight read-only mode isolated from normal and editor Ying", () => 
   );
   assert.match(
     yingAgentLoopSource,
-    /!toolExecuted &&\s*!insightRun &&\s*promptRequiresToolExecution\(prompt\)/
+    /!toolExecuted &&\s*!insightRun &&\s*\(\s*promptRequiresToolExecution\(prompt\) \|\|\s*shouldStageEditorPlan\s*\)/
   );
   assert.match(
     yingAgentLoopSource,

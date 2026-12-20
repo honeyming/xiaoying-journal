@@ -2224,7 +2224,6 @@ export function planCommand(
       operation.op === "expand_mind_map" ||
       operation.op === "insert_title" ||
       operation.op === "insert_heading" ||
-      operation.op === "split_paragraph" ||
       operation.op === "insert_draft" ||
       (["insert_component", "replace_with_component"].includes(
         operation.op,

@@ -906,6 +906,114 @@ class YingAgentLoopTest {
     }
 
     @Test
+    fun retriesTextOnlyEditorPlanUntilStageEditorPlanIsCalled() {
+        val plan = JSONObject()
+            .put("version", 1)
+            .put("scope", "document")
+            .put("summary", "Keep the current flow")
+            .put(
+                "operations",
+                JSONArray().put(
+                    JSONObject()
+                        .put("op", "no_change")
+                        .put("reason", "The order is already clear."),
+                ),
+            )
+        val decisions = ArrayDeque(
+            listOf(
+                turn("""{"kind":"plan","message":"Inspect the current order"}"""),
+                turn("""{"kind":"plan","message":"Keep the natural order"}"""),
+                turn(
+                    """{"kind":"final","message":"可审阅计划：replace_text ..."}""",
+                ),
+                turn(
+                    JSONObject()
+                        .put("kind", "tool_call")
+                        .put(
+                            "calls",
+                            JSONArray().put(
+                                JSONObject()
+                                    .put("id", "c1")
+                                    .put("tool", "stage_editor_plan")
+                                    .put(
+                                        "arguments",
+                                        JSONObject().put("plan", plan),
+                                    ),
+                            ),
+                        )
+                        .toString(),
+                ),
+                turn("""{"kind":"final","message":"Ready to review"}"""),
+            ),
+        )
+        var callCount = 0
+        val context = JSONObject()
+            .put("page", "editor")
+            .put("postScope", "current-post")
+            .put("quickAction", true)
+            .put(
+                "editorSnapshot",
+                JSONObject()
+                    .put("documentId", "draft-1")
+                    .put("documentHash", "doc-test")
+                    .put(
+                        "blocks",
+                        JSONArray().put(
+                            JSONObject()
+                                .put("id", "blk-1")
+                                .put("type", "paragraph")
+                                .put("text", "早上出发，后来发现慢一点刚好。"),
+                        ),
+                    ),
+            )
+        val loop = YingAgentLoop(
+            model = { messages, _ ->
+                if (callCount == 2) {
+                    assertTrue(
+                        messages.toString().contains(
+                            "must be kind=tool_call",
+                        ),
+                    )
+                }
+                if (callCount == 3) {
+                    assertTrue(
+                        messages.toString().contains(
+                            "has not been staged",
+                        ),
+                    )
+                }
+                callCount += 1
+                decisions.removeFirst()
+            },
+            readTool = { _, _ -> JSONObject() },
+            mutationTool = { validated, _ ->
+                JSONObject()
+                    .put("staged", true)
+                    .put("arguments", validated.call.arguments)
+            },
+        )
+
+        val result = loop.run(
+            JSONObject().put(
+                "prompt",
+                "检查并整理这篇帖子的逻辑流向，只返回可审阅的移动、合并、拆分和必要过渡修整。",
+            ),
+            context,
+        )
+
+        assertEquals("final", result.kind)
+        assertEquals(5, result.rounds)
+        assertEquals(
+            "stage_editor_plan",
+            result.result
+                ?.getJSONObject("changeSet")
+                ?.getJSONArray("items")
+                ?.getJSONObject(0)
+                ?.getString("tool"),
+        )
+    }
+
+    @Test
     fun finalUsesTheFrameworkStagedResultInsteadOfTheModelSummary() {
         val decisions = ArrayDeque(
             listOf(

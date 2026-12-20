@@ -132,6 +132,7 @@ class YingContextAssembler(
             )
             .put("editorMode", request.stringOrBlank("editorMode"))
             .put("postScope", postScope)
+            .put("quickAction", request.optBoolean("quickAction"))
             .put(
                 "currentPost",
                 current?.let(::currentPost) ?: JSONObject.NULL,

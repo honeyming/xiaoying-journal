@@ -90,8 +90,12 @@ class YingAgentLoop(
             context.optString("taskMode") == YingInsightContext.TASK_MODE
         val shouldStageEditorPlan =
             runtimeDirective.isNotBlank() &&
-                editorWorkRequest(prompt)
+                (
+                    context.optBoolean("quickAction") ||
+                        editorWorkRequest(prompt)
+                    )
         var editorStagePrompted = false
+        var editorStagePrompts = 0
 
         val messages = checkpoint?.optJSONArray("messages")
             ?.let { JSONArray(it.toString()) }
@@ -432,7 +436,10 @@ class YingAgentLoop(
                 ) &&
                 !toolExecuted &&
                 !insightRun &&
-                promptRequiresToolExecution(prompt) &&
+                (
+                    promptRequiresToolExecution(prompt) ||
+                        shouldStageEditorPlan
+                    ) &&
                 staged.length() == 0
             ) {
                 if (
@@ -460,12 +467,22 @@ class YingAgentLoop(
                         .put("role", "user")
                         .put(
                             "content",
-                            "The user explicitly requested a phone action. " +
-                                "Do not answer from memory yet. Call the " +
-                                "appropriate available tool now with a valid " +
-                                "Ying tool_call decision. Return answer or " +
-                                "final only after the tool observation is " +
-                                "available.",
+                            if (shouldStageEditorPlan) {
+                                "This editor request has not been staged. " +
+                                    "Do not finish with a text-only plan. " +
+                                    "Call stage_editor_plan now with the " +
+                                    "validated editor-v2 plan, using only " +
+                                    "op, block ids and fields supported by " +
+                                    "the editor schema. Return final only " +
+                                    "after the tool observation is available."
+                            } else {
+                                "The user explicitly requested a phone " +
+                                    "action. Do not answer from memory yet. " +
+                                    "Call the appropriate available tool now " +
+                                    "with a valid Ying tool_call decision. " +
+                                    "Return answer or final only after the " +
+                                    "tool observation is available."
+                            },
                         ),
                 )
                 continue
@@ -531,21 +548,42 @@ class YingAgentLoop(
                             .put("role", "assistant")
                             .put("content", turn.content),
                     )
-                    if(
-                        shouldStageEditorPlan &&
-                        !editorStagePrompted
-                    ){
+                    if (shouldStageEditorPlan) {
+                        editorStagePrompts += 1
+                        val firstStagePrompt = !editorStagePrompted
                         editorStagePrompted = true
+                        if (
+                            editorStagePrompts >
+                            MAX_EDITOR_STAGE_PROMPTS
+                        ) {
+                            return YingRunResult(
+                                kind = "error",
+                                message = "Ying could not turn that plan " +
+                                    "into a reviewable edit. Please retry.",
+                                citations = emptyList(),
+                                result = null,
+                                rounds = round,
+                                provider = provider,
+                            )
+                        }
                         messages.put(
                             JSONObject()
                                 .put("role", "user")
                                 .put(
                                     "content",
-                                    "The visible editor plan has been shown. " +
-                                        "Do not repeat that plan. Call " +
-                                        "stage_editor_plan now with the " +
-                                        "validated editor plan so the owner " +
-                                        "can review and apply it.",
+                                    if (firstStagePrompt) {
+                                        "The visible editor plan has been " +
+                                            "shown. Do not repeat that plan. " +
+                                            "Call stage_editor_plan now with " +
+                                            "the validated editor plan so the " +
+                                            "owner can review and apply it."
+                                    } else {
+                                        "You already returned kind=plan. " +
+                                            "Do not return kind=plan again. " +
+                                            "This round must be kind=tool_call " +
+                                            "with tool=stage_editor_plan and " +
+                                            "one valid editor-v2 plan."
+                                    },
                                 ),
                         )
                     }
@@ -764,6 +802,7 @@ class YingAgentLoop(
         private const val MAX_DECISION_RETRIES = 3
         private const val MAX_EXPLICIT_TOOL_RETRIES = 3
         private const val MAX_FALSE_TOOL_FAILURE_RETRIES = 3
+        private const val MAX_EDITOR_STAGE_PROMPTS = 3
         private val TOOL_ACTION_REQUEST_REGEX = Regex(
             """(?:使用|调用|打开|搜索|查找|查询|列出|读取|保存|创建|""" +
                 """添加|插入|导出|排版|润色).{0,28}""" +
@@ -778,13 +817,18 @@ class YingAgentLoop(
         )
         private val EDITOR_WORK_REQUEST_REGEX = Regex(
             """润色|改写|重写|修改|编辑|排版|美化|套用|模板|优化|""" +
-                """继续|polish|edit|rewrite|layout|format|beautify|""" +
-                """template|apply""",
+                """继续|审校|校对|整理|提取|编排|多版本|版本输出|""" +
+                """元数据|标签建议|标题建议|摘要|导语|目录|小标题|""" +
+                """精简版|温柔版|朋友圈|公众号|英文版|双语版|""" +
+                """polish|edit|rewrite|layout|format|beautify|""" +
+                """template|apply|proofread|flow|extract|metadata|""" +
+                """versions|summary|outline|title|arrange media""",
             RegexOption.IGNORE_CASE,
         )
         private val EDITOR_PLAN_ONLY_REQUEST_REGEX = Regex(
             """(?:只|先).{0,4}(?:计划|方案|步骤)|""" +
-                """(?:不要|别).{0,4}(?:改|应用|执行)|""" +
+                """(?:不要|别).{0,4}(?:应用|执行|套用|落盘|写入|保存|""" +
+                """编辑|修改|改写|重写|删除|改动)|""" +
                 """plan\s+only|just\s+(?:plan|outline)|""" +
                 """do\s+not\s+(?:apply|edit)""",
             RegexOption.IGNORE_CASE,

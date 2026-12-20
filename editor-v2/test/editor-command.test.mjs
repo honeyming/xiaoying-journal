@@ -1432,6 +1432,40 @@ test("splits one long paragraph into phases with headings and bound contents", (
   assert.match(result.nextHtml, /We rode home slowly\.<\/p>/);
 });
 
+test("allows a lossless paragraph split without headings through the quality gate", () => {
+  const html =
+    '<p data-block-id="blk-long">朋友说：「慢一点。」停车花了5元，喝咖啡18元。</p>';
+  const result = planCommand(
+    buildAiSnapshot(html),
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "split_paragraph",
+          blockId: "blk-long",
+          segments: [
+            { text: "朋友说：「慢一点。」" },
+            { text: "停车花了5元，喝咖啡18元。" },
+          ],
+        },
+      ],
+    },
+    {
+      html,
+      themeId: "plain",
+      themeCss: "",
+      polishRules: {},
+    },
+  );
+
+  assert.equal(result.ok, true);
+  assert.match(
+    result.nextHtml,
+    /<p data-block-id="blk-long">朋友说：「慢一点。」<\/p><p data-block-id="blk-[^"]+">停车花了5元，喝咖啡18元。<\/p>/,
+  );
+});
+
 test("merges adjacent paragraphs without losing text or inline marks", () => {
   const html =
     '<h1 data-block-id="blk-title">River Ride</h1>' +

@@ -176,10 +176,12 @@ class YingContextAssemblerTest {
                 .put("page", "editor")
                 .put("entryId", "e1")
                 .put("postScope", "current-post")
+                .put("quickAction", true)
                 .put("request", "青岚湖"),
         )
 
         assertEquals("current-post", context.getString("postScope"))
+        assertEquals(true, context.getBoolean("quickAction"))
         assertEquals("e1", context.getJSONObject("currentPost").getString("id"))
         assertEquals(0, context.getJSONArray("retrieved").length())
         assertEquals(0, context.getJSONArray("citations").length())

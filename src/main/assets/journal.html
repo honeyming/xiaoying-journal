@@ -18062,7 +18062,12 @@
       );
       $("yingPrompt").value=yingWithExpressionGuidance(prompt);
       updateYingComposer();
-      sendYingPrompt();
+      yingContextRequest.quickAction=true;
+      try{
+        sendYingPrompt();
+      }finally{
+        delete yingContextRequest.quickAction;
+      }
       return;
     }
     var guidance=null;
@@ -18090,7 +18095,12 @@
     if(!command)return;
     $("yingPrompt").value=yingWithExpressionGuidance(command);
     updateYingComposer();
-    sendYingPrompt();
+    yingContextRequest.quickAction=true;
+    try{
+      sendYingPrompt();
+    }finally{
+      delete yingContextRequest.quickAction;
+    }
   }
   function openYingForTimelinePost(entryId,requestedSessionId){
     var entry=entries.find(function(item){
