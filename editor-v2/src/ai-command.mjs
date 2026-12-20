@@ -163,6 +163,12 @@ const ALLOWED_KEYS = {
     "kind",
   ]),
   move_block: new Set(["op", "blockId", "afterBlockId"]),
+  merge_blocks: new Set([
+    "op",
+    "blockId",
+    "nextBlockId",
+    "separator",
+  ]),
   split_paragraph: new Set(["op", "blockId", "segments"]),
   insert_title: new Set(["op", "text"]),
   insert_heading: new Set([
@@ -992,6 +998,40 @@ function normalizeOperation(operation, snapshot, blocks) {
         op,
         blockId: target.id,
         afterBlockId: anchor.id,
+      },
+    };
+  }
+
+  if (op === "merge_blocks") {
+    const target = requireBlock(blocks, operation.blockId);
+    if (!target.ok) return failure(target.error);
+    const next = requireBlock(blocks, operation.nextBlockId);
+    if (!next.ok) return failure(next.error);
+    if (
+      target.block.type !== "paragraph" ||
+      next.block.type !== "paragraph"
+    ) {
+      return failure("merge_blocks requires two paragraph blocks.");
+    }
+    const order = [...blocks.keys()];
+    const targetIndex = order.indexOf(target.id);
+    if (order[targetIndex + 1] !== next.id) {
+      return failure(
+        "merge_blocks can only merge a paragraph with the paragraph " +
+          "immediately after it.",
+      );
+    }
+    const separator = cleanPatchText(operation.separator ?? "", 8);
+    if (/[<>&]/.test(separator)) {
+      return failure("merge_blocks separator must be plain text.");
+    }
+    return {
+      ok: true,
+      value: {
+        op,
+        blockId: target.id,
+        nextBlockId: next.id,
+        separator,
       },
     };
   }

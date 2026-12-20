@@ -202,6 +202,75 @@ test("rejects moving a block after itself", () => {
   assert.match(result.error, /cannot be moved after itself/i);
 });
 
+test("normalizes a lossless merge of adjacent paragraphs", () => {
+  const flowSnapshot = {
+    ...snapshot,
+    blocks: [
+      { id: "blk-first", type: "paragraph", text: "First half." },
+      { id: "blk-next", type: "paragraph", text: "Second half." },
+      { id: "blk-later", type: "paragraph", text: "Later." },
+    ],
+  };
+  const merged = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "merge_blocks",
+          blockId: "blk-first",
+          nextBlockId: "blk-next",
+          separator: " ",
+        },
+      ],
+    },
+    flowSnapshot,
+  );
+
+  assert.equal(merged.ok, true);
+  assert.deepEqual(merged.plan.operations, [
+    {
+      op: "merge_blocks",
+      blockId: "blk-first",
+      nextBlockId: "blk-next",
+      separator: " ",
+    },
+  ]);
+
+  const nonAdjacent = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "merge_blocks",
+          blockId: "blk-first",
+          nextBlockId: "blk-later",
+        },
+      ],
+    },
+    flowSnapshot,
+  );
+  assert.equal(nonAdjacent.ok, false);
+  assert.match(nonAdjacent.error, /immediately after/i);
+
+  const markup = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "merge_blocks",
+          blockId: "blk-first",
+          nextBlockId: "blk-next",
+          separator: "<br>",
+        },
+      ],
+    },
+    flowSnapshot,
+  );
+  assert.equal(markup.ok, false);
+  assert.match(markup.error, /plain text/i);
+});
+
 test("rejects invalid block and gallery enums", () => {
   const badHeading = normalizeCommandPlan(
     {

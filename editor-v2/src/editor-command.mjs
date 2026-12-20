@@ -783,6 +783,9 @@ function operationLabel(operation, snapshot) {
   if (operation.op === "move_block") {
     return "Layout · Reorder block";
   }
+  if (operation.op === "merge_blocks") {
+    return "Flow · Merge paragraphs";
+  }
   if (operation.op === "split_paragraph") {
     const headings = operation.segments.filter((segment) => segment.heading);
     return headings.length
@@ -844,6 +847,7 @@ function operationGroupKey(op) {
       "insert_table",
       "insert_title",
       "insert_heading",
+      "merge_blocks",
       "split_paragraph",
       "insert_draft",
       "replace_text",
@@ -1575,6 +1579,44 @@ export function planCommand(
         kind: "block-move",
         id: operation.blockId,
         afterBlockId: operation.afterBlockId,
+      });
+      continue;
+    }
+    if (operation.op === "merge_blocks") {
+      const first = findBlock(nextHtml, operation.blockId);
+      const second = findBlock(nextHtml, operation.nextBlockId);
+      if (!first || first.tag !== "P") {
+        return failure(
+          `Paragraph ${operation.blockId} is not part of this post.`,
+        );
+      }
+      if (!second || second.tag !== "P") {
+        return failure(
+          `Paragraph ${operation.nextBlockId} is not part of this post.`,
+        );
+      }
+      if (!/^\s*$/.test(nextHtml.slice(first.end, second.start))) {
+        return failure(
+          "merge_blocks requires two adjacent paragraph blocks.",
+        );
+      }
+      const separator = escapeHtml(operation.separator || "")
+        .replace(/\n/g, "<br>");
+      const merged =
+        nextHtml.slice(first.start, first.openEnd) +
+        first.innerHtml +
+        separator +
+        second.innerHtml +
+        "</p>";
+      nextHtml =
+        nextHtml.slice(0, first.start) +
+        merged +
+        nextHtml.slice(second.end);
+      changedText = true;
+      changedSections.push({
+        kind: "text",
+        id: operation.blockId,
+        mergedBlockId: operation.nextBlockId,
       });
       continue;
     }

@@ -2685,6 +2685,9 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(html, /Suggest one precise title/);
   assert.match(html, /\["outline","Outline"\]/);
   assert.match(html, /\["finish-post","Finish post"\]/);
+  assert.match(html, /\["flow","Flow"\]/);
+  assert.match(html, /action==="flow"/);
+  assert.match(html, /merge_blocks \{blockId,nextBlockId,separator\?\}/);
   assert.match(html, /action==="outline"/);
   assert.match(html, /action==="finish-post"/);
   assert.match(html, /editorSnapshot\.finishGuidance/);
@@ -2696,6 +2699,10 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(yingAgentLoopSource, /Natural \(自然顺稿\)/);
   assert.match(aiDirectorSource, /Named polish styles are Natural/);
   assert.match(aiDirectorSource, /Diary \(更像日记\)/);
+  assert.match(yingAgentLoopSource, /merge_blocks \{blockId,nextBlockId,separator\?\}/);
+  assert.match(yingAgentLoopSource, /logic\/flow cleanup request/);
+  assert.match(aiDirectorSource, /Logical-flow requests should use only/);
+  assert.match(aiDirectorSource, /merge_blocks \{blockId,nextBlockId,separator\?\}/);
   assert.match(html, /window\.XiaoyingEditorV2\.suggestTags/);
   assert.match(html, /timelineEntry[\s\S]*?editorV2State\.tags\|\|\[\]/);
   assert.match(html, /function addYingEditorSuggestedTag\(/);

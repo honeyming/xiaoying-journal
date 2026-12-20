@@ -1350,6 +1350,45 @@ test("splits one long paragraph into phases with headings and bound contents", (
   assert.match(result.nextHtml, /We rode home slowly\.<\/p>/);
 });
 
+test("merges adjacent paragraphs without losing text or inline marks", () => {
+  const html =
+    '<h1 data-block-id="blk-title">River Ride</h1>' +
+    '<p data-block-id="blk-first"><strong>First half.</strong></p>\n' +
+    '<p data-block-id="blk-next"><em>Second half.</em></p>' +
+    '<p data-block-id="blk-later">Later.</p>';
+  const result = planCommand(
+    buildAiSnapshot(html),
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "merge_blocks",
+          blockId: "blk-first",
+          nextBlockId: "blk-next",
+          separator: " ",
+        },
+      ],
+    },
+    {
+      html,
+      themeId: "plain",
+      themeCss: "",
+      polishRules: {},
+    },
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(
+    result.nextHtml,
+    '<h1 data-block-id="blk-title">River Ride</h1>' +
+      '<p data-block-id="blk-first"><strong>First half.</strong> ' +
+      "<em>Second half.</em></p>" +
+      '<p data-block-id="blk-later">Later.</p>',
+  );
+  assert.equal(result.changedText, true);
+});
+
 test("drops stale contents items and removes an unbound contents list", () => {
   const html =
     '<h1 data-block-id="blk-title">Title</h1>' +

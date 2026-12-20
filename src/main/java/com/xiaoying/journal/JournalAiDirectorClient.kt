@@ -76,6 +76,8 @@ class JournalAiDirectorClient(
                 - apply_safe_polish {scope=selection|block|type|document,blockId,blockType,css}
                 - insert_table {afterBlockId,rows,columns}
                 - insert_title {text}
+                - move_block {blockId,afterBlockId}
+                - merge_blocks {blockId,nextBlockId,separator?}
                 - split_paragraph {blockId,segments=[{text,heading?,headingLevel?}]}
                 - insert_draft {text}
                 - replace_text {blockId,text,from?,to?,allowFactChanges?}
@@ -116,6 +118,16 @@ class JournalAiDirectorClient(
                 - split_paragraph may only redistribute the exact words of one
                   plain paragraph into 2-8 segments; optional headings must be
                   grounded and use level 2 or 3. Do not split formatted text.
+                - Logical-flow requests should use only move_block,
+                  merge_blocks, split_paragraph and narrowly scoped
+                  replace_text. merge_blocks concatenates two immediately
+                  adjacent paragraph blocks without dropping text, inline
+                  formatting or attachment metadata; separator is optional
+                  plain text up to 8 characters. Reorder only when explicit
+                  chronology or dependencies require it. Remove only an exact
+                  redundant phrase that carries no unique fact; keep distinct
+                  facts and the author's ending. If the flow is already clear,
+                  return no_change instead of forcing edits.
                 - Typed summary candidates are source-grounded: three_line has
                   exactly three lines, key_points has 3-5 items,
                   original_sentence must quote a cited block verbatim, and every

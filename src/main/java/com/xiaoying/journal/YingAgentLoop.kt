@@ -1222,6 +1222,15 @@ class YingAgentLoop(
             performing intimacy. Never flatten every style into the same
             polished AI voice, and never add clichés, facts, dialogue or
             places that are absent from the source.
+            For a logic/flow cleanup request, prefer a short reviewable plan
+            built from move_block for genuine chronology or dependency fixes,
+            merge_blocks for adjacent paragraph fragments, split_paragraph for
+            verbatim phase boundaries, and narrowly scoped replace_text for
+            missing connectors or an exact redundant phrase that carries no
+            unique fact. Preserve all distinct facts, quotations, media and
+            the author's real ending. Never force a reorder when the current
+            order is already natural; return no_change with a short reason
+            when no grounded improvement is needed.
             Add an element only when its content evidence exists; skip
             decorative modules that would be empty, repetitive or distracting.
             Explain the selected additions in the plan summary before the
@@ -1269,6 +1278,13 @@ class YingAgentLoop(
               kind is image|video|music|audio|voice|file
             - move_block {blockId,afterBlockId}
               preserve the block id and its inner content; the two ids must differ
+            - merge_blocks {blockId,nextBlockId,separator?}
+              Combine two immediately adjacent paragraph blocks without losing
+              any words or inline formatting. nextBlockId must be the paragraph
+              directly after blockId. separator is optional plain text up to 8
+              characters. Use for logic/flow cleanup when two fragments belong
+              in one paragraph; never use it to drop repeated facts. The owner
+              can preview and skip this operation before applying.
             - insert_title {text}
             - insert_heading {afterBlockId,text,level=2|3}
               Insert a new editable section heading after an existing block from
