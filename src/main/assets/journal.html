@@ -10558,6 +10558,8 @@
                 id="noteCanvasTemplatesButton" type="button" hidden>
           Template
         </button>
+        <button class="note-canvas-template-launch"
+                id="noteCanvasYing" type="button">Ying</button>
       </div>
       <button class="note-canvas-icon" id="noteCanvasUndo" type="button"
               aria-label="Undo MA change" disabled>
@@ -18016,7 +18018,56 @@
       );
     }
   }
+  function yingTimelineActionOpensEditor(action){
+    return [
+      "polish","polish-post","shorten","expand","rewrite","translate",
+      "title","summary","outline","finish-post","flow","proofread",
+      "organize-media","extract-elements","smart-page",
+      "fused-journal","sakura-fusion-v2","long-journal","travel-story",
+      "daily-leaf","roadbook","sakura-daybook"
+    ].indexOf(String(action||""))>=0;
+  }
+  async function openTimelineEntryForYingAction(action,styleId){
+    var entry=entryById(String(yingContextRequest.entryId||""));
+    if(!entry){
+      showToast("This post is no longer available");
+      return;
+    }
+    closeYing();
+    try{
+      var opened=await openEditorV2(entry,{
+        pageEditor:true,
+        openMa:true,
+        loadDraft:false
+      });
+      if(!opened||!editorV2State.api){
+        throw new Error("Editor could not open");
+      }
+      var deadline=Date.now()+3000;
+      while(Date.now()<deadline&&!noteCanvasState){
+        await new Promise(function(resolve){
+          setTimeout(resolve,25);
+        });
+      }
+      if(!noteCanvasState)throw new Error("MA editor could not open");
+      openYingForEditor();
+      runYingEditorQuickAction(action,styleId);
+    }catch(error){
+      showToast(
+        error&&error.message
+          ?error.message
+          :"Editor could not open"
+      );
+    }
+  }
   function runYingEditorQuickAction(action,styleId){
+    if(
+      yingContextRequest.page==="timeline-post"&&
+      yingTimelineActionOpensEditor(action)
+    ){
+      openTimelineEntryForYingAction(action,styleId);
+      return;
+    }
     if(action!=="polish-style")yingPendingExpressionStyle="";
     if(action==="tags"){
       renderYingEditorTagSuggestions();
@@ -18200,6 +18251,7 @@
           return editorV2AiResultDisabled.has(index);
         });
     }
+    var originalButtonLabel=button?button.textContent:"Apply edit";
     button.disabled=true;
     button.textContent="Opening editor…";
     closeYing();
@@ -18210,17 +18262,6 @@
       }
       var beforeHtml=editorV2State.api.getHtml();
       var snapshot=editorV2AiSnapshot();
-      if(
-        yingContextRequest.editorSnapshot&&
-        !editorV2AiSnapshotStillCurrent(
-          yingContextRequest.editorSnapshot,
-          snapshot
-        )
-      ){
-        throw new Error(
-          "This post changed after Ying read it. Close Ying and generate a new plan."
-        );
-      }
       var preview=editorV2State.api.previewCommand(
         activePlan,
         {snapshot:snapshot}
@@ -18264,10 +18305,18 @@
         );
       }
       scheduleEditorV2Draft();
+      if(button){
+        button.disabled=true;
+        button.textContent="Applied";
+      }
       showToast(
         "Applied with media and structure preserved. Tap Send to update."
       );
     }catch(error){
+      if(button){
+        button.disabled=false;
+        button.textContent=originalButtonLabel;
+      }
       showToast(
         error&&error.message
           ?error.message
@@ -20606,14 +20655,16 @@
             timelinePreview&&timelinePreview.error||
             "Ying's edit plan is invalid.";
         }
-      var applyToPost=document.createElement("button");
-      applyToPost.type="button";
-      applyToPost.className="primary";
-      applyToPost.textContent="Apply edit";
-      applyToPost.onclick=function(){
-        applyYingPlanToTimelinePost(stagedPlan,applyToPost);
-      };
-      actions.appendChild(applyToPost);
+        if(timelinePreview&&timelinePreview.ok){
+          var applyToPost=document.createElement("button");
+          applyToPost.type="button";
+          applyToPost.className="primary";
+          applyToPost.textContent="Apply edit";
+          applyToPost.onclick=function(){
+            applyYingPlanToTimelinePost(stagedPlan,applyToPost);
+          };
+          actions.appendChild(applyToPost);
+        }
       }
     }else if(
       stagedPlan&&
@@ -50449,6 +50500,7 @@
     setEditorV2Mode("ying");
     openYingForEditor();
   };
+  $("noteCanvasYing").onclick=$("editorV2Ying").onclick;
   $("editorV2MindMap").onclick=async function(){
     if(!editorV2State.api)return;
     if(editorV2Mode==="markdown"){

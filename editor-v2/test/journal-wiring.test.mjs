@@ -2559,7 +2559,9 @@ test("binds AI edits and sends to stale checks and persisted save receipts", () 
   const timelineStart = html.indexOf("async function applyYingPlanToTimelinePost");
   const timelineEnd = html.indexOf("function closeYing", timelineStart);
   const timelineSource = html.slice(timelineStart, timelineEnd);
-  assert.match(timelineSource, /editorV2AiSnapshotStillCurrent/);
+  assert.doesNotMatch(timelineSource, /editorV2AiSnapshotStillCurrent/);
+  assert.match(timelineSource, /editorV2State\.api\.previewCommand\(/);
+  assert.match(timelineSource, /button\.textContent=originalButtonLabel/);
   assert.match(activitySource, /JournalEntrySaveReceipt\.build/);
   assert.match(activitySource, /Saved content could not be verified/);
 });
@@ -4178,6 +4180,30 @@ test("opens timeline Ying from a read-only post snapshot", () => {
   assert.doesNotMatch(source, /openEditorV2\(entry\)/);
   assert.match(html, /function applyYingPlanToTimelinePost/);
   assert.match(html, /applyToPost\.textContent="Apply edit"/);
+});
+
+test("keeps Ying visible in MA and routes timeline edits into the real editor", () => {
+  assert.match(
+    html,
+    /id="noteCanvasTemplatesButton"[\s\S]*?id="noteCanvasYing"[^>]*>Ying</,
+  );
+  assert.match(
+    html,
+    /\$\("noteCanvasYing"\)\.onclick=\$\("editorV2Ying"\)\.onclick/,
+  );
+  assert.match(html, /function yingTimelineActionOpensEditor\(action\)/);
+  assert.match(
+    html,
+    /yingContextRequest\.page==="timeline-post"[\s\S]*?openTimelineEntryForYingAction\(action,styleId\)/,
+  );
+  assert.match(
+    html,
+    /async function openTimelineEntryForYingAction\(action,styleId\)\{[\s\S]*?openEditorV2\(entry,\{[\s\S]*?pageEditor:true,[\s\S]*?openMa:true,[\s\S]*?loadDraft:false[\s\S]*?openYingForEditor\(\);[\s\S]*?runYingEditorQuickAction\(action,styleId\)/,
+  );
+  assert.match(
+    html,
+    /if\(timelinePreview&&timelinePreview\.ok\)\{\s*var applyToPost=document\.createElement\("button"\)/,
+  );
 });
 
 test("offers skip controls for pending Ying changes", () => {
