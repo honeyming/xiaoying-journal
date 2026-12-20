@@ -11396,6 +11396,7 @@
 <script src="journal-capability-rules.js"></script>
 <script src="journal-ying-rules.js"></script>
 <script src="journal-writing-styles.js"></script>
+<script src="journal-expression-style.js"></script>
 <script src="journal-ai-edit-rules.js"></script>
 <script src="journal-sync-rules.js"></script>
 <script src="journal-media-rules.js"></script>
@@ -12151,6 +12152,7 @@
   var yingStyleCaptureRequestId = "";
   var yingContextRequest = {};
   var yingEditorPolishTarget = "";
+  var yingPendingExpressionStyle = "";
   var yingMcpPanel = null;
   var yingSkillMarketplaceGithubItems = [];
   var yingSkillRepositoryCandidates = [];
@@ -17460,6 +17462,7 @@
     }
     yingContextRequest=next;
     yingEditorPolishTarget="";
+    yingPendingExpressionStyle="";
     closeYingSearch();
     $("yingOverlay").classList.toggle(
       "ying-over-editor",
@@ -17926,7 +17929,45 @@
       showToast("Mood set · "+journalMoodLabels[mood-1]);
     }
   }
+  function yingExpressionStyleGuidance(){
+    try{
+      return window.XiaoyingExpressionStyle&&
+        typeof window.XiaoyingExpressionStyle.guidance==="function"
+        ?String(window.XiaoyingExpressionStyle.guidance()||"")
+        :"";
+    }catch(error){
+      return "";
+    }
+  }
+  function yingWithExpressionGuidance(command){
+    var base=String(command||"");
+    var guidance=yingExpressionStyleGuidance();
+    return guidance?base+"\n\n"+guidance:base;
+  }
+  function recordYingExpressionDecision(
+    outcome,
+    operations,
+    beforeHtml,
+    afterHtml,
+    titleText
+  ){
+    try{
+      if(!window.XiaoyingExpressionStyle||
+         typeof window.XiaoyingExpressionStyle.recordDecision!=="function"){
+        return;
+      }
+      window.XiaoyingExpressionStyle.recordDecision({
+        outcome:outcome,
+        styleId:yingPendingExpressionStyle,
+        operations:Array.isArray(operations)?operations:[],
+        beforeHtml:String(beforeHtml||""),
+        afterHtml:String(afterHtml||""),
+        titleText:String(titleText||"")
+      });
+    }catch(error){}
+  }
   function runYingEditorQuickAction(action,styleId){
+    if(action!=="polish-style")yingPendingExpressionStyle="";
     if(action==="tags"){
       renderYingEditorTagSuggestions();
       return;
@@ -17963,12 +18004,13 @@
         ?window.XiaoyingWritingStyles.prompt(styleId,target)
         :"";
       if(!prompt)return;
+      yingPendingExpressionStyle=String(styleId||"");
       yingEditorPolishTarget="";
       renderYingEditorQuickActions(
         true,
         String(yingContextRequest.selection||"")
       );
-      $("yingPrompt").value=prompt;
+      $("yingPrompt").value=yingWithExpressionGuidance(prompt);
       updateYingComposer();
       sendYingPrompt();
       return;
@@ -17996,7 +18038,7 @@
       guidance
     );
     if(!command)return;
-    $("yingPrompt").value=command;
+    $("yingPrompt").value=yingWithExpressionGuidance(command);
     updateYingComposer();
     sendYingPrompt();
   }
@@ -18085,6 +18127,19 @@
         operations:selectedOperations
       });
     }
+    var expressionRejectedOperations=[];
+    if(
+      editorV2AiResultOriginalPlan&&
+      editorV2AiResultDisabled.size
+    ){
+      expressionRejectedOperations=
+        (editorV2AiResultOriginalPlan.operations||[]).filter(function(
+          _operation,
+          index
+        ){
+          return editorV2AiResultDisabled.has(index);
+        });
+    }
     button.disabled=true;
     button.textContent="Opening editor…";
     closeYing();
@@ -18132,6 +18187,20 @@
         editorV2State.api.undoLastAiCommand();
         throw new Error(
           editorV2IntegrityError(integrity)+" Change was rolled back."
+        );
+      }
+      recordYingExpressionDecision(
+        "accepted",
+        activePlan.operations||[],
+        beforeHtml,
+        afterHtml
+      );
+      if(expressionRejectedOperations.length){
+        recordYingExpressionDecision(
+          "rejected",
+          expressionRejectedOperations,
+          beforeHtml,
+          ""
         );
       }
       scheduleEditorV2Draft();
@@ -20737,6 +20806,15 @@
       },
       button
     );
+    if(kind==="title"){
+      recordYingExpressionDecision(
+        "accepted",
+        [],
+        "",
+        "",
+        value
+      );
+    }
   }
   function renderYingTimelineSuggestions(suggestions,result){
     var items=Array.isArray(suggestions)?suggestions:[];
@@ -22015,6 +22093,72 @@
         row.appendChild(actions);
         card.appendChild(row);
       });
+      var expressionSummary=null;
+      try{
+        expressionSummary=window.XiaoyingExpressionStyle&&
+          typeof window.XiaoyingExpressionStyle.summary==="function"
+          ?window.XiaoyingExpressionStyle.summary()
+          :null;
+      }catch(error){}
+      if(expressionSummary&&Number(expressionSummary.samples||0)>0){
+        var expressionRow=document.createElement("div");
+        expressionRow.className="ying-source";
+        expressionRow.setAttribute("data-expression-style-memory","true");
+        var expressionLabel=document.createElement("strong");
+        expressionLabel.textContent=
+          "writing style · "+Number(expressionSummary.samples||0);
+        var expressionText=document.createElement("span");
+        var expressionParts=[
+          Number(expressionSummary.accepted||0)+" applied",
+          Number(expressionSummary.rejected||0)+" declined"
+        ];
+        if(Number(expressionSummary.averageAcceptedLength||0)>0){
+          expressionParts.push(
+            "avg sentence "+expressionSummary.averageAcceptedLength
+          );
+        }
+        if(
+          Array.isArray(expressionSummary.preferredModules)&&
+          expressionSummary.preferredModules.length
+        ){
+          expressionParts.push(
+            "modules "+expressionSummary.preferredModules.slice(0,3).join("/")
+          );
+        }
+        if(
+          Array.isArray(expressionSummary.avoidedCliches)&&
+          expressionSummary.avoidedCliches.length
+        ){
+          expressionParts.push(
+            "avoid "+expressionSummary.avoidedCliches.slice(0,2).join("/")
+          );
+        }
+        expressionText.textContent=expressionParts.join(" · ");
+        var expressionActions=document.createElement("div");
+        expressionActions.className="ying-result-actions";
+        var forgetExpression=document.createElement("button");
+        forgetExpression.type="button";
+        forgetExpression.textContent="Forget";
+        forgetExpression.onclick=function(){
+          if(this.getAttribute("data-confirm-armed")!=="true"){
+            this.setAttribute("data-confirm-armed","true");
+            this.textContent="Confirm forget";
+            return;
+          }
+          if(
+            !window.XiaoyingExpressionStyle||
+            typeof window.XiaoyingExpressionStyle.forget!=="function"
+          )return;
+          window.XiaoyingExpressionStyle.forget();
+          expressionRow.remove();
+          showToast("Writing style memory forgotten");
+        };
+        expressionActions.appendChild(forgetExpression);
+        expressionRow.appendChild(expressionLabel);
+        expressionRow.appendChild(expressionText);
+        expressionRow.appendChild(expressionActions);
+        card.appendChild(expressionRow);
+      }
       if(
         duplicateMemories.length||
         staleMemories.length||
@@ -41999,6 +42143,15 @@
       $("editorV2AiError").hidden=false;
       return;
     }
+    if(kind==="title"){
+      recordYingExpressionDecision(
+        "accepted",
+        [],
+        "",
+        "",
+        text
+      );
+    }
     clearEditorV2AiPreview();
     Array.prototype.forEach.call(
       document.querySelectorAll(".ying-result-suggestions"),
@@ -43102,6 +43255,16 @@
         return;
       }
       noteCanvasState.templateId=nextTemplateId;
+      recordYingExpressionDecision(
+        "accepted",
+        (
+          editorV2AiResultOriginalPlan||
+          editorV2AiResultPlan||
+          {}
+        ).operations||[],
+        beforeSource,
+        next
+      );
       noteCanvasState.styleId=nextStyleId;
       $("noteCanvasStyle").value=nextStyleValue;
       editorV2State.themeId=nextThemeId;
@@ -43194,6 +43357,44 @@
       $("editorV2AiStatus").textContent="Apply blocked";
       return;
     }
+    var expressionOriginal=(
+      editorV2AiResultOriginalPlan||
+      editorV2AiResultPlan||
+      {}
+    ).operations||[];
+    var expressionAccepted=expressionOriginal;
+    var expressionRejected=[];
+    if(
+      editorV2AiResultOriginalPlan&&
+      (editorV2AiResultDisabled.size||editorV2AiResultDirty)
+    ){
+      expressionAccepted=expressionOriginal.filter(function(
+        _operation,
+        index
+      ){
+        return !editorV2AiResultDisabled.has(index);
+      });
+      expressionRejected=expressionOriginal.filter(function(
+        _operation,
+        index
+      ){
+        return editorV2AiResultDisabled.has(index);
+      });
+    }
+    recordYingExpressionDecision(
+      "accepted",
+      expressionAccepted,
+      beforeHtml,
+      afterHtml
+    );
+    if(expressionRejected.length){
+      recordYingExpressionDecision(
+        "rejected",
+        expressionRejected,
+        beforeHtml,
+        ""
+      );
+    }
     editorV2AiPreviewData=null;
     editorV2AiPendingSnapshot=null;
     editorV2AiResultPlan=null;
@@ -43209,6 +43410,19 @@
     showToast("Applied in editor. Tap Send to update this post.");
   }
   function cancelEditorV2AiPreview(){
+    var cancelledOperations=(
+      editorV2AiResultOriginalPlan||
+      editorV2AiResultPlan||
+      {}
+    ).operations;
+    if(Array.isArray(cancelledOperations)&&cancelledOperations.length){
+      recordYingExpressionDecision(
+        "rejected",
+        cancelledOperations,
+        editorV2State.api?editorV2State.api.getHtml():"",
+        ""
+      );
+    }
     if(editorV2State.api)editorV2State.api.cancelCommandPreview();
     editorV2PageAiPreviewData=null;
     editorV2PageAiApplied=false;

@@ -2673,11 +2673,18 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(html, /id="yingEditorQuickActions"/);
   assert.match(html, /id="yingEditorTagSuggestions"/);
   assert.match(html, /journal-writing-styles\.js/);
+  assert.match(html, /journal-expression-style\.js/);
   assert.match(html, /data-ying-editor-action/);
   assert.match(html, /data-ying-polish-style/);
   assert.match(html, /yingEditorPolishTarget/);
   assert.match(html, /XiaoyingWritingStyles\.list/);
   assert.match(html, /XiaoyingWritingStyles\.prompt/);
+  assert.match(html, /XiaoyingExpressionStyle\.guidance/);
+  assert.match(html, /function recordYingExpressionDecision/);
+  assert.match(html, /yingPendingExpressionStyle=String\(styleId\|\|""\)/);
+  assert.match(html, /function cancelEditorV2AiPreview[\s\S]{0,900}recordYingExpressionDecision/);
+  assert.match(html, /data-expression-style-memory/);
+  assert.match(html, /Writing style memory forgotten/);
   assert.match(html, /action==="polish-style"/);
   assert.match(html, /function yingEditorCommand\(/);
   assert.match(html, /Shorten the selected text/);
