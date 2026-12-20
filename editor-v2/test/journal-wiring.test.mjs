@@ -2693,7 +2693,7 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(html, /Translate the selected text/);
   assert.match(html, /Suggest one precise title/);
   assert.match(html, /\["outline","Outline"\]/);
-  assert.match(html, /\["finish-post","Finish post"\]/);
+  assert.match(html, /\["finish-post","一键 Ying 排版"\]/);
   assert.match(html, /\["flow","Flow"\]/);
   assert.match(html, /\["proofread","Proofread"\]/);
   assert.match(html, /\["organize-media","Arrange media"\]/);
@@ -2731,6 +2731,10 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(html, /action==="finish-post"/);
   assert.match(html, /editorSnapshot\.finishGuidance/);
   assert.match(html, /component:"summary"/);
+  assert.match(html, /lead、quote、highlight、tip、steps、callout、closing/);
+  assert.match(html, /quote 只能从所引用的正文块中逐字选取一句/);
+  assert.match(html, /优先插入一条 quote（最多 1–2 条）/);
+  assert.match(html, /优先用所选模板自带的首字下沉样式/);
   assert.match(html, /insert_heading/);
   assert.match(yingAgentLoopSource, /insert_heading \{afterBlockId,text,level=2\|3\}/);
   assert.match(yingAgentLoopSource, /component=lead\|summary\|contents/);
@@ -2745,7 +2749,7 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(yingAgentLoopSource, /set_gallery_item_caption \{blockId,itemIndex,caption\}/);
   assert.match(yingAgentLoopSource, /suggest_media_review \{issue=duplicate/);
   assert.match(yingAgentLoopSource, /mediaPlan\.visualSimilarityAvailable is false/);
-  assert.match(yingAgentLoopSource, /component=lead\|summary\|contents\|highlight\|tip\|steps\|callout\|warning\|timeline\|route\|dialogue/);
+  assert.match(yingAgentLoopSource, /component=lead\|summary\|contents\|quote\|highlight\|tip\|steps\|callout\|warning\|timeline\|route\|dialogue/);
   assert.match(yingAgentLoopSource, /For an element-extraction request/);
   assert.match(yingAgentLoopSource, /suggest_metadata \{kind=tag\|mood/);
   assert.match(yingAgentLoopSource, /Metadata suggestions are review-only/);
@@ -2847,7 +2851,7 @@ test("finish post can optimize title and ground extra modules without forcing te
   );
   assert.match(
     yingAgentLoopSource,
-    /insert_component \{afterBlockId,component=lead\|summary\|contents\|highlight\|tip\|steps\|callout\|warning\|timeline\|route\|dialogue\|checklist\|budget\|fold\|word-card\|before-after\|ornament\|media-slot\|closing,text\?,items\?,sourceBlockIds\?\}/,
+    /insert_component \{afterBlockId,component=lead\|summary\|contents\|quote\|highlight\|tip\|steps\|callout\|warning\|timeline\|route\|dialogue\|checklist\|budget\|fold\|word-card\|before-after\|ornament\|media-slot\|closing,text\?,items\?,sourceBlockIds\?\}/,
   );
   assert.match(yingAgentLoopSource, /no_change \{reason\}/);
 });

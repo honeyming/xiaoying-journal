@@ -190,6 +190,18 @@ test("renders prose, reversed side and warning note variants", () => {
   assert.match(html, /class="sec note warn"/);
 });
 
+test("v2 browser adapter keeps summaries, contents, headings, quotes and drop cap", () => {
+  const source = fs.readFileSync(
+    new URL("../../src/main/assets/journal-sakura-fusion-v2.js", import.meta.url),
+    "utf8",
+  );
+  assert.match(source, /data-component-role[\s\S]*contents/);
+  assert.match(source, /if\(tag==="h2"\|\|tag==="h3"\)\{[\s\S]*headings\.push/);
+  assert.match(source, /if\(headings\.length>=2\)\{[\s\S]*type:"toc"/);
+  assert.match(source, /if\(tag==="blockquote"\)\{[\s\S]*type:"quote"/);
+  assert.match(source, /dropcap:sections\.filter/);
+});
+
 test("keeps side-note text out of the image column", () => {
   const html = template.render({
     meta: { title: "Side note" },

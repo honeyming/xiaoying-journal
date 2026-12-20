@@ -69,8 +69,8 @@ class JournalAiDirectorClient(
                 - no_change {reason}
                 - set_block_type {blockId,type=paragraph|heading1|heading2|heading3|blockquote|bulletList|orderedList}
                 - set_component_role {blockId,role=lead|highlight|tip|steps|photo-pair|closing|empty}
-                - insert_component {afterBlockId,component=lead|summary|contents|highlight|tip|steps|callout|warning|timeline|route|dialogue|checklist|budget|fold|word-card|before-after|ornament|media-slot|closing,text?,items?,sourceBlockIds?}
-                - replace_with_component {blockId,component=lead|highlight|tip|steps|callout|warning|timeline|route|dialogue|checklist|budget|fold|word-card|before-after|photo-pair|closing,text?,items?,sourceBlockIds?}
+                - insert_component {afterBlockId,component=lead|summary|contents|quote|highlight|tip|steps|callout|warning|timeline|route|dialogue|checklist|budget|fold|word-card|before-after|ornament|media-slot|closing,text?,items?,sourceBlockIds?}
+                - replace_with_component {blockId,component=lead|quote|highlight|tip|steps|callout|warning|timeline|route|dialogue|checklist|budget|fold|word-card|before-after|photo-pair|closing,text?,items?,sourceBlockIds?}
                 - set_gallery_layout {blockId,layout=single|duo|grid|polaroid|filmstrip|carousel}
                 - set_gallery_item_caption {blockId,itemIndex,caption}
                 - apply_gallery_item_polish {blockId,itemIndex,css}

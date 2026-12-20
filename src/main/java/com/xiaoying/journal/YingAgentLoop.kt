@@ -1347,17 +1347,19 @@ class YingAgentLoop(
               Explicit no-op for a Finish post review when Plain and the current
               structure already fit. Must be the only operation in the plan.
             - set_block_type {blockId,type=paragraph|heading1|heading2|heading3|blockquote|bulletList|orderedList}
-            - set_component_role {blockId,role=lead|summary|highlight|tip|steps|callout|warning|timeline|route|dialogue|checklist|budget|fold|word-card|before-after|photo-pair|closing|empty}
-            - insert_component {afterBlockId,component=lead|summary|contents|highlight|tip|steps|callout|warning|timeline|route|dialogue|checklist|budget|fold|word-card|before-after|ornament|media-slot|closing,text?,items?,sourceBlockIds?}
+            - set_component_role {blockId,role=lead|summary|quote|highlight|tip|steps|callout|warning|timeline|route|dialogue|checklist|budget|fold|word-card|before-after|photo-pair|closing|empty}
+            - insert_component {afterBlockId,component=lead|summary|contents|quote|highlight|tip|steps|callout|warning|timeline|route|dialogue|checklist|budget|fold|word-card|before-after|ornament|media-slot|closing,text?,items?,sourceBlockIds?}
               Use summary for a grounded 1-2 sentence overview card, with text only.
               Use contents with items for a compact table of contents; each item is
               a short heading derived from real sections or paragraphs. Put it after
               the title (or first body block), and never invent chapters or facts.
+              Use quote only with a verbatim sentence copied from the cited
+              sourceBlockIds; never rewrite, combine or fabricate a quotation.
               Other text components use text; steps uses items.
               For evidence-backed lead/highlight/tip/steps/callout/closing
               modules in a finish plan, include 1-8 real sourceBlockIds and do
               not add protected facts absent from those cited blocks.
-            - replace_with_component {blockId,component=lead|highlight|tip|steps|callout|warning|timeline|route|dialogue|checklist|budget|fold|word-card|before-after|photo-pair|closing,text?,items?,sourceBlockIds?}
+            - replace_with_component {blockId,component=lead|quote|highlight|tip|steps|callout|warning|timeline|route|dialogue|checklist|budget|fold|word-card|before-after|photo-pair|closing,text?,items?,sourceBlockIds?}
             - set_gallery_layout {blockId,layout=single|duo|grid|polaroid|filmstrip|carousel}
             - set_gallery_item_caption {blockId,itemIndex,caption}
               Update one existing gallery item's short visible caption/alt

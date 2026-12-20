@@ -118,6 +118,31 @@ test("adds conditional modules only with supporting content", () => {
   assert.match(html, /data-fused-role="dialogue"/);
 });
 
+test("keeps grounded summary, contents, headings, quote and drop cap together", () => {
+  const summary = "清晨七点出发，十点到家，沿河走了十二公里。";
+  const quote = "冬天的河面让人安静，像把一周的嘈杂都收走了。";
+  const html = fused.adapt(
+    "<h1>周末河边慢跑</h1>" +
+      `<p data-component-role="summary">${summary}</p>` +
+      '<ul data-component-role="contents"><li>出发</li><li>回程</li></ul>' +
+      "<h2>出发</h2><p>清晨七点从家里出发。</p>" +
+      "<h2>回程</h2><p>十点到家，一共十二公里。</p>" +
+      `<blockquote data-component-role="quote"><p>${quote}</p></blockquote>`,
+    {},
+  );
+
+  assert.match(
+    html,
+    new RegExp(`data-fused-role="lead">${summary}`),
+  );
+  assert.match(html, /data-fused-role="contents"[\s\S]*出发[\s\S]*回程/);
+  assert.match(html, /<h2[^>]*>出发<\/h2>/);
+  assert.match(html, /<h2[^>]*>回程<\/h2>/);
+  assert.equal((html.match(/冬天的河面让人安静/g) || []).length, 1);
+  assert.match(html, /data-fused-role="quote"/);
+  assert.match(html, /data-fused-dropcap="true"/);
+});
+
 test("keeps realistic portrait accessories when adapting to fused layout", () => {
   const portrait =
     '<div data-journal-accessory="portrait" data-accessory-variant="reading" ' +

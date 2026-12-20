@@ -168,3 +168,19 @@ test("combines rewrite and layout reports into one compact quality summary", () 
   assert.equal(quality.gate.ready, true);
   assert.match(qualitySummary(quality), /^Quality \d+ · Polish \d+ · Layout \d+/);
 });
+
+test("keeps template chrome out of page rewrite fact checks", () => {
+  const quality = evaluateEditorialQuality({
+    beforeHtml: "<p>她沿着潮白河走了很久。</p>",
+    afterHtml:
+      '<div data-fused-page="true"><span>RIDERS</span>' +
+      "<span>3</span><span>5</span><p>她沿着潮白河走了很远。</p></div>",
+    rewriteBeforeHtml: "<p>她沿着潮白河走了很久。</p>",
+    rewriteAfterHtml: "<p>她沿着潮白河走了很远。</p>",
+    changedText: true,
+  });
+
+  assert.equal(quality.gate.ready, true);
+  assert.ok(quality.rewrite);
+  assert.ok(quality.layout);
+});

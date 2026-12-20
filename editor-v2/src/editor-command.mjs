@@ -1067,6 +1067,13 @@ function semanticComponentHtml(block, operation) {
       `<p>${escapeHtml(operation.text)}</p></blockquote>`
     );
   }
+  if (operation.component === "quote") {
+    return (
+      `<blockquote${blockIdAttribute} ` +
+      `data-component-role="quote"${polishIdAttribute}>` +
+      `<p>${escapeHtml(operation.text)}</p></blockquote>`
+    );
+  }
   if (operation.component === "warning") {
     return (
       `<blockquote${blockIdAttribute} ` +

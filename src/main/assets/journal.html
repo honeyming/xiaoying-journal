@@ -17573,12 +17573,12 @@
         ["translate","Translate"]
       ]
       :[
+        ["finish-post","一键 Ying 排版"],
         ["tags","Tags"],
         ["metadata","Meta"],
         ["title","Title"],
         ["summary","Summary"],
         ["outline","Outline"],
-        ["finish-post","Finish post"],
         ["polish-post","Polish post"],
         ["flow","Flow"],
         ["proofread","Proofread"],
@@ -17677,10 +17677,14 @@
         "只有在长段确实拥挤且没有内联格式时，才可用 split_paragraph 按原文拆分并填入自然小标题；"+
         "如果已有不少于两个小标题，就只从现有小标题提炼目录，不再重复加标题。"+
         "添加目录时必须有至少两个小标题；gentle/minimal 时不要硬加目录或小标题，preserve-existing 时保留现状。"+
-        "除 summary/contents/heading 外，只有在正文有明确证据时最多再添加 1–3 个轻量证据模块，可选用 insert_component 的 lead、highlight、tip、steps、callout、closing；每个都必须带 sourceBlockIds 指向真实正文块，text/items 只能提炼自这些来源块，不得增补来源里没有的事实。"+
+        "除 summary/contents/heading 外，只有在正文有明确证据时最多再添加 1–3 个轻量证据模块，可选用 insert_component 的 lead、quote、highlight、tip、steps、callout、closing；每个都必须带 sourceBlockIds 指向真实正文块，text/items 只能提炼自这些来源块，不得增补来源里没有的事实。"+
+        "quote 只能从所引用的正文块中逐字选取一句最有分寸的原句，不添字、不改写、不把不同位置的句子拼成假引语；其他模块也要尽量保留作者原话和具体细节。"+
         "照片或视频：只有存在 mediaGallery 且当前布局不适合内容时才用 set_gallery_layout 选择 single、duo、grid、polaroid 或 filmstrip；只有正文明确提到某张照片/某段画面位置时才用 move_block 调整到相关段落后，绝不删除媒体或凭空补图。"+
         "Plain 路径：当 finishGuidance 为 gentle/minimal，或模板会明显过度装饰这篇内容时，不套页面模板；若当前已有页面模板，用 remove_page_format 回到 Plain，若本来就是 Plain 则不添加模板操作。Plain 路径不要再加 apply_page_template。"+
         "模板路径：需要页面设计时，从 availablePageTemplates 选一个最适合的模板，追加 apply_page_template，默认 colorMode=light；designGate 要求模型选择时比较前两名并说明取舍。"+
+        "一键 Ying 排版默认选择 fused-journal（Sakura Fusion）；长篇多阶段且需要更丰富区块时可选 sakura-fusion-v2。两者都能承载标题、摘要/导语、Contents、H2/H3、原句引用和首字下沉；只有用户明确点名其它模板时，才改用对应模板的原生模块，不能插入该模板不支持的通用目录或小标题再指望适配器保留。"+
+        "如果正文中有一句最能代表当时画面、情绪或转折的原句，优先插入一条 quote（最多 1–2 条），text 必须逐字摘录原文，不得润色或拼接；没有合适原句时才省略。"+
+        "首字下沉：优先用所选模板自带的首字下沉样式（如 Sakura Fusion 的正文首字），不要为了首字效果改写原文首字；不要额外编造模板不支持的模块。"+
         "如果完成上述评估后确实不应做任何改动（例如 minimal 短帖已经适合 Plain），必须返回且只返回一个 {op:\"no_change\",reason:\"…\"}，不要返回空 operations。"+
         "计划 summary 要说明标题是否优化、所选模板或 Plain、添加或跳过了哪些结构/证据模块/媒体调整。返回一个可审阅的编辑计划。";
     }
@@ -41608,6 +41612,8 @@
       planned.quality=window.XiaoyingEditorV2.evaluateEditorialQuality({
         beforeHtml:source,
         afterHtml:editorV2SimulatedPlanHtml(planned,source),
+        rewriteBeforeHtml:source,
+        rewriteAfterHtml:String(planned.nextHtml||source||""),
         changedText:hasRewriteOperation,
         allowFactChanges:planOperations.some(function(operation){
           return operation&&operation.allowFactChanges===true;

@@ -898,15 +898,19 @@ object YingLocalActionPlanner {
         prompt: String,
         request: JSONObject,
     ): YingLocalActionPlan? {
-        if (
-            request.optString("page") != "editor" ||
-            !Regex(
-                """(?i)去掉格式|消除格式|清除格式|移除格式|""" +
-                    """恢复纯文本|plain|remove\s+formatting""",
-            ).containsMatchIn(prompt)
-        ) {
+        if (request.optString("page") != "editor") {
             return null
         }
+        val compact = prompt.trim()
+        val explicit = compact.equals("plain", ignoreCase = true) ||
+            compact == "纯文本" ||
+            Regex(
+                """(?i)(?:去掉|消除|清除|移除|取消|恢复|改为|改成|换成|转成|变成)""" +
+                    """.{0,16}(?:格式|排版|纯文本|plain)|""" +
+                    """(?:remove|clear|reset|convert|switch|restore|""" +
+                    """back\s+to)\b.{0,24}(?:format(?:ting)?|plain(?:\s+text)?)""",
+            ).containsMatchIn(prompt)
+        if (!explicit) return null
         if (request.optJSONObject("editorSnapshot") == null) return null
         return YingLocalActionPlan(
             tool = "stage_editor_plan",

@@ -1261,6 +1261,11 @@ test("renders reusable timeline, route, dialogue, checklist, budget, fold and co
       text: "下次记得带手套。",
       expected: /data-component-role="warning">.*?<p>下次记得带手套。<\/p><\/blockquote>/,
     },
+    {
+      component: "quote",
+      text: "下次记得带手套。",
+      expected: /<blockquote[^>]*data-component-role="quote"[^>]*><p>下次记得带手套。<\/p><\/blockquote>/,
+    },
   ];
   for (const item of cases) {
     const result = planCommand(

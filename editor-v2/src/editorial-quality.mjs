@@ -764,6 +764,8 @@ export function evaluateLayout(
 export function evaluateEditorialQuality({
   beforeHtml = "",
   afterHtml = "",
+  rewriteBeforeHtml = beforeHtml,
+  rewriteAfterHtml = afterHtml,
   changedText = false,
   allowFactChanges = false,
   allowUnchangedReadableText = false,
@@ -772,8 +774,8 @@ export function evaluateEditorialQuality({
 } = {}) {
   const rewrite = changedText
     ? evaluateTextRewrite(
-        readableText(beforeHtml),
-        readableText(afterHtml),
+        readableText(rewriteBeforeHtml),
+        readableText(rewriteAfterHtml),
         { allowFactChanges, allowUnchangedReadableText },
       )
     : null;

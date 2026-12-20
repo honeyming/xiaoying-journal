@@ -803,8 +803,12 @@
         return ornament;
       },
     );
+    var paragraphSource = contentSource.replace(
+      /<blockquote\b[^>]*>[\s\S]*?<\/blockquote>/gi,
+      "",
+    );
     var paragraphMatches = [];
-    contentSource.replace(/<p\b[^>]*>([\s\S]*?)<\/p>/gi, function (match, inner, offset) {
+    paragraphSource.replace(/<p\b[^>]*>([\s\S]*?)<\/p>/gi, function (match, inner, offset) {
       var text = plainText(inner);
       if (
         text &&

@@ -604,6 +604,21 @@ class YingLocalActionPlannerTest {
     }
 
     @Test
+    fun finishPostPromptContainingPlainInstructionsStillDefersToModel() {
+        val request = JSONObject()
+            .put(
+                "prompt",
+                "Finish post。作为 Ying Editorial Director 与 Layout Director，" +
+                    "返回完整计划。Plain 路径：当内容适合时回到 Plain，" +
+                    "Plain 路径不要再加 apply_page_template。",
+            )
+            .put("page", "editor")
+            .put("editorSnapshot", editorSnapshot())
+
+        assertNull(YingLocalActionPlanner.plan(request, context()))
+    }
+
+    @Test
     fun naturalBeautifyRequestUsesSakuraFusion() {
         val request = JSONObject()
             .put("prompt", "帮我把这篇帖子自动美化一下")
