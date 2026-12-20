@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.5 - 2026-12-20
+
+- Fix Sakura Fusion repair so a valid titleless page with two body paragraphs
+  stays unchanged; applying a template no longer replaces the first paragraph
+  or duplicates the second.
+- Fix ME to capture the active note-canvas caret on pointer down and switch the
+  media tools in place without rebuilding the canvas, so photos insert at the
+  chosen paragraph.
+
 ## 0.3.4 - 2026-12-20
 
 - Add the grounded Ying writing copilot workflow: cited summaries, dynamic
