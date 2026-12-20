@@ -69,8 +69,8 @@ class JournalAiDirectorClient(
                 - no_change {reason}
                 - set_block_type {blockId,type=paragraph|heading1|heading2|heading3|blockquote|bulletList|orderedList}
                 - set_component_role {blockId,role=lead|highlight|tip|steps|photo-pair|closing|empty}
-                - insert_component {afterBlockId,component=lead|highlight|tip|steps|callout|ornament|media-slot|closing,text?,items?,sourceBlockIds?}
-                - replace_with_component {blockId,component=lead|highlight|tip|steps|photo-pair|closing,text?,items?,sourceBlockIds?}
+                - insert_component {afterBlockId,component=lead|summary|contents|highlight|tip|steps|callout|warning|timeline|route|dialogue|checklist|budget|fold|word-card|before-after|ornament|media-slot|closing,text?,items?,sourceBlockIds?}
+                - replace_with_component {blockId,component=lead|highlight|tip|steps|callout|warning|timeline|route|dialogue|checklist|budget|fold|word-card|before-after|photo-pair|closing,text?,items?,sourceBlockIds?}
                 - set_gallery_layout {blockId,layout=single|duo|grid|polaroid|filmstrip|carousel}
                 - set_gallery_item_caption {blockId,itemIndex,caption}
                 - apply_gallery_item_polish {blockId,itemIndex,css}
@@ -164,6 +164,14 @@ class JournalAiDirectorClient(
                   inserting another title. AI drafts replace only empty posts.
                 - Steps require 1-20 short items. Photo Pair can only apply
                   to an existing two-image gallery; never invent media.
+                - For element extraction, return 1-4 useful insert_component
+                  operations, never all types by default. Every element needs
+                  1-4 real sourceBlockIds and may only reorganize facts written
+                  there. timeline/route/dialogue/checklist/budget/steps use
+                  items; before-after needs exactly two items; warning/tip/
+                  highlight/closing use text; fold and word-card use two lines
+                  in text (short title/word, newline, body/meaning). Never
+                  invent dialogue, prices, places, tasks or definitions.
                 - Lead, Highlight, Tip and Closing are editable paragraphs.
                   Inserting one requires text; replacing one may keep its text.
                 - If the target is ambiguous, return an error field asking

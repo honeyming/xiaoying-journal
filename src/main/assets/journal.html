@@ -17577,6 +17577,7 @@
         ["flow","Flow"],
         ["proofread","Proofread"],
         ["organize-media","Arrange media"],
+        ["extract-elements","Extract"],
         ["smart-page","Smart page"]
       ];
     var templateActions=hasSelection
@@ -17688,6 +17689,25 @@
         "去重与雷同：editorSnapshot.mediaPlan.duplicates 中的同一 attachmentId 重复出现时，只能返回 suggest_media_review {issue=\"duplicate\",severity=\"warning\",message,blockIds} 提醒我确认，绝不能自行删除或替换。相同 caption 反复出现可用 issue=\"repeated_caption\" 报告；所有媒体都集中在文末且前文很长可用 issue=\"all_at_end\"。visualSimilarityAvailable=false 时不得声称判断了真实构图相似；只有确实具备视觉依据时才可用 issue=\"visual_similarity\" 报告，并仍由我确认。"+
         "返回一个可审阅计划。"+
         "如果布局、位置和图注都已合适，也没有值得报告的问题，只返回 {op:\"no_change\",reason:\"照片与视频编排已经清楚\"}。";
+    }
+    if(action==="extract-elements"){
+      return "从这篇帖子的真实正文中提取可复用的结构化元素，先给出可逐项选择添加的计划，不自动替换原文，也不要把所有类型都凑齐。"+
+        "每个添加都使用 insert_component {afterBlockId,component,text?,items?,sourceBlockIds}，afterBlockId 指向该内容所在或紧邻的已有块；sourceBlockIds 必须填实际依据的 1–4 个正文块 id。text、items 只能整理这些来源块中明确写出的事实，不得编造人物、对话、金额、地点、步骤或结论。"+
+        "可用元素与格式："+
+        "timeline：items 按时间顺序整理正文已有的时间点与事件，如“08:30 出发”；"+
+        "route：items 只填正文实际出现的起点、途经点、终点，不推测路线；"+
+        "dialogue：items 保留正文真实出现的一问一答或短对话，尽量保留说话人和原句；"+
+        "warning：text 提炼正文已经写出的提醒、风险或下次注意，不制造警告；"+
+        "tip：text 提炼正文已有的小经验或建议，语气克制；"+
+        "checklist：items 只列正文明确提到的待办、物品或检查项；"+
+        "budget：items 按“项目：金额”整理正文真实花费，不计算或补造未写出的总价；"+
+        "highlight：text 从来源块选一句最有代表性的原句，不另写金句；"+
+        "fold：text 第一行写很短的小标题，换行后写来源里相对次要、适合折叠保留的补充内容；"+
+        "steps：items 整理正文已有的 2–8 个顺序步骤；"+
+        "before-after：items 必须正好 2 条，对应正文明确的“当时/后来”“之前/之后”或“原以为/没想到”对照；"+
+        "word-card：只有正文明确解释某个词语、概念或命名含义时才用，text 第一行是词，换行后是原文含义；"+
+        "closing：text 用正文已有的最后一句或短收尾，不额外煽情。"+
+        "优先级：先选对理解最有帮助的 1–4 种；普通短帖通常最多 1–2 种。已有相同 component 且内容重复时跳过。计划 summary 说明为什么选这些元素以及舍弃了哪些空泛模块。若没有足够证据，只返回 {op:\"no_change\",reason:\"暂未发现适合单独提取的元素\"}。";
     }
     if(action==="smart-page"){
       return "智能排版。Act as Ying Layout Director for this post. "+

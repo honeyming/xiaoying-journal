@@ -1203,6 +1203,88 @@ test("inserts a semantic tip after the named block", () => {
   assert.equal(result.changedText, true);
 });
 
+test("renders reusable timeline, route, dialogue, checklist, budget, fold and compare elements", () => {
+  const html =
+    '<p data-block-id="blk-src">08:30 出发，从家到河边。' +
+    "朋友说：「慢一点。」带了手套和相机。停车花了5元。" +
+    "当时觉得太慢，后来发现刚刚好。下次记得带手套。" +
+    "今日词语：松弛，不着急。</p>";
+  const state = {
+    html,
+    themeId: "plain",
+    themeCss: "",
+    polishRules: {},
+  };
+  const cases = [
+    {
+      component: "timeline",
+      items: ["08:30 出发"],
+      expected: /data-component-role="timeline"><li><p>08:30 出发<\/p><\/li><\/ol>/,
+    },
+    {
+      component: "route",
+      items: ["家", "河边"],
+      expected: /data-component-role="route"><li><p>家<\/p><\/li><li><p>河边<\/p><\/li><\/ol>/,
+    },
+    {
+      component: "dialogue",
+      items: ["朋友：慢一点。"],
+      expected: /data-component-role="dialogue"><li><p>朋友：慢一点。<\/p><\/li><\/ul>/,
+    },
+    {
+      component: "checklist",
+      items: ["手套", "相机"],
+      expected: /data-component-role="checklist"><li><p>手套<\/p><\/li><li><p>相机<\/p><\/li><\/ul>/,
+    },
+    {
+      component: "budget",
+      items: ["停车：5元"],
+      expected: /data-component-role="budget"><li><p>停车：5元<\/p><\/li><\/ul>/,
+    },
+    {
+      component: "fold",
+      text: "补充\n带了手套和相机。",
+      expected: /<details[^>]*data-component-role="fold"[^>]*><summary>补充<\/summary><p>带了手套和相机。<\/p><\/details>/,
+    },
+    {
+      component: "word-card",
+      text: "松弛\n不着急",
+      expected: /data-component-role="word-card"[^>]*><strong>松弛<\/strong><p>不着急<\/p><\/div>/,
+    },
+    {
+      component: "before-after",
+      items: ["当时觉得太慢", "后来发现刚刚好"],
+      expected: /data-component-role="before-after"><li><p>当时觉得太慢<\/p><\/li><li><p>后来发现刚刚好<\/p><\/li><\/ul>/,
+    },
+    {
+      component: "warning",
+      text: "下次记得带手套。",
+      expected: /data-component-role="warning">.*?<p>下次记得带手套。<\/p><\/blockquote>/,
+    },
+  ];
+  for (const item of cases) {
+    const result = planCommand(
+      buildAiSnapshot(html),
+      {
+        version: 1,
+        scope: "block",
+        operations: [
+          {
+            op: "insert_component",
+            afterBlockId: "blk-src",
+            component: item.component,
+            ...(item.items ? { items: item.items } : { text: item.text }),
+            sourceBlockIds: ["blk-src"],
+          },
+        ],
+      },
+      state,
+    );
+    assert.equal(result.ok, true, item.component + ": " + result.error);
+    assert.match(result.nextHtml, item.expected, item.component);
+  }
+});
+
 test("inserts a grounded summary, contents list and subheading without touching body", () => {
   const result = planCommand(
     buildAiSnapshot(beforeState.html),

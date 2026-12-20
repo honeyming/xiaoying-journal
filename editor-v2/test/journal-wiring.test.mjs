@@ -2688,9 +2688,14 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(html, /\["flow","Flow"\]/);
   assert.match(html, /\["proofread","Proofread"\]/);
   assert.match(html, /\["organize-media","Arrange media"\]/);
+  assert.match(html, /\["extract-elements","Extract"\]/);
   assert.match(html, /action==="flow"/);
   assert.match(html, /action==="proofread"/);
   assert.match(html, /action==="organize-media"/);
+  assert.match(html, /action==="extract-elements"/);
+  assert.match(html, /timeline：items 按时间顺序/);
+  assert.match(html, /before-after：items 必须正好 2 条/);
+  assert.match(html, /word-card：只有正文明确解释/);
   assert.match(html, /merge_blocks \{blockId,nextBlockId,separator\?\}/);
   assert.match(html, /suggest_proofreading \{category,severity,message,blockIds\}/);
   assert.match(html, /var isFinding=kind==="finding"/);
@@ -2716,6 +2721,8 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(yingAgentLoopSource, /set_gallery_item_caption \{blockId,itemIndex,caption\}/);
   assert.match(yingAgentLoopSource, /suggest_media_review \{issue=duplicate/);
   assert.match(yingAgentLoopSource, /mediaPlan\.visualSimilarityAvailable is false/);
+  assert.match(yingAgentLoopSource, /component=lead\|summary\|contents\|highlight\|tip\|steps\|callout\|warning\|timeline\|route\|dialogue/);
+  assert.match(yingAgentLoopSource, /For an element-extraction request/);
   assert.match(aiDirectorSource, /Logical-flow requests should use only/);
   assert.match(aiDirectorSource, /merge_blocks \{blockId,nextBlockId,separator\?\}/);
   assert.match(aiDirectorSource, /suggest_proofreading \{category=typo/);
@@ -2723,6 +2730,10 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(aiDirectorSource, /set_gallery_item_caption \{blockId,itemIndex,caption\}/);
   assert.match(aiDirectorSource, /suggest_media_review \{issue=duplicate/);
   assert.match(aiDirectorSource, /mediaPlan\.visualSimilarityAvailable is false/);
+  assert.match(aiDirectorSource, /For element extraction, return 1-4 useful/);
+  assert.match(documentCss, /\[data-component-role="timeline"\]/);
+  assert.match(documentCss, /\[data-component-role="before-after"\]/);
+  assert.match(documentCss, /\[data-component-role="word-card"\]/);
   assert.match(html, /window\.XiaoyingEditorV2\.suggestTags/);
   assert.match(html, /timelineEntry[\s\S]*?editorV2State\.tags\|\|\[\]/);
   assert.match(html, /function addYingEditorSuggestedTag\(/);
@@ -2804,7 +2815,7 @@ test("finish post can optimize title and ground extra modules without forcing te
   );
   assert.match(
     yingAgentLoopSource,
-    /insert_component \{afterBlockId,component=lead\|summary\|contents\|highlight\|tip\|steps\|callout\|ornament\|media-slot\|closing,text\?,items\?,sourceBlockIds\?\}/,
+    /insert_component \{afterBlockId,component=lead\|summary\|contents\|highlight\|tip\|steps\|callout\|warning\|timeline\|route\|dialogue\|checklist\|budget\|fold\|word-card\|before-after\|ornament\|media-slot\|closing,text\?,items\?,sourceBlockIds\?\}/,
   );
   assert.match(yingAgentLoopSource, /no_change \{reason\}/);
 });

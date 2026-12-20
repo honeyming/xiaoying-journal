@@ -1037,11 +1037,58 @@ function semanticComponentHtml(block, operation) {
       .join("");
     return `<ul${blockIdAttribute} data-component-role="contents"${polishIdAttribute}>${items}</ul>`;
   }
+  if (
+    operation.component === "timeline" ||
+    operation.component === "route" ||
+    operation.component === "dialogue" ||
+    operation.component === "checklist" ||
+    operation.component === "budget" ||
+    operation.component === "before-after"
+  ) {
+    const ordered =
+      operation.component === "timeline" ||
+      operation.component === "route";
+    const tag = ordered ? "ol" : "ul";
+    const items = operation.items
+      .map((item) => `<li><p>${escapeHtml(item)}</p></li>`)
+      .join("");
+    return `<${tag}${blockIdAttribute} data-component-role="${escapeHtml(operation.component)}"${polishIdAttribute}>${items}</${tag}>`;
+  }
   if (operation.component === "callout") {
     return (
       `<blockquote${blockIdAttribute} ` +
       `data-component-role="callout"${polishIdAttribute}>` +
       `<p>${escapeHtml(operation.text)}</p></blockquote>`
+    );
+  }
+  if (operation.component === "warning") {
+    return (
+      `<blockquote${blockIdAttribute} ` +
+      `data-component-role="warning"${polishIdAttribute}>` +
+      `<p>${escapeHtml(operation.text)}</p></blockquote>`
+    );
+  }
+  if (
+    operation.component === "fold" ||
+    operation.component === "word-card"
+  ) {
+    const lines = String(operation.text || "")
+      .split(/\n+/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const title = lines.shift() || "";
+    const body = lines.join("\n");
+    if (operation.component === "fold") {
+      return (
+        `<details${blockIdAttribute} data-component-role="fold"` +
+        `${polishIdAttribute}><summary>${escapeHtml(title)}</summary>` +
+        `<p>${escapeHtml(body).replace(/\n/g, "<br>")}</p></details>`
+      );
+    }
+    return (
+      `<div${blockIdAttribute} data-component-role="word-card"` +
+      `${polishIdAttribute}><strong>${escapeHtml(title)}</strong>` +
+      `<p>${escapeHtml(body).replace(/\n/g, "<br>")}</p></div>`
     );
   }
   if (operation.component === "media-slot") {

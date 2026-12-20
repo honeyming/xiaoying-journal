@@ -650,6 +650,112 @@ test("normalizes semantic component insertion and replacement", () => {
   assert.deepEqual(result.plan.operations[1].items, ["First", "Second"]);
 });
 
+test("normalizes reusable elements extracted from cited source blocks", () => {
+  const extractionSnapshot = {
+    ...snapshot,
+    blocks: [
+      {
+        id: "blk-day",
+        type: "paragraph",
+        text: "08:30 出发，12:10 到达河边，花了 18 元喝咖啡。当时觉得太慢，后来才发现刚刚好。",
+      },
+      {
+        id: "blk-note",
+        type: "paragraph",
+        text: "下次记得带手套。",
+      },
+    ],
+  };
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "document",
+      operations: [
+        {
+          op: "insert_component",
+          afterBlockId: "blk-day",
+          component: "timeline",
+          items: ["08:30 出发", "12:10 到达河边"],
+          sourceBlockIds: ["blk-day"],
+        },
+        {
+          op: "insert_component",
+          afterBlockId: "blk-day",
+          component: "before-after",
+          items: ["当时觉得太慢", "后来才发现刚刚好"],
+          sourceBlockIds: ["blk-day"],
+        },
+        {
+          op: "insert_component",
+          afterBlockId: "blk-day",
+          component: "budget",
+          items: ["咖啡：18 元"],
+          sourceBlockIds: ["blk-day"],
+        },
+        {
+          op: "insert_component",
+          afterBlockId: "blk-day",
+          component: "fold",
+          text: "补充\n咖啡 18 元。",
+          sourceBlockIds: ["blk-day"],
+        },
+        {
+          op: "insert_component",
+          afterBlockId: "blk-note",
+          component: "warning",
+          text: "下次记得带手套。",
+          sourceBlockIds: ["blk-note"],
+        },
+      ],
+    },
+    extractionSnapshot,
+  );
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(
+    result.plan.operations.map((operation) => operation.component),
+    ["timeline", "before-after", "budget", "fold", "warning"],
+  );
+  assert.equal(result.plan.operations[1].items.length, 2);
+  assert.equal(result.plan.operations[3].text, "补充\n咖啡 18 元。");
+
+  const incompletePair = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "insert_component",
+          afterBlockId: "blk-day",
+          component: "before-after",
+          items: ["只有一个片段"],
+          sourceBlockIds: ["blk-day"],
+        },
+      ],
+    },
+    extractionSnapshot,
+  );
+  assert.equal(incompletePair.ok, false);
+  assert.match(incompletePair.error, /between 2 and 2/i);
+
+  const flatFold = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "insert_component",
+          afterBlockId: "blk-day",
+          component: "fold",
+          text: "没有正文的标题",
+          sourceBlockIds: ["blk-day"],
+        },
+      ],
+    },
+    extractionSnapshot,
+  );
+  assert.equal(flatFold.ok, false);
+  assert.match(flatFold.error, /summary line/i);
+});
+
 test("normalizes grounded summary, contents and inserted subheadings", () => {
   const result = normalizeCommandPlan(
     {

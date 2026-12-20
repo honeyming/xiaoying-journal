@@ -26,6 +26,15 @@ const COMPONENT_ROLES = new Set([
   "tip",
   "steps",
   "callout",
+  "warning",
+  "timeline",
+  "route",
+  "dialogue",
+  "checklist",
+  "budget",
+  "fold",
+  "word-card",
+  "before-after",
   "ornament",
   "media-slot",
   "photo-pair",
@@ -39,9 +48,26 @@ const INSERTABLE_COMPONENTS = new Set([
   "tip",
   "steps",
   "callout",
+  "warning",
+  "timeline",
+  "route",
+  "dialogue",
+  "checklist",
+  "budget",
+  "fold",
+  "word-card",
+  "before-after",
   "ornament",
   "media-slot",
   "closing",
+]);
+const MULTI_ITEM_COMPONENTS = new Set([
+  "timeline",
+  "route",
+  "dialogue",
+  "checklist",
+  "budget",
+  "before-after",
 ]);
 const GALLERY_LAYOUTS = new Set([
   "single",
@@ -541,15 +567,35 @@ function normalizeComponentPayload(operation, allowEmptyText) {
     };
   }
 
-  if (component === "steps" || component === "contents") {
-    const maxItems = component === "contents" ? 12 : 20;
+  if (
+    component === "steps" ||
+    component === "contents" ||
+    MULTI_ITEM_COMPONENTS.has(component)
+  ) {
+    const limits = {
+      contents: 12,
+      steps: 20,
+      timeline: 12,
+      route: 10,
+      dialogue: 10,
+      checklist: 20,
+      budget: 12,
+      "before-after": 2,
+    };
+    const maxItems = limits[component] || 12;
+    const minItems = component === "before-after" ? 2 : 1;
     if (
       !Array.isArray(operation.items) ||
-      operation.items.length < 1 ||
+      operation.items.length < minItems ||
       operation.items.length > maxItems
     ) {
+      const label = component === "contents"
+        ? "Contents"
+        : component === "steps"
+          ? "Steps"
+          : component;
       return failure(
-        `${component === "contents" ? "Contents" : "Steps"} require between 1 and ${maxItems} text items.`,
+        `${label} requires between ${minItems} and ${maxItems} text items.`,
       );
     }
     const items = operation.items.map((item) =>
@@ -570,6 +616,16 @@ function normalizeComponentPayload(operation, allowEmptyText) {
   const text = cleanText(operation.text, 8_000);
   if (!text && !allowEmptyText) {
     return failure(`${component} requires text when inserted.`);
+  }
+  if (
+    (component === "fold" || component === "word-card") &&
+    !/\n\s*\S/.test(text)
+  ) {
+    return failure(
+      component === "fold"
+        ? "Fold requires a summary line, then a newline and its body."
+        : "Word card requires the word, then a newline and its meaning.",
+    );
   }
   return {
     ok: true,

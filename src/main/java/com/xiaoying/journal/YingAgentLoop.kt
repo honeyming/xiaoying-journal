@@ -1255,6 +1255,15 @@ class YingAgentLoop(
             repeated captions or long-text-then-media-at-end via
             suggest_media_review; never claim actual visual similarity while
             mediaPlan.visualSimilarityAvailable is false.
+            For an element-extraction request, return 1-4 grounded
+            insert_component operations instead of filling every available
+            type. timeline/route/dialogue/checklist/budget/steps use items;
+            before-after needs exactly two items; warning/tip/highlight/closing
+            use text; fold and word-card use two lines in text (short title or
+            word, newline, body or meaning). Every operation needs 1-4 real
+            sourceBlockIds and may only reorganize facts written there. Never
+            invent dialogue, prices, places, tasks or definitions; skip an
+            element when the evidence is thin.
             Add an element only when its content evidence exists; skip
             decorative modules that would be empty, repetitive or distracting.
             Explain the selected additions in the plan summary before the
@@ -1282,8 +1291,8 @@ class YingAgentLoop(
               Explicit no-op for a Finish post review when Plain and the current
               structure already fit. Must be the only operation in the plan.
             - set_block_type {blockId,type=paragraph|heading1|heading2|heading3|blockquote|bulletList|orderedList}
-            - set_component_role {blockId,role=lead|summary|highlight|tip|steps|photo-pair|closing|empty}
-            - insert_component {afterBlockId,component=lead|summary|contents|highlight|tip|steps|callout|ornament|media-slot|closing,text?,items?,sourceBlockIds?}
+            - set_component_role {blockId,role=lead|summary|highlight|tip|steps|callout|warning|timeline|route|dialogue|checklist|budget|fold|word-card|before-after|photo-pair|closing|empty}
+            - insert_component {afterBlockId,component=lead|summary|contents|highlight|tip|steps|callout|warning|timeline|route|dialogue|checklist|budget|fold|word-card|before-after|ornament|media-slot|closing,text?,items?,sourceBlockIds?}
               Use summary for a grounded 1-2 sentence overview card, with text only.
               Use contents with items for a compact table of contents; each item is
               a short heading derived from real sections or paragraphs. Put it after
@@ -1292,7 +1301,7 @@ class YingAgentLoop(
               For evidence-backed lead/highlight/tip/steps/callout/closing
               modules in a finish plan, include 1-8 real sourceBlockIds and do
               not add protected facts absent from those cited blocks.
-            - replace_with_component {blockId,component=lead|highlight|tip|steps|photo-pair|closing,text?,items?,sourceBlockIds?}
+            - replace_with_component {blockId,component=lead|highlight|tip|steps|callout|warning|timeline|route|dialogue|checklist|budget|fold|word-card|before-after|photo-pair|closing,text?,items?,sourceBlockIds?}
             - set_gallery_layout {blockId,layout=single|duo|grid|polaroid|filmstrip|carousel}
             - set_gallery_item_caption {blockId,itemIndex,caption}
               Update one existing gallery item's short visible caption/alt

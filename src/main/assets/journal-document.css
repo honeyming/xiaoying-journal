@@ -416,6 +416,159 @@ html[data-pangu="false"] .ProseMirror{
   font-size:.96em;
   line-height:1.7
 }
+.journal-document [data-component-role="timeline"],
+.journal-document [data-component-role="route"],
+.journal-document [data-component-role="dialogue"],
+.journal-document [data-component-role="checklist"],
+.journal-document [data-component-role="budget"],
+.journal-document [data-component-role="before-after"]{
+  margin:1.05em 0;
+  padding:9px 11px;
+  list-style:none;
+  border:1px solid var(--line,#eadfe1);
+  border-radius:10px;
+  background:var(--paper-raised,#faf2f1);
+  color:var(--ink,#342f30);
+  font-size:.94em;
+  line-height:1.62
+}
+.journal-document [data-component-role="timeline"]>li,
+.journal-document [data-component-role="route"]>li,
+.journal-document [data-component-role="dialogue"]>li,
+.journal-document [data-component-role="checklist"]>li,
+.journal-document [data-component-role="budget"]>li,
+.journal-document [data-component-role="before-after"]>li>p,
+.journal-document [data-component-role="timeline"]>li>p,
+.journal-document [data-component-role="route"]>li>p,
+.journal-document [data-component-role="dialogue"]>li>p,
+.journal-document [data-component-role="checklist"]>li>p,
+.journal-document [data-component-role="budget"]>li>p{
+  margin:0
+}
+.journal-document [data-component-role="timeline"]>li{
+  position:relative;
+  padding-left:14px
+}
+.journal-document [data-component-role="timeline"]>li::before{
+  content:"";
+  position:absolute;
+  left:1px;
+  top:.62em;
+  width:5px;
+  height:5px;
+  border-radius:50%;
+  background:var(--accent,#a34a63)
+}
+.journal-document [data-component-role="timeline"]>li+li{
+  margin-top:4px
+}
+.journal-document [data-component-role="route"]{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:4px 7px
+}
+.journal-document [data-component-role="route"]>li{
+  display:inline-flex;
+  align-items:center;
+  gap:7px
+}
+.journal-document [data-component-role="route"]>li+li::before{
+  content:"→";
+  color:var(--accent,#a34a63)
+}
+.journal-document [data-component-role="dialogue"]>li{
+  padding-left:9px;
+  border-left:2px solid var(--accent-soft,#f4e3e7)
+}
+.journal-document [data-component-role="dialogue"]>li+li{
+  margin-top:5px
+}
+.journal-document [data-component-role="checklist"]>li{
+  display:flex;
+  gap:6px
+}
+.journal-document [data-component-role="checklist"]>li::before{
+  content:"○";
+  flex:0 0 auto;
+  color:var(--accent,#a34a63)
+}
+.journal-document [data-component-role="budget"]>li{
+  display:flex;
+  justify-content:space-between;
+  gap:10px
+}
+.journal-document [data-component-role="budget"]>li+li{
+  margin-top:3px;
+  padding-top:3px;
+  border-top:1px dashed var(--line,#eadfe1)
+}
+.journal-document [data-component-role="before-after"]{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:7px
+}
+.journal-document [data-component-role="before-after"]>li{
+  min-width:0;
+  padding:7px 8px;
+  border-radius:8px;
+  background:var(--accent-soft,#f4e3e7)
+}
+.journal-document [data-component-role="warning"]{
+  margin:1.1em 0;
+  padding:10px 12px;
+  border:1px solid var(--line,#eadfe1);
+  border-left:3px solid var(--accent,#a34a63);
+  border-radius:9px;
+  background:var(--paper-raised,#faf2f1);
+  color:var(--ink,#342f30);
+  font-size:.95em;
+  line-height:1.62
+}
+.journal-document [data-component-role="warning"]>p{
+  margin:0
+}
+.journal-document [data-component-role="fold"]{
+  margin:1em 0;
+  padding:8px 10px;
+  border:1px dashed var(--line,#eadfe1);
+  border-radius:9px;
+  background:var(--paper-raised,#faf2f1);
+  color:var(--ink-secondary,#685e61)
+}
+.journal-document [data-component-role="fold"]>summary{
+  cursor:pointer;
+  color:var(--ink,#342f30);
+  font-size:.9em;
+  font-weight:650
+}
+.journal-document [data-component-role="fold"]>p{
+  margin:6px 0 0;
+  font-size:.9em;
+  line-height:1.62
+}
+.journal-document [data-component-role="word-card"]{
+  margin:1.05em 0;
+  padding:9px 11px;
+  border-left:3px solid var(--accent,#a34a63);
+  border-radius:0 9px 9px 0;
+  background:var(--accent-soft,#f4e3e7)
+}
+.journal-document [data-component-role="word-card"]>strong{
+  display:block;
+  color:var(--accent,#a34a63);
+  font-size:.92em
+}
+.journal-document [data-component-role="word-card"]>p{
+  margin:3px 0 0;
+  font-size:.9em;
+  line-height:1.62
+}
+@media(max-width:360px){
+  .journal-document [data-component-role="before-after"]{
+    grid-template-columns:1fr
+  }
+}
 .journal-simple-table{
   width:100%;margin:1.25em 0;border-collapse:collapse;
   table-layout:fixed;background:rgba(163,74,99,.055);
