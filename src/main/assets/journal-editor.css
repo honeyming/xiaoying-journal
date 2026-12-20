@@ -242,6 +242,9 @@
 .editor-v2-ai-suggestions{
   display:grid;gap:5px;max-height:132px;overflow:auto
 }
+.editor-v2-ai-suggestions[data-summary-variants="true"]{
+  max-height:300px
+}
 .editor-v2-ai-suggestions[hidden]{display:none}
 .editor-v2-ai-suggestion{
   display:grid;gap:4px;padding:6px 8px;border:1px solid var(--line);
@@ -270,6 +273,32 @@
 .editor-v2-ai-suggestion-actions button[hidden]{display:none}
 .editor-v2-ai-suggestion-actions button[data-ai-suggestion-action="apply"]{
   border-color:var(--pink);color:var(--pink)
+}
+.editor-v2-ai-suggestion-head{
+  display:flex;align-items:center;gap:6px;min-width:0;
+  color:var(--muted);font-size:10px;font-weight:720;
+  letter-spacing:.02em;text-transform:uppercase
+}
+.editor-v2-ai-suggestion-edit{
+  width:100%;min-height:42px;max-height:118px;resize:vertical;
+  padding:6px 7px;border:1px solid var(--line);border-radius:7px;
+  background:var(--surface,transparent);color:var(--text);
+  font:inherit;font-size:12px;line-height:1.45;outline:0
+}
+.editor-v2-ai-suggestion-edit:focus{
+  border-color:var(--focus-line)
+}
+.editor-v2-ai-suggestion-sources{
+  display:flex;align-items:center;gap:4px;flex-wrap:wrap;
+  color:var(--muted);font-size:9.5px;line-height:1.35
+}
+.editor-v2-ai-suggestion-source{
+  max-width:112px;padding:2px 5px;border-radius:999px;
+  background:var(--pink-field);color:var(--pink);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+.editor-v2-ai-suggestion-actions button[data-ai-suggestion-action="discard"]{
+  color:var(--muted)
 }
 .editor-v2-ai-diff{
   display:grid;grid-template-columns:1fr 1fr;gap:6px;

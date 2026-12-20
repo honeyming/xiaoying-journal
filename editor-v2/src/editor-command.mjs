@@ -926,7 +926,7 @@ function semanticComponentHtml(block, operation) {
       `opacity=".55"/></svg></div>`
     );
   }
-  let innerHtml = escapeHtml(operation.text);
+  let innerHtml = escapeHtml(operation.text).replace(/\n/g, "<br>");
   if (block && operation.text === "") {
     innerHtml = TEXT_BLOCK_TAGS.has(block.tag)
       ? block.innerHtml
@@ -1222,7 +1222,38 @@ export function planCommand(
       continue;
     }
     if (operation.op === "suggest_summary") {
-      suggestions.push({ kind: "summary", text: operation.text });
+      if (!operation.variant && !operation.sourceBlockIds) {
+        suggestions.push({ kind: "summary", text: operation.text });
+      } else {
+        const blocks = Array.isArray(snapshot?.blocks)
+          ? snapshot.blocks
+          : [];
+        const positions = new Map(
+          blocks.map((block, index) => [String(block.id || ""), index]),
+        );
+        suggestions.push({
+          kind: "summary",
+          variant: operation.variant || "",
+          text: operation.text,
+          ...(Array.isArray(operation.items)
+            ? { items: operation.items.slice() }
+            : {}),
+          sourceBlockIds: (operation.sourceBlockIds || []).slice(),
+          sourceBlocks: (operation.sourceBlockIds || []).map((id) => {
+            const index = positions.get(String(id));
+            const block = index === undefined ? null : blocks[index];
+            return {
+              id,
+              label: index === undefined ? id : `Block ${index + 1}`,
+              type: String(block?.type || ""),
+              excerpt: String(block?.text || "")
+                .replace(/\s+/g, " ")
+                .trim()
+                .slice(0, 140),
+            };
+          }),
+        });
+      }
       continue;
     }
     if (operation.op === "suggest_draft") {

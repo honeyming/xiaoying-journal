@@ -1276,9 +1276,18 @@ class YingAgentLoop(
               user asks to change it. Workspace mind_map_* tools are only for
               standalone map files, not for a map inside the current post.
             - suggest_title {text}
-            - suggest_summary {text}
-              A review-only summary suggestion. If the owner asks to put a summary
-              or lead into the post itself, use insert_component summary instead.
+            - suggest_summary {variant=one_line|three_line|key_points|share_copy|original_sentence,text?,items?,sourceBlockIds}
+              A review-only, source-grounded summary candidate. When the owner
+              asks for summary/lead options, return the requested variants as
+              separate suggest_summary operations. one_line is a lead; three_line
+              has exactly three lines (time, event, remembered feeling); key_points
+              has 3 to 5 items; share_copy is suitable for WeChat or Moments;
+              original_sentence must quote a cited source block verbatim. Every
+              typed candidate needs 1 to 8 real sourceBlockIds from the current
+              snapshot, and may not add protected facts absent from those blocks.
+              Legacy suggest_summary {text} remains review-only. If the owner asks
+              to put a summary or lead into the post itself, use insert_component
+              summary instead.
             - suggest_draft {text}
             Use only block ids from the editor snapshot. Preserve names, dates,
             numbers, locations and quoted speech unless the user explicitly

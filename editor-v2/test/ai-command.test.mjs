@@ -604,6 +604,171 @@ test("normalizes review-only title, summary and draft suggestions", () => {
   );
 });
 
+test("normalizes five grounded summary variants with cited blocks", () => {
+  const summarySnapshot = {
+    ...snapshot,
+    blocks: [
+      {
+        id: "blk-time",
+        type: "paragraph",
+        text: "Today at 08:30 we rode 16 km along the river.",
+      },
+      {
+        id: "blk-feeling",
+        type: "paragraph",
+        text: "Wind stayed with me all the way home.",
+      },
+    ],
+  };
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "document",
+      operations: [
+        {
+          op: "suggest_summary",
+          variant: "one_line",
+          text: "At 08:30 we rode 16 km and brought the wind home.",
+          sourceBlockIds: ["blk-time", "blk-feeling"],
+        },
+        {
+          op: "suggest_summary",
+          variant: "three_line",
+          text: "08:30\nRode 16 km along the river\nCarried the wind home",
+          sourceBlockIds: ["blk-time", "blk-feeling"],
+        },
+        {
+          op: "suggest_summary",
+          variant: "key_points",
+          items: [
+            "Started at 08:30.",
+            "Rode 16 km along the river.",
+            "The wind stayed through the ride home.",
+          ],
+          sourceBlockIds: ["blk-time", "blk-feeling"],
+        },
+        {
+          op: "suggest_summary",
+          variant: "share_copy",
+          text: "A 16 km ride and a wind that stayed all the way home.",
+          sourceBlockIds: ["blk-time", "blk-feeling"],
+        },
+        {
+          op: "suggest_summary",
+          variant: "original_sentence",
+          text: "Wind stayed with me all the way home.",
+          sourceBlockIds: ["blk-feeling"],
+        },
+      ],
+    },
+    summarySnapshot,
+  );
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(
+    result.plan.operations.map((operation) => operation.variant),
+    [
+      "one_line",
+      "three_line",
+      "key_points",
+      "share_copy",
+      "original_sentence",
+    ],
+  );
+  assert.deepEqual(
+    result.plan.operations[2].items,
+    [
+      "Started at 08:30.",
+      "Rode 16 km along the river.",
+      "The wind stayed through the ride home.",
+    ],
+  );
+  assert.deepEqual(
+    result.plan.operations[4].sourceBlockIds,
+    ["blk-feeling"],
+  );
+});
+
+test("rejects ungrounded or malformed typed summary candidates", () => {
+  const summarySnapshot = {
+    ...snapshot,
+    blocks: [
+      {
+        id: "blk-time",
+        type: "paragraph",
+        text: "Today at 08:30 we rode 16 km.",
+      },
+    ],
+  };
+  assert.equal(
+    normalizeCommandPlan(
+      {
+        version: 1,
+        operations: [
+          {
+            op: "suggest_summary",
+            variant: "one_line",
+            text: "A short ride.",
+          },
+        ],
+      },
+      summarySnapshot,
+    ).ok,
+    false,
+  );
+  assert.match(
+    normalizeCommandPlan(
+      {
+        version: 1,
+        operations: [
+          {
+            op: "suggest_summary",
+            variant: "original_sentence",
+            text: "A sentence that is not in the post.",
+            sourceBlockIds: ["blk-time"],
+          },
+        ],
+      },
+      summarySnapshot,
+    ).error,
+    /verbatim/i,
+  );
+  assert.match(
+    normalizeCommandPlan(
+      {
+        version: 1,
+        operations: [
+          {
+            op: "suggest_summary",
+            variant: "key_points",
+            items: ["Only one point."],
+            sourceBlockIds: ["blk-time"],
+          },
+        ],
+      },
+      summarySnapshot,
+    ).error,
+    /3 and 5/i,
+  );
+  assert.match(
+    normalizeCommandPlan(
+      {
+        version: 1,
+        operations: [
+          {
+            op: "suggest_summary",
+            variant: "share_copy",
+            text: "A ride at 19:45.",
+            sourceBlockIds: ["blk-time"],
+          },
+        ],
+      },
+      summarySnapshot,
+    ).error,
+    /unsupported facts/i,
+  );
+});
+
 test("normalizes title and draft insertion only as explicit operations", () => {
   const result = normalizeCommandPlan(
     {

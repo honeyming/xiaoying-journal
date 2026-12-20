@@ -2690,6 +2690,33 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(editorSource, /suggestTags/);
 });
 
+test("offers five grounded summary variants with edit rewrite and discard", () => {
+  assert.match(html, /variant 必须分别为/);
+  assert.match(html, /one_line：一句话摘要\/导语/);
+  assert.match(html, /three_line：text 用换行分成正好三行/);
+  assert.match(html, /key_points：items 正好 3–5 条关键事实/);
+  assert.match(html, /share_copy：适合发微信或朋友圈/);
+  assert.match(html, /original_sentence：从正文逐字摘录/);
+  assert.match(html, /sourceBlockIds/);
+  assert.match(html, /function editorV2AiSummaryVariantLabel/);
+  assert.match(html, /function editorV2AiSuggestionSourcesMarkup/);
+  assert.match(html, /function rewriteYingSummarySuggestion/);
+  assert.match(html, /setAttribute\("data-summary-variants","true"\)/);
+  assert.match(html, /data-ai-suggestion-edit/);
+  assert.match(html, /data-ai-suggestion-action="rewrite"/);
+  assert.match(html, /data-ai-suggestion-action="discard"/);
+  assert.match(html, /editorV2AiSourceBlocks\(/);
+  assert.match(
+    html,
+    /String\(operation\.variant\|\|""\)==="key_points"[\s\S]*?"• "\+String\(item/,
+  );
+  assert.match(
+    yingAgentLoopSource,
+    /suggest_summary \{variant=one_line\|three_line\|key_points\|share_copy\|original_sentence/,
+  );
+  assert.match(yingAgentLoopSource, /original_sentence must quote a cited source block verbatim/);
+});
+
 test("keeps editor block IDs stable across AI snapshots", () => {
   assert.match(editorSource, /function htmlWithStableBlockIds\(\)/);
   assert.match(editorSource, /blockIdNormalization/);

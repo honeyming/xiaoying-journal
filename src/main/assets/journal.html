@@ -17582,8 +17582,15 @@
       return "Suggest one precise title for this post. Do not change the body.";
     }
     if(action==="summary"){
-      return "建议一句贴合正文的简洁摘要/导语。只使用这篇帖子里已有的事实、人物、地点和情绪线索，不编造，也不要复述原句。"+
-        "使用 suggest_summary 返回可审阅的建议，不修改正文。";
+      return "请根据当前帖子全文生成 5 种可审阅摘要候选，只使用正文、标题和已有元数据里的事实、人物、地点、时间、数字和情绪线索，保持作者原本的语气，不写成公文摘要，也不修改正文。"+
+        "返回 5 个 op=suggest_summary 操作，variant 必须分别为："+
+        "1) one_line：一句话摘要/导语，可直接放在标题下；"+
+        "2) three_line：text 用换行分成正好三行，分别写时间、发生了什么、最值得记住的感受；"+
+        "3) key_points：items 正好 3–5 条关键事实，每条短而具体；"+
+        "4) share_copy：适合发微信或朋友圈的简短分享文案，保留作者声音；"+
+        "5) original_sentence：从正文逐字摘录最有代表性的一句，text 必须是 sourceBlockIds 对应正文块中的原文连续子串，不得另行编造金句。"+
+        "每一项都必须提供 sourceBlockIds，填它实际依据的 1–4 个正文块 id；original_sentence 只填原句所在块。"+
+        "如果材料确实不足以形成某项，可省略该项，不要凑数或编造。只返回可审阅建议，不修改正文。";
     }
     if(action==="outline"){
       return "为这篇帖子补一个紧凑目录和必要的小标题。只从现有正文提炼："+
@@ -20134,8 +20141,37 @@
       ){
         var op=String(operation.op||operation.type||"");
         if(op!=="suggest_title"&&op!=="suggest_summary")return null;
+        if(op==="suggest_summary"){
+          var sourceBlockIds=Array.isArray(operation.sourceBlockIds)
+            ?operation.sourceBlockIds.slice()
+            :[];
+          var summaryItems=Array.isArray(operation.items)
+            ?operation.items.slice()
+            :[];
+          var summaryText=String(operation.text||"");
+          if(
+            String(operation.variant||"")==="key_points"&&
+            !summaryText&&
+            summaryItems.length
+          ){
+            summaryText=summaryItems.map(function(item){
+              return "• "+String(item||"");
+            }).join("\n");
+          }
+          return {
+            kind:"summary",
+            variant:String(operation.variant||""),
+            text:summaryText,
+            items:summaryItems,
+            sourceBlockIds:sourceBlockIds,
+            sourceBlocks:editorV2AiSourceBlocks(
+              sourceBlockIds,
+              yingContextRequest.editorSnapshot
+            )
+          };
+        }
         return {
-          kind:op.replace("suggest_",""),
+          kind:"title",
           text:String(operation.text||"")
         };
       }).filter(function(item){
@@ -20479,38 +20515,8 @@
     if(!items.length)return;
     var host=document.createElement("div");
     host.className="editor-v2-ai-suggestions ying-result-suggestions";
-    items.forEach(function(item){
-      var kind=String(item.kind||"");
-      var text=String(item.text||"");
-      var card=document.createElement("section");
-      card.className="editor-v2-ai-suggestion";
-      card.setAttribute("data-ai-suggestion",kind);
-      card.setAttribute("data-expanded","false");
-      var value=document.createElement("p");
-      value.className="editor-v2-ai-suggestion-text";
-      value.textContent=text;
-      var actions=document.createElement("div");
-      actions.className="editor-v2-ai-suggestion-actions";
-      var copy=document.createElement("button");
-      copy.type="button";
-      copy.textContent="Copy";
-      copy.onclick=function(){
-        if(native.copyText)native.copyText(text);
-        showToast(editorV2AiSuggestionTitle(kind)+" copied");
-      };
-      var apply=document.createElement("button");
-      apply.type="button";
-      apply.textContent=kind==="title"
-        ?"Use as title":"Insert after title";
-      apply.onclick=function(){
-        applyYingTimelineSuggestion(kind,text,apply);
-      };
-      actions.appendChild(copy);
-      actions.appendChild(apply);
-      card.appendChild(value);
-      card.appendChild(actions);
-      host.appendChild(card);
-    });
+    host.setAttribute("data-ying-suggestion-context","timeline");
+    renderEditorV2AiSuggestions(items,host);
     host.hidden=false;
     result.appendChild(host);
   }
@@ -41395,10 +41401,91 @@
       editorV2State.themeId
     );
   }
-  function editorV2AiSuggestionTitle(kind){
+  function editorV2AiSummaryVariantLabel(variant){
+    var labels={
+      one_line:"One-line lead",
+      three_line:"Three-line summary",
+      key_points:"Key points",
+      share_copy:"Share copy",
+      original_sentence:"Today's sentence"
+    };
+    return labels[String(variant||"")]||"Suggested summary";
+  }
+  function editorV2AiSuggestionTitle(kind,variant){
     if(kind==="title")return "Suggested title";
-    if(kind==="summary")return "Suggested summary";
+    if(kind==="summary"){
+      return variant
+        ?editorV2AiSummaryVariantLabel(variant)
+        :"Suggested summary";
+    }
     return "Draft preview";
+  }
+  function editorV2AiSourceBlocks(sourceBlockIds,snapshot){
+    var ids=Array.isArray(sourceBlockIds)?sourceBlockIds:[];
+    var blocks=Array.isArray(snapshot&&snapshot.blocks)
+      ?snapshot.blocks
+      :[];
+    var positions={};
+    blocks.forEach(function(block,index){
+      if(block&&block.id)positions[String(block.id)]=index;
+    });
+    return ids.map(function(id){
+      var key=String(id||"");
+      var index=positions[key];
+      var block=index===undefined?null:blocks[index];
+      return {
+        id:key,
+        label:index===undefined?key:"Block "+(index+1),
+        type:String(block&&block.type||""),
+        excerpt:String(block&&block.text||"")
+          .replace(/\s+/g," ")
+          .trim()
+          .slice(0,140)
+      };
+    }).filter(function(item){return !!item&&!!item.id;});
+  }
+  function editorV2AiSuggestionSourcesMarkup(item){
+    var blocks=Array.isArray(item&&item.sourceBlocks)
+      ?item.sourceBlocks
+      :[];
+    if(!blocks.length)return "";
+    return '<div class="editor-v2-ai-suggestion-sources">'+
+      '<span>From</span>'+blocks.map(function(block){
+        var label=String(block.label||block.id||"Block");
+        var excerpt=String(block.excerpt||"");
+        return '<span class="editor-v2-ai-suggestion-source" title="'+
+          escapeHtml(excerpt)+'">'+escapeHtml(label)+'</span>';
+      }).join("")+'</div>';
+  }
+  function rewriteYingSummarySuggestion(item){
+    var variant=String(item&&item.variant||"one_line");
+    var label=editorV2AiSummaryVariantLabel(variant);
+    var blocks=Array.isArray(item&&item.sourceBlocks)
+      ?item.sourceBlocks
+      :[];
+    var refs=blocks.map(function(block){
+      return String(block.label||block.id||"")+
+        " ("+String(block.id||"")+")";
+    }).filter(Boolean).join(", ");
+    var prompt="只重写这次“"+label+"”摘要候选，仍然只依据来源块 "+
+      (refs||"sourceBlockIds")+" 和当前帖子，保留全部事实和作者语气。";
+    if(variant==="original_sentence"){
+      prompt+="重新挑选一句更贴切的代表性原句，必须逐字来自来源块，不得改写或编造。";
+    }else if(variant==="key_points"){
+      prompt+="保留 3–5 条关键事实，每条更短、更具体，不新增事实。";
+    }else if(variant==="three_line"){
+      prompt+="text 仍用换行分成正好三行：时间、发生了什么、最值得记住的感受。";
+    }else if(variant==="share_copy"){
+      prompt+="写成适合微信或朋友圈的短分享文案，克制、自然，不油腻。";
+    }else{
+      prompt+="写成一句可直接放在标题下的导语，自然贴合作者语气。";
+    }
+    prompt+="当前候选："+String(item&&item.text||"")+
+      "。只返回一个 op=suggest_summary、variant="+variant+
+      " 的建议，sourceBlockIds 保持不变；不要修改正文。";
+    $("yingPrompt").value=prompt;
+    updateYingComposer();
+    sendYingPrompt();
   }
   function editorV2AiSourceLabel(payload,pagePlan){
     var provider=String(
@@ -41425,29 +41512,70 @@
       host.innerHTML="";
       return;
     }
-    host.innerHTML=items.map(function(item){
+    var timelineMode=String(
+      host.getAttribute("data-ying-suggestion-context")||""
+    )==="timeline";
+    var hasSummaryVariants=items.some(function(item){
+      return item&&item.kind==="summary"&&item.variant;
+    });
+    if(hasSummaryVariants){
+      host.setAttribute("data-summary-variants","true");
+    }else{
+      host.removeAttribute("data-summary-variants");
+    }
+    host.innerHTML=items.map(function(item,index){
       var kind=String(item.kind||"");
+      var variant=String(item.variant||"");
       var text=String(item.text||"");
+      var typedSummary=kind==="summary"&&!!variant;
       var applyLabel=kind==="title"
         ?"Use as title"
         :(kind==="summary"?"Insert after title":"Insert draft");
-      return '<section class="editor-v2-ai-suggestion" '+
-        'data-ai-suggestion="'+escapeHtml(kind)+'" data-expanded="false" '+
-        'aria-label="'+escapeHtml(editorV2AiSuggestionTitle(kind))+'">'+
-        '<p class="editor-v2-ai-suggestion-text">'+escapeHtml(text)+'</p>'+
-        '<div class="editor-v2-ai-suggestion-actions">'+
-        (text.length>90
+      var editRows=variant==="key_points"?5:
+        (variant==="three_line"?3:2);
+      var bodyHtml=typedSummary
+        ?'<textarea class="editor-v2-ai-suggestion-edit" '+
+          'data-ai-suggestion-edit rows="'+editRows+'" '+
+          'aria-label="Edit '+escapeHtml(editorV2AiSuggestionTitle(kind,variant))+
+          '" spellcheck="false">'+escapeHtml(text)+'</textarea>'
+        :'<p class="editor-v2-ai-suggestion-text">'+escapeHtml(text)+'</p>';
+      var sourceHtml=typedSummary
+        ?editorV2AiSuggestionSourcesMarkup(item)
+        :"";
+      var actionsHtml=typedSummary
+        ?'<button type="button" data-ai-suggestion-action="copy">Copy</button>'+
+          '<button type="button" data-ai-suggestion-action="rewrite">Rewrite</button>'+
+          '<button type="button" data-ai-suggestion-action="discard">Discard</button>'+
+          '<button type="button" data-ai-suggestion-action="apply">'+
+          escapeHtml(applyLabel)+'</button>'
+        :(text.length>90
           ?'<button class="toggle" type="button" '+
             'data-ai-suggestion-toggle aria-expanded="false">More</button>'
           :'')+
-        '<button type="button" data-ai-suggestion-action="copy">Copy</button>'+
-        '<button type="button" data-ai-suggestion-action="apply">'+
-        escapeHtml(applyLabel)+'</button></div></section>';
+          '<button type="button" data-ai-suggestion-action="copy">Copy</button>'+
+          '<button type="button" data-ai-suggestion-action="apply">'+
+          escapeHtml(applyLabel)+'</button>';
+      return '<section class="editor-v2-ai-suggestion" '+
+        'data-ai-suggestion="'+escapeHtml(kind)+'" '+
+        'data-ai-suggestion-index="'+index+'" '+
+        'data-ai-suggestion-variant="'+escapeHtml(variant)+'" '+
+        'data-expanded="false" '+
+        'aria-label="'+escapeHtml(editorV2AiSuggestionTitle(kind,variant))+'">'+
+        (typedSummary
+          ?'<div class="editor-v2-ai-suggestion-head"><span>'+
+            escapeHtml(editorV2AiSuggestionTitle(kind,variant))+'</span></div>'
+          :"")+
+        bodyHtml+sourceHtml+
+        '<div class="editor-v2-ai-suggestion-actions">'+
+        actionsHtml+'</div></section>';
     }).join("");
     Array.prototype.forEach.call(
       host.querySelectorAll("[data-ai-suggestion]"),
       function(card){
-        var kind=card.getAttribute("data-ai-suggestion")||"";
+        var index=Number(card.getAttribute("data-ai-suggestion-index"));
+        var item=Number.isInteger(index)?items[index]:null;
+        var kind=String(item&&item.kind||
+          card.getAttribute("data-ai-suggestion")||"");
         var toggle=card.querySelector("[data-ai-suggestion-toggle]");
         if(toggle){
           toggle.onclick=function(){
@@ -41461,10 +41589,39 @@
           card.querySelectorAll("[data-ai-suggestion-action]"),
           function(button){
             button.onclick=function(){
-              applyEditorV2AiSuggestion(
-                kind,
-                button.getAttribute("data-ai-suggestion-action")||""
-              );
+              var action=button.getAttribute(
+                "data-ai-suggestion-action"
+              )||"";
+              if(action==="discard"){
+                card.remove();
+                if(!host.querySelector("[data-ai-suggestion]"))host.hidden=true;
+                return;
+              }
+              var edit=card.querySelector("[data-ai-suggestion-edit]");
+              var edited=edit?String(edit.value||"").trim():
+                String(item&&item.text||"").trim();
+              if(!edited)return;
+              if(item)item.text=edited;
+              if(action==="copy"){
+                if(native.copyText)native.copyText(edited);
+                showToast(editorV2AiSuggestionTitle(
+                  kind,
+                  item&&item.variant
+                )+" copied");
+                return;
+              }
+              if(action==="rewrite"){
+                var current=Object.assign({},item||{},{text:edited});
+                card.remove();
+                if(!host.querySelector("[data-ai-suggestion]"))host.hidden=true;
+                rewriteYingSummarySuggestion(current);
+                return;
+              }
+              if(timelineMode){
+                applyYingTimelineSuggestion(kind,edited,button);
+              }else{
+                applyEditorV2AiSuggestion(kind,action,index,edited);
+              }
             };
           }
         );
@@ -41472,7 +41629,7 @@
     );
     host.hidden=false;
   }
-  function applyEditorV2AiSuggestion(kind,action){
+  function applyEditorV2AiSuggestion(kind,action,suggestionIndex,editedText){
     if(!editorV2State.api||!editorV2AiPreviewData)return;
     if(action!=="copy"&&!editorV2AiSnapshotStillCurrent(
       editorV2AiPendingSnapshot,
@@ -41482,10 +41639,12 @@
       return;
     }
     var suggestions=editorV2AiPreviewData.suggestions||[];
-    var suggestion=suggestions.find(function(item){
-      return item.kind===kind;
-    });
-    var text=suggestion&&String(suggestion.text||"").trim();
+    var suggestion=Number.isInteger(suggestionIndex)
+      ?suggestions[suggestionIndex]
+      :suggestions.find(function(item){return item.kind===kind;});
+    var text=editedText!==undefined
+      ?String(editedText||"").trim()
+      :suggestion&&String(suggestion.text||"").trim();
     if(text===""||text===undefined)return;
     if(action==="copy"){
       if(native.copyText)native.copyText(text);

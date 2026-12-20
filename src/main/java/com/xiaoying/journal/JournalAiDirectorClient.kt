@@ -78,7 +78,7 @@ class JournalAiDirectorClient(
                 - insert_draft {text}
                 - replace_text {blockId,text,from?,to?,allowFactChanges?}
                 - suggest_title {text}
-                - suggest_summary {text}
+                - suggest_summary {variant=one_line|three_line|key_points|share_copy|original_sentence,text?,items?,sourceBlockIds}
                 - suggest_draft {text}
 
                 Rules:
@@ -99,6 +99,10 @@ class JournalAiDirectorClient(
                 - Title, summary and draft requests must use suggest_* and
                   never mutate the post. Insert title or draft only after a
                   separate explicit user action.
+                - Typed summary candidates are source-grounded: three_line has
+                  exactly three lines, key_points has 3-5 items,
+                  original_sentence must quote a cited block verbatim, and every
+                  typed summary needs real sourceBlockIds from the snapshot.
                 - If the post already has an H1, rewrite that H1 instead of
                   inserting another title. AI drafts replace only empty posts.
                 - Steps require 1-20 short items. Photo Pair can only apply

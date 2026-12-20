@@ -917,6 +917,90 @@ test("reports title and summary suggestions without changing html", () => {
   ]);
 });
 
+test("reports typed summary variants with visible source blocks", () => {
+  const html =
+    '<h1 data-block-id="blk-title">River Ride</h1>' +
+    '<p data-block-id="blk-time">At 08:30 we rode 16 km along the river.</p>' +
+    '<p data-block-id="blk-feeling">The wind stayed with me all the way home.</p>';
+  const state = {
+    html,
+    themeId: "plain",
+    themeCss: "",
+    polishRules: {},
+  };
+  const result = planCommand(
+    buildAiSnapshot(html),
+    {
+      version: 1,
+      scope: "document",
+      operations: [
+        {
+          op: "suggest_summary",
+          variant: "three_line",
+          text: "08:30\nA 16 km ride beside the river\nThe wind came home too",
+          sourceBlockIds: ["blk-time", "blk-feeling"],
+        },
+        {
+          op: "suggest_summary",
+          variant: "original_sentence",
+          text: "The wind stayed with me all the way home.",
+          sourceBlockIds: ["blk-feeling"],
+        },
+      ],
+    },
+    state,
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.nextHtml, html);
+  assert.equal(result.suggestions.length, 2);
+  assert.equal(result.suggestions[0].variant, "three_line");
+  assert.deepEqual(
+    result.suggestions[0].sourceBlockIds,
+    ["blk-time", "blk-feeling"],
+  );
+  assert.deepEqual(
+    result.suggestions[0].sourceBlocks.map((block) => block.label),
+    ["Block 2", "Block 3"],
+  );
+  assert.match(result.suggestions[0].sourceBlocks[0].excerpt, /08:30/);
+  assert.equal(result.suggestions[1].variant, "original_sentence");
+});
+
+test("inserts an edited multi-line summary with editable line breaks", () => {
+  const html =
+    '<h1 data-block-id="blk-title">River Ride</h1>' +
+    '<p data-block-id="blk-body">At 08:30 we rode 16 km.</p>';
+  const state = {
+    html,
+    themeId: "plain",
+    themeCss: "",
+    polishRules: {},
+  };
+  const result = planCommand(
+    buildAiSnapshot(html),
+    {
+      version: 1,
+      scope: "block",
+      operations: [
+        {
+          op: "insert_component",
+          afterBlockId: "blk-title",
+          component: "summary",
+          text: "08:30\n16 km ride\nWind in memory",
+        },
+      ],
+    },
+    state,
+  );
+
+  assert.equal(result.ok, true);
+  assert.match(
+    result.nextHtml,
+    /data-component-role="summary">08:30<br>16 km ride<br>Wind in memory<\/p>/,
+  );
+});
+
 test("inserts a title only through an explicit operation", () => {
   const html =
     '<p data-block-id="blk-body">First paragraph.</p>';

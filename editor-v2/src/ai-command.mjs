@@ -80,6 +80,13 @@ const DESIGN_INTENTS = new Set([
   "text-first",
   "redo",
 ]);
+const SUMMARY_VARIANTS = new Set([
+  "one_line",
+  "three_line",
+  "key_points",
+  "share_copy",
+  "original_sentence",
+]);
 const ALLOWED_KEYS = {
   set_theme: new Set(["op", "themeId"]),
   set_style_preset: new Set(["op", "presetId"]),
@@ -171,7 +178,13 @@ const ALLOWED_KEYS = {
     "allowFactChanges",
   ]),
   suggest_title: new Set(["op", "text"]),
-  suggest_summary: new Set(["op", "text"]),
+  suggest_summary: new Set([
+    "op",
+    "text",
+    "variant",
+    "items",
+    "sourceBlockIds",
+  ]),
   suggest_draft: new Set(["op", "text"]),
 };
 
@@ -1077,9 +1090,125 @@ function normalizeOperation(operation, snapshot, blocks) {
   }
 
   if (op === "suggest_summary") {
-    const text = cleanText(operation.text, 600);
-    if (!text) return failure("suggest_summary requires text.");
-    return { ok: true, value: { op, text } };
+    const variant = cleanText(operation.variant, 40).toLowerCase();
+    if (!variant) {
+      const text = cleanText(operation.text, 600);
+      if (!text) return failure("suggest_summary requires text.");
+      return { ok: true, value: { op, text } };
+    }
+    if (!SUMMARY_VARIANTS.has(variant)) {
+      return failure(
+        `Summary variant ${variant} is not supported.`,
+      );
+    }
+    const rawIds = Array.isArray(operation.sourceBlockIds)
+      ? operation.sourceBlockIds
+      : [];
+    const sourceBlockIds = [];
+    for (const rawId of rawIds) {
+      const id = cleanText(rawId, 80);
+      if (!id || sourceBlockIds.includes(id)) continue;
+      sourceBlockIds.push(id);
+    }
+    if (!sourceBlockIds.length) {
+      return failure(
+        "A typed summary candidate requires sourceBlockIds.",
+      );
+    }
+    if (sourceBlockIds.length > 8) {
+      return failure(
+        "A summary candidate may cite at most eight source blocks.",
+      );
+    }
+    const sourceBlocks = [];
+    for (const id of sourceBlockIds) {
+      const source = requireBlock(blocks, id);
+      if (!source.ok) return failure(source.error);
+      sourceBlocks.push(source.block);
+    }
+    const sourceText = sourceBlocks
+      .map((block) => String(block.text || "").trim())
+      .filter(Boolean)
+      .join("\n");
+    if (!sourceText) {
+      return failure(
+        "Summary sourceBlockIds must include a text block.",
+      );
+    }
+    let text = "";
+    let items = [];
+    if (variant === "key_points") {
+      if (
+        !Array.isArray(operation.items) ||
+        operation.items.length < 3 ||
+        operation.items.length > 5
+      ) {
+        return failure(
+          "Key-point summaries require between 3 and 5 items.",
+        );
+      }
+      items = operation.items.map((item) => cleanText(item, 500));
+      if (items.some((item) => !item)) {
+        return failure("Key-point summary items cannot be empty.");
+      }
+      text = items.map((item) => `• ${item}`).join("\n");
+    } else if (variant === "three_line") {
+      if (operation.items !== undefined) {
+        if (
+          !Array.isArray(operation.items) ||
+          operation.items.length !== 3
+        ) {
+          return failure("Three-line summaries require exactly 3 lines.");
+        }
+        items = operation.items.map((item) => cleanText(item, 400));
+      } else {
+        items = String(operation.text ?? "")
+          .split(/\r?\n/)
+          .map((item) => cleanText(item, 400))
+          .filter(Boolean);
+      }
+      const lines = items.filter(Boolean);
+      if (lines.length !== 3) {
+        return failure("Three-line summaries require exactly 3 lines.");
+      }
+      items = lines;
+      text = items.join("\n");
+    } else {
+      if (operation.items !== undefined) {
+        return failure(
+          `${variant} summaries do not accept items.`,
+        );
+      }
+      const limit = variant === "share_copy" ? 500 : 400;
+      text = cleanText(operation.text, limit).replace(/\s+/g, " ");
+      if (!text) return failure(`suggest_summary ${variant} requires text.`);
+    }
+    if (variant === "original_sentence") {
+      const normalizedSource = sourceText.replace(/\s+/g, " ");
+      const normalizedQuote = text.replace(/\s+/g, " ");
+      if (!normalizedSource.includes(normalizedQuote)) {
+        return failure(
+          "Today's sentence must quote a cited source block verbatim.",
+        );
+      }
+    } else {
+      const added = addedProtectedFacts(sourceText, text);
+      if (added.length) {
+        return failure(
+          `Summary candidate added unsupported facts: ${added.join(", ")}.`,
+        );
+      }
+    }
+    return {
+      ok: true,
+      value: {
+        op,
+        variant,
+        text,
+        ...(items.length ? { items } : {}),
+        sourceBlockIds,
+      },
+    };
   }
 
   if (op === "suggest_draft") {
