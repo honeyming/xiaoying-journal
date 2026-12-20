@@ -917,6 +917,27 @@ test("reports title and summary suggestions without changing html", () => {
   ]);
 });
 
+test("accepts an explicit no_change finish result without producing edits", () => {
+  const result = planCommand(
+    buildAiSnapshot(beforeState.html),
+    {
+      version: 1,
+      operations: [
+        {
+          op: "no_change",
+          reason: "Plain already fits this note.",
+        },
+      ],
+    },
+    beforeState,
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.nextHtml, beforeState.html);
+  assert.equal(result.changedText, false);
+  assert.deepEqual(result.operationGroups, []);
+  assert.equal(result.nextPageTemplateId, "");
+});
+
 test("reports typed summary variants with visible source blocks", () => {
   const html =
     '<h1 data-block-id="blk-title">River Ride</h1>' +

@@ -91,6 +91,7 @@ const ALLOWED_KEYS = {
   set_theme: new Set(["op", "themeId"]),
   set_style_preset: new Set(["op", "presetId"]),
   run_smart_layout: new Set(["op"]),
+  no_change: new Set(["op", "reason"]),
   apply_page_template: new Set([
     "op",
     "templateId",
@@ -125,6 +126,7 @@ const ALLOWED_KEYS = {
     "component",
     "text",
     "items",
+    "sourceBlockIds",
   ]),
   replace_with_component: new Set([
     "op",
@@ -132,6 +134,7 @@ const ALLOWED_KEYS = {
     "component",
     "text",
     "items",
+    "sourceBlockIds",
   ]),
   set_gallery_layout: new Set(["op", "blockId", "layout"]),
   apply_gallery_item_polish: new Set([
@@ -524,6 +527,52 @@ function normalizeComponentPayload(operation, allowEmptyText) {
   };
 }
 
+function normalizeEvidenceSourceIds(operation, blocks, payload) {
+  if (operation.sourceBlockIds === undefined) {
+    return { ok: true, value: [] };
+  }
+  if (!Array.isArray(operation.sourceBlockIds)) {
+    return failure("sourceBlockIds must be an array of block ids.");
+  }
+  const sourceBlockIds = [];
+  for (const rawId of operation.sourceBlockIds) {
+    const id = cleanText(rawId, 80);
+    if (!id || sourceBlockIds.includes(id)) continue;
+    sourceBlockIds.push(id);
+  }
+  if (!sourceBlockIds.length || sourceBlockIds.length > 8) {
+    return failure(
+      "sourceBlockIds must cite between 1 and 8 source blocks.",
+    );
+  }
+  const sourceBlocks = [];
+  for (const id of sourceBlockIds) {
+    const source = requireBlock(blocks, id);
+    if (!source.ok) return failure(source.error);
+    sourceBlocks.push(source.block);
+  }
+  const sourceText = sourceBlocks
+    .map((block) => String(block.text || "").trim())
+    .filter(Boolean)
+    .join("\n");
+  if (!sourceText) {
+    return failure("sourceBlockIds must include a text source block.");
+  }
+  const candidate = [
+    String(payload.text || "").trim(),
+    ...(Array.isArray(payload.items) ? payload.items : []),
+  ].filter(Boolean).join("\n");
+  if (candidate) {
+    const added = addedProtectedFacts(sourceText, candidate);
+    if (added.length) {
+      return failure(
+        `Evidence module added unsupported facts: ${added.join(", ")}.`,
+      );
+    }
+  }
+  return { ok: true, value: sourceBlockIds };
+}
+
 function normalizeOperation(operation, snapshot, blocks) {
   const op = cleanText(operation?.op, 80);
   const allowed = ALLOWED_KEYS[op];
@@ -553,6 +602,16 @@ function normalizeOperation(operation, snapshot, blocks) {
 
   if (op === "run_smart_layout") {
     return { ok: true, value: { op } };
+  }
+
+  if (op === "no_change") {
+    return {
+      ok: true,
+      value: {
+        op,
+        reason: cleanText(operation.reason, 500),
+      },
+    };
   }
 
   if (op === "remove_page_format") {
@@ -733,12 +792,21 @@ function normalizeOperation(operation, snapshot, blocks) {
     }
     const payload = normalizeComponentPayload(operation, false);
     if (!payload.ok) return payload;
+    const evidence = normalizeEvidenceSourceIds(
+      operation,
+      blocks,
+      payload.value,
+    );
+    if (!evidence.ok) return evidence;
     return {
       ok: true,
       value: {
         op,
         afterBlockId: target.id,
         ...payload.value,
+        ...(evidence.value.length
+          ? { sourceBlockIds: evidence.value }
+          : {}),
       },
     };
   }
@@ -748,6 +816,12 @@ function normalizeOperation(operation, snapshot, blocks) {
     if (!target.ok) return failure(target.error);
     const payload = normalizeComponentPayload(operation, true);
     if (!payload.ok) return payload;
+    const evidence = normalizeEvidenceSourceIds(
+      operation,
+      blocks,
+      payload.value,
+    );
+    if (!evidence.ok) return evidence;
     if (payload.value.component === "photo-pair") {
       if (
         target.block.type !== "mediaGallery" ||
@@ -764,6 +838,9 @@ function normalizeOperation(operation, snapshot, blocks) {
         op,
         blockId: target.id,
         ...payload.value,
+        ...(evidence.value.length
+          ? { sourceBlockIds: evidence.value }
+          : {}),
       },
     };
   }
@@ -1337,6 +1414,12 @@ export function normalizeCommandPlan(plan, snapshot = {}) {
     return failure(
       "The plan contains more than one whole-post style operation.",
     );
+  }
+  if (
+    normalized.some((operation) => operation.op === "no_change") &&
+    normalized.length > 1
+  ) {
+    return failure("no_change cannot be combined with edit operations.");
   }
 
   return {

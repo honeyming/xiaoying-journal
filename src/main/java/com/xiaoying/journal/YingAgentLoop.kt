@@ -1166,6 +1166,15 @@ class YingAgentLoop(
             structural and visual unless the owner also asks for rewriting, so
             preserve all body sentences, media and facts. For gentle or
             minimal posts, skip outline sections instead of forcing them.
+            The existing H1 title is the only existing text that may be
+            improved without a rewrite request; keep it when already specific.
+            For a long post with real evidence, add at most 1-3 lightweight
+            semantic components and attach sourceBlockIds to every one. Prefer
+            Plain (or remove_page_format for an already templated post) when a
+            template would over-decorate a short or gentle post. Adjust only
+            existing media layout or placement when content supports it.
+            If no change is genuinely justified, return exactly one
+            {"op":"no_change","reason":"..."} operation instead of an empty plan.
             Keep combined operations in this order: summary, contents, all
             insert_heading operations, then apply_page_template. A heading that
             starts at the first body paragraph may use the title as its anchor;
@@ -1224,15 +1233,21 @@ class YingAgentLoop(
               preserving editable text, lists, tables, images, videos and
               attachment ids. Use when the owner asks for Plain or to clear
               formatting.
+            - no_change {reason}
+              Explicit no-op for a Finish post review when Plain and the current
+              structure already fit. Must be the only operation in the plan.
             - set_block_type {blockId,type=paragraph|heading1|heading2|heading3|blockquote|bulletList|orderedList}
             - set_component_role {blockId,role=lead|summary|highlight|tip|steps|photo-pair|closing|empty}
-            - insert_component {afterBlockId,component=lead|summary|contents|highlight|tip|steps|callout|ornament|media-slot|closing,text?,items?}
+            - insert_component {afterBlockId,component=lead|summary|contents|highlight|tip|steps|callout|ornament|media-slot|closing,text?,items?,sourceBlockIds?}
               Use summary for a grounded 1-2 sentence overview card, with text only.
               Use contents with items for a compact table of contents; each item is
               a short heading derived from real sections or paragraphs. Put it after
               the title (or first body block), and never invent chapters or facts.
               Other text components use text; steps uses items.
-            - replace_with_component {blockId,component=lead|highlight|tip|steps|photo-pair|closing,text?,items?}
+              For evidence-backed lead/highlight/tip/steps/callout/closing
+              modules in a finish plan, include 1-8 real sourceBlockIds and do
+              not add protected facts absent from those cited blocks.
+            - replace_with_component {blockId,component=lead|highlight|tip|steps|photo-pair|closing,text?,items?,sourceBlockIds?}
             - set_gallery_layout {blockId,layout=single|carousel|grid}
             - apply_gallery_item_polish {blockId,itemIndex,css}
             - apply_safe_polish {scope=selection|block|type|document,blockId?,blockType?,css}

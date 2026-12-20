@@ -66,10 +66,11 @@ class JournalAiDirectorClient(
                 - set_theme {themeId}
                 - set_style_preset {presetId}
                 - run_smart_layout {}
+                - no_change {reason}
                 - set_block_type {blockId,type=paragraph|heading1|heading2|heading3|blockquote|bulletList|orderedList}
                 - set_component_role {blockId,role=lead|highlight|tip|steps|photo-pair|closing|empty}
-                - insert_component {afterBlockId,component=lead|highlight|tip|steps|callout|ornament|media-slot|closing,text?,items?}
-                - replace_with_component {blockId,component=lead|highlight|tip|steps|photo-pair|closing,text?,items?}
+                - insert_component {afterBlockId,component=lead|highlight|tip|steps|callout|ornament|media-slot|closing,text?,items?,sourceBlockIds?}
+                - replace_with_component {blockId,component=lead|highlight|tip|steps|photo-pair|closing,text?,items?,sourceBlockIds?}
                 - set_gallery_layout {blockId,layout=single|carousel|grid}
                 - apply_gallery_item_polish {blockId,itemIndex,css}
                 - apply_safe_polish {scope=selection|block|type|document,blockId,blockType,css}

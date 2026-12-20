@@ -723,6 +723,9 @@ function operationLabel(operation, snapshot) {
   if (operation.op === "run_smart_layout") {
     return "Style · Smart Layout";
   }
+  if (operation.op === "no_change") {
+    return "";
+  }
   if (operation.op === "apply_page_template") {
     const intent = operation.designIntent &&
       operation.designIntent !== "balanced"
@@ -1335,6 +1338,9 @@ export function planCommand(
         colorMode: selectedPageColorMode,
         designIntent: selectedPageDesignIntent,
       });
+      continue;
+    }
+    if (operation.op === "no_change") {
       continue;
     }
     if (operation.op === "suggest_title") {

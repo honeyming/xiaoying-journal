@@ -2744,6 +2744,27 @@ test("keeps outline binding lossless and skips forced structure on short posts",
   assert.match(editorSource, /addProseMirrorPlugins\(\)/);
 });
 
+test("finish post can optimize title and ground extra modules without forcing templates", () => {
+  assert.match(html, /唯一允许优化的既有文字是 H1 标题/);
+  assert.match(html, /title 操作（如有）→ summary → contents/);
+  assert.match(html, /最多再添加 1–3 个轻量证据模块/);
+  assert.match(html, /每个都必须带 sourceBlockIds/);
+  assert.match(html, /set_gallery_layout 选择 single、duo、grid、polaroid 或 filmstrip/);
+  assert.match(html, /Plain 路径/);
+  assert.match(html, /remove_page_format 回到 Plain/);
+  assert.match(html, /no_change/);
+  assert.match(html, /var noChangeOperation=stagedPlan/);
+  assert.match(
+    yingAgentLoopSource,
+    /The existing H1 title is the only existing text that may be/,
+  );
+  assert.match(
+    yingAgentLoopSource,
+    /insert_component \{afterBlockId,component=lead\|summary\|contents\|highlight\|tip\|steps\|callout\|ornament\|media-slot\|closing,text\?,items\?,sourceBlockIds\?\}/,
+  );
+  assert.match(yingAgentLoopSource, /no_change \{reason\}/);
+});
+
 test("keeps editor block IDs stable across AI snapshots", () => {
   assert.match(editorSource, /function htmlWithStableBlockIds\(\)/);
   assert.match(editorSource, /blockIdNormalization/);

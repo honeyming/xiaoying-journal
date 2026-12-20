@@ -17604,8 +17604,9 @@
     if(action==="finish-post"){
       return "Finish post。作为 Ying Editorial Director 与 Layout Director，为当前帖子返回一个可审阅的完整计划。"+
         "先读 editorSnapshot.finishGuidance、designRecommendations、designGate、pageTemplateGuides；所有操作都必须用规范键 op。"+
-        "不得改写、缩写或替换正文，保留标题、原文、引用、列表、媒体、日期、数字、事实以及已有的摘要/目录/小标题。"+
-        "operations 严格按以下顺序返回：summary → contents → 全部 insert_heading → apply_page_template。"+
+        "不得改写、缩写或替换正文段落，保留原文、引用、列表、媒体、日期、数字、事实以及已有的摘要/目录/小标题。"+
+        "唯一允许优化的既有文字是 H1 标题：原标题空泛或缺失时，可在不改事实和作者语气的前提下用 replace_text 修改 H1（allowFactChanges=false），没有标题则用 insert_title；原标题已经贴切就保留。"+
+        "operations 建议按以下顺序返回：title 操作（如有）→ summary → contents → split_paragraph / insert_heading → 必要的证据模块与媒体布局 → apply_page_template 或 Plain。"+
         "若第一段正文就属于第一个章节，首个小标题也锚定标题块；同一锚点会按计划顺序排在摘要/目录之后，后续章节标题则锚定其前一段已有块。"+
         "每个小标题必须插在它概括的第一段正文之前，绝不能放在该段之后；afterBlockId 必须是上一节最后一段，不是本节第一段。"+
         "分界不确定时宁可少加一个小标题，也不要错位；长帖通常 2–3 个自然章节最稳妥。"+
@@ -17616,10 +17617,12 @@
         "只有在长段确实拥挤且没有内联格式时，才可用 split_paragraph 按原文拆分并填入自然小标题；"+
         "如果已有不少于两个小标题，就只从现有小标题提炼目录，不再重复加标题。"+
         "添加目录时必须有至少两个小标题；gentle/minimal 时不要硬加目录或小标题，preserve-existing 时保留现状。"+
-        "不要添加 summary/contents/heading 之外的组件，也不要使用 replace_text。"+
-        "最后从 availablePageTemplates 中选一个最适合这篇内容的模板，追加 apply_page_template，默认 colorMode=light；"+
-        "designGate 要求模型选择时比较前两名并说明取舍。短帖选轻量模板但保持紧凑，别为填满模板而添加元素。"+
-        "计划 summary 要说明所选模板，以及根据 finishGuidance 添加或跳过了哪些结构。返回一个可审阅的编辑计划。";
+        "除 summary/contents/heading 外，只有在正文有明确证据时最多再添加 1–3 个轻量证据模块，可选用 insert_component 的 lead、highlight、tip、steps、callout、closing；每个都必须带 sourceBlockIds 指向真实正文块，text/items 只能提炼自这些来源块，不得增补来源里没有的事实。"+
+        "照片或视频：只有存在 mediaGallery 且当前布局不适合内容时才用 set_gallery_layout 选择 single、duo、grid、polaroid 或 filmstrip；只有正文明确提到某张照片/某段画面位置时才用 move_block 调整到相关段落后，绝不删除媒体或凭空补图。"+
+        "Plain 路径：当 finishGuidance 为 gentle/minimal，或模板会明显过度装饰这篇内容时，不套页面模板；若当前已有页面模板，用 remove_page_format 回到 Plain，若本来就是 Plain 则不添加模板操作。Plain 路径不要再加 apply_page_template。"+
+        "模板路径：需要页面设计时，从 availablePageTemplates 选一个最适合的模板，追加 apply_page_template，默认 colorMode=light；designGate 要求模型选择时比较前两名并说明取舍。"+
+        "如果完成上述评估后确实不应做任何改动（例如 minimal 短帖已经适合 Plain），必须返回且只返回一个 {op:\"no_change\",reason:\"…\"}，不要返回空 operations。"+
+        "计划 summary 要说明标题是否优化、所选模板或 Plain、添加或跳过了哪些结构/证据模块/媒体调整。返回一个可审阅的编辑计划。";
     }
     if(action==="polish-post"){
       return "全文改写并润色这篇文章（rewrite the whole post）。请保留原意、事实、地名、人物、时间、数字、引用和全部媒体，只改善措辞、节奏、过渡和冗余；必须产生实际句段变化，不要返回原句占位。"+
@@ -20138,6 +20141,20 @@
       payload.kind==="final"&&
       payload.result&&
       payload.result.plan;
+    var noChangeOperation=stagedPlan&&
+      Array.isArray(stagedPlan.operations)&&
+      stagedPlan.operations.length===1&&
+      String(stagedPlan.operations[0]&&stagedPlan.operations[0].op||"")===
+        "no_change"
+      ?stagedPlan.operations[0]
+      :null;
+    if(noChangeOperation){
+      answer.textContent=String(
+        noChangeOperation.reason||
+        "No structural changes needed — Plain already fits."
+      );
+      stagedPlan=null;
+    }
     var autoReference=stagedItems.filter(function(item){
       return item&&item.autoSave===true&&item.capturedStyle;
     })[0];

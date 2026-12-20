@@ -769,6 +769,37 @@ test("rejects ungrounded or malformed typed summary candidates", () => {
   );
 });
 
+test("allows one explicit no_change result and rejects mixing it with edits", () => {
+  const alone = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "no_change",
+          reason: "Plain already fits this short post.",
+        },
+      ],
+    },
+    snapshot,
+  );
+  assert.equal(alone.ok, true);
+  assert.equal(alone.plan.operations[0].op, "no_change");
+  assert.match(alone.plan.operations[0].reason, /Plain already fits/);
+
+  const mixed = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        { op: "no_change", reason: "Nothing to do." },
+        { op: "insert_heading", afterBlockId: "blk-body", text: "Extra" },
+      ],
+    },
+    snapshot,
+  );
+  assert.equal(mixed.ok, false);
+  assert.match(mixed.error, /cannot be combined/);
+});
+
 test("normalizes a lossless paragraph split with grounded headings", () => {
   const splitSnapshot = {
     ...snapshot,
@@ -859,6 +890,74 @@ test("rejects a paragraph split that rewrites or loses source words", () => {
     splitSnapshot,
   );
   assert.equal(lost.ok, false);
+});
+
+test("grounds semantic evidence modules in cited source blocks", () => {
+  const evidenceSnapshot = {
+    ...snapshot,
+    blocks: [
+      {
+        id: "blk-body",
+        type: "paragraph",
+        text: "At 08:30 the road was icy near the river bridge.",
+      },
+    ],
+  };
+  const valid = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "insert_component",
+          afterBlockId: "blk-body",
+          component: "tip",
+          text: "Watch for ice near the river bridge at 08:30.",
+          sourceBlockIds: ["blk-body"],
+        },
+      ],
+    },
+    evidenceSnapshot,
+  );
+  assert.equal(valid.ok, true);
+  assert.deepEqual(
+    valid.plan.operations[0].sourceBlockIds,
+    ["blk-body"],
+  );
+
+  const invented = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "insert_component",
+          afterBlockId: "blk-body",
+          component: "tip",
+          text: "Watch for ice at 09:45.",
+          sourceBlockIds: ["blk-body"],
+        },
+      ],
+    },
+    evidenceSnapshot,
+  );
+  assert.equal(invented.ok, false);
+  assert.match(invented.error, /unsupported facts/i);
+
+  const missing = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "insert_component",
+          afterBlockId: "blk-body",
+          component: "tip",
+          text: "Grounded tip.",
+          sourceBlockIds: ["blk-missing"],
+        },
+      ],
+    },
+    evidenceSnapshot,
+  );
+  assert.equal(missing.ok, false);
 });
 
 test("normalizes title and draft insertion only as explicit operations", () => {
