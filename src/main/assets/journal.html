@@ -37681,43 +37681,44 @@
     return true;
   }
   function sendEditorV2(){
-    if(!editorV2State.open||!editorV2State.api)return;
+    if(!editorV2State.open||!editorV2State.api)return false;
     editorV2State.html=editorV2State.maSource||editorV2State.api.getHtml();
     editorV2State.document=editorV2CurrentDocument();
     editorV2State.markdown=editorV2State.api.getMarkdown();
     editorV2State.maSource="";
     if(!editorV2State.markdown.trim()&&!editorV2State.draftFiles.length){
       showToast("Write something before saving");
-      return;
+      return false;
     }
-    var attachmentPayload=prepareEditorV2SendAttachments(
-      editorV2HtmlWithPolish(),
-      editorV2State.markdown
-    );
+    var outgoingHtml=editorV2HtmlWithPolish();
     var sendIntegrity=verifyEditorV2AppliedIntegrity(
       editorV2State.html,
-      attachmentPayload.html
+      outgoingHtml
     );
     if(!sendIntegrity.ok){
       showToast(
         "Send blocked: "+editorV2IntegrityError(sendIntegrity)
       );
-      return;
+      return false;
     }
+    var attachmentPayload=prepareEditorV2SendAttachments(
+      outgoingHtml,
+      editorV2State.markdown
+    );
     editorV2State.pendingSubmitDraftFiles=attachmentPayload.files;
     editorV2State.markdown=attachmentPayload.markdown;
     var fullHtml=attachmentPayload.html;
     var checked=editorV2HydrateRichDocument(
       fullHtml,
       editorV2State.attachments||[],
-      editorV2State.draftFiles||[],
+      attachmentPayload.files||[],
       editorV2State.clientEntryId||""
     );
     if(!checked.ok){
       showToast(
         "Unresolved photos or videos: "+checked.unresolved.length
       );
-      return;
+      return false;
     }
     fullHtml=String(checked.html||fullHtml);
     var documentJson=editorV2State.document
@@ -37741,6 +37742,7 @@
         JSON.stringify(editorV2State.removedAttachmentIds||[]),
         documentJson
       );
+      return true;
     }else if(editorV2State.entryId&&native.editJournalEntryHtml){
       native.editJournalEntryHtml(
         editorV2State.entryId,
@@ -37755,6 +37757,7 @@
         JSON.stringify(attachmentPayload.files),
         JSON.stringify(editorV2State.removedAttachmentIds||[])
       );
+      return true;
     }else if(native.submitEditorEntryHtmlDocument){
       native.submitEditorEntryHtmlDocument(
         editorV2State.markdown,
@@ -37765,6 +37768,7 @@
         editorV2State.themeId||"plain",
         documentJson
       );
+      return true;
     }else if(native.submitEditorEntryHtml){
       native.submitEditorEntryHtml(
         editorV2State.markdown,
@@ -37774,11 +37778,13 @@
         editorV2State.requestId,
         editorV2State.themeId||"plain"
       );
+      return true;
     }else{
       $("editorV2Save").disabled=false;
       $("editorV2SaveDraft").disabled=false;
       $("editorV2Save").textContent="Send";
       showToast("HTML editor bridge is unavailable");
+      return false;
     }
   }
   function openEntryEditor(entryId){
@@ -41439,7 +41445,7 @@
         this.disabled=false;
         return;
       }
-      sendEditorV2();
+      if(sendEditorV2()===false)this.disabled=false;
     }catch(error){
       this.disabled=false;
       showToast(

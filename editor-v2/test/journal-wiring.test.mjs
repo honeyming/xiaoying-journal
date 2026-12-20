@@ -1242,7 +1242,7 @@ test("applies Little H page templates without flattening their original design",
   );
   assert.match(
     html,
-    /var attachmentPayload=prepareEditorV2SendAttachments\(\s*editorV2HtmlWithPolish\(\)/,
+    /var outgoingHtml=editorV2HtmlWithPolish\(\);[\s\S]*?prepareEditorV2SendAttachments\(\s*outgoingHtml/,
   );
   assert.match(
     html,
@@ -4943,6 +4943,47 @@ test("sends and closes an existing template post in one action", () => {
     html,
     /function closeEditorV2\(\)\{\s*closeMaTemplateChooser\(\);\s*closeNoteCanvas\(\{keepEditor:true\}\)/,
   );
+});
+
+test("verifies outgoing media before rebasing draft attachments", () => {
+  const start = html.indexOf("  function sendEditorV2(){");
+  const end = html.indexOf("\n  function openEntryEditor", start);
+  assert.ok(start >= 0 && end > start);
+  const sendSource = html.slice(start, end);
+  const outgoing = sendSource.indexOf("var outgoingHtml=editorV2HtmlWithPolish();");
+  const integrity = sendSource.indexOf("verifyEditorV2AppliedIntegrity(");
+  const prepare = sendSource.indexOf("prepareEditorV2SendAttachments(");
+  assert.ok(outgoing >= 0, "Send must capture the outgoing HTML once");
+  assert.ok(
+    integrity > outgoing &&
+      sendSource.indexOf("editorV2State.html", integrity) > integrity &&
+      sendSource.indexOf("outgoingHtml", integrity) > integrity,
+    "Integrity must compare the pre-rebase outgoing HTML",
+  );
+  assert.ok(
+    prepare > integrity &&
+      sendSource.indexOf("outgoingHtml", prepare) > prepare &&
+      sendSource.indexOf("editorV2State.markdown", prepare) > prepare,
+    "Draft attachment IDs may only be rebased after integrity passes",
+  );
+});
+
+test("re-enables canvas Send when submission is blocked locally", () => {
+  assert.match(
+    html,
+    /if\(sendEditorV2\(\)===false\)this\.disabled=false;/,
+  );
+});
+
+test("hydrates rebased draft attachments with the normalized file list", () => {
+  const start = html.indexOf("  function sendEditorV2(){");
+  const end = html.indexOf("\n  function openEntryEditor", start);
+  const sendSource = html.slice(start, end);
+  const checked = sendSource.indexOf("var checked=editorV2HydrateRichDocument(");
+  assert.ok(checked >= 0);
+  const args = sendSource.slice(checked, sendSource.indexOf(");", checked));
+  assert.match(args, /attachmentPayload\.files\|\|\[\]/);
+  assert.doesNotMatch(args, /editorV2State\.draftFiles/);
 });
 
 test("drops empty paragraphs left below a page template", () => {
