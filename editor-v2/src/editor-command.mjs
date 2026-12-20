@@ -1261,6 +1261,9 @@ export function planCommand(
       changedSections.push({
         kind: "heading",
         id: operation.afterBlockId,
+        blockId: headingId,
+        action: "insert",
+        level: Number(operation.level) === 3 ? 3 : 2,
       });
       continue;
     }
@@ -1381,6 +1384,8 @@ export function planCommand(
       changedSections.push({
         kind: "component",
         id: operation.afterBlockId,
+        blockId: componentId,
+        action: "insert",
         component: operation.component,
       });
       continue;
@@ -1596,6 +1601,8 @@ export function planCommand(
       changedSections.push({
         kind: "component",
         id: operation.blockId,
+        blockId: operation.blockId,
+        action: "replace",
         component: operation.component,
       });
       continue;

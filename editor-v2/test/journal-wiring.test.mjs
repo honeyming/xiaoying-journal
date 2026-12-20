@@ -2639,6 +2639,11 @@ test("offers one-step actions for every exposed Ying work tool", () => {
 test("adds review-only AI title, summary and draft actions", () => {
   assert.match(html, /id="editorV2AiSuggestions"/);
   assert.match(html, /function renderEditorV2AiSuggestions/);
+  assert.match(html, /function editorV2StructuralDiffHtml\(/);
+  assert.match(html, /editorV2StructuralDiffHtml\(\s*nextHost/);
+  assert.match(html, /INSERT · /);
+  assert.match(html, /action\+"H"/);
+  assert.match(html, /structuralChanges\.length/);
   assert.match(html, /function renderEditorV2AiSuggestions\(suggestions,target\)/);
   assert.match(html, /ying-result-suggestions/);
   assert.match(html, /hasInlineEditorChanges/);

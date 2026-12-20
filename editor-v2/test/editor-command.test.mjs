@@ -1143,6 +1143,23 @@ test("inserts a grounded summary, contents list and subheading without touching 
     result.nextHtml.indexOf(">Morning</h2>") <
       result.nextHtml.indexOf('<p data-block-id="blk-body">'),
   );
+  const structural = result.changedSections.filter((section) =>
+    ["heading", "component"].includes(section.kind),
+  );
+  assert.equal(structural.length, 3);
+  assert.equal(structural.every((section) => section.action === "insert"), true);
+  assert.deepEqual(
+    structural.map((section) => section.kind === "heading"
+      ? "heading-" + section.level
+      : section.component),
+    ["summary", "contents", "heading-2"],
+  );
+  assert.equal(
+    structural.every((section) =>
+      result.nextHtml.includes(`data-block-id="${section.blockId}"`),
+    ),
+    true,
+  );
   assert.equal(result.changedText, true);
 });
 
