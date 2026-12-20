@@ -4447,6 +4447,11 @@
     .ying-editor-tag-suggestions button:active{
       border-color:var(--pink);background:var(--pink-field);color:var(--pink)
     }
+    .ying-editor-quick-actions .ying-quick-label{
+      flex:none;align-self:center;padding:0 1px 0 5px;
+      color:var(--muted);font-size:9px;font-weight:750;
+      letter-spacing:.07em;text-transform:uppercase
+    }
     .ying-editor-tag-suggestions{
       display:flex;gap:5px;align-items:center;overflow-x:auto;
       scrollbar-width:none
@@ -17484,7 +17489,7 @@
       next.page!=="timeline-post"&&next.page!=="editor"&&
       next.page!=="telegram";
     renderYingEditorQuickActions(
-      next.page==="editor",
+      next.page==="editor"||next.page==="timeline-post",
       String(next.selection||"")
     );
     $("yingOverlay").hidden=false;
@@ -17555,15 +17560,23 @@
         ["finish-post","Finish post"],
         ["polish-post","Polish post"],
         ["smart-page","Smart page"]
-      ].concat(
-        editorV2AiAvailablePageTemplates().map(function(id){
-          return [id,postStudioTemplateLabel({id:id})[0]];
-        })
-      );
+      ];
+    var templateActions=hasSelection
+      ?[]
+      :editorV2AiAvailablePageTemplates().map(function(id){
+        return [id,postStudioTemplateLabel({id:id})[0]];
+      });
     host.innerHTML=actions.map(function(action){
       return '<button type="button" data-ying-editor-action="'+
         escapeHtml(action[0])+'">'+escapeHtml(action[1])+'</button>';
-    }).join("");
+    }).join("")+
+      (templateActions.length
+        ?'<span class="ying-quick-label">Templates</span>'+
+          templateActions.map(function(action){
+            return '<button type="button" data-ying-editor-action="'+
+              escapeHtml(action[0])+'">'+escapeHtml(action[1])+'</button>';
+          }).join("")
+        :"");
   }
   function yingEditorCommand(action,selection){
     if(action==="polish"){
@@ -17701,10 +17714,15 @@
     var vocabulary=Object.keys(counts).map(function(tag){
       return {tag:tag,count:counts[tag]};
     });
+    var timelineEntry=yingContextRequest.page==="timeline-post"
+      ?entryById(String(yingContextRequest.entryId||""))
+      :null;
     var suggestions=window.XiaoyingEditorV2.suggestTags(
       text,
       vocabulary,
-      {exclude:editorV2State.tags||[],limit:3}
+      {exclude:timelineEntry
+        ?timelineEntry.tags||[]
+        :editorV2State.tags||[],limit:3}
     );
     host.hidden=suggestions.length===0;
     host.innerHTML=suggestions.length
@@ -17717,6 +17735,40 @@
   function addYingEditorSuggestedTag(tag){
     var clean=String(tag||"").trim().replace(/^#+/,"");
     if(!clean)return;
+    if(yingContextRequest.page==="timeline-post"){
+      var entry=entryById(String(yingContextRequest.entryId||""));
+      if(!entry)return;
+      var entryTags=Array.isArray(entry.tags)
+        ?entry.tags.slice()
+        :[];
+      if(!entryTags.some(function(value){
+        return String(value).toLocaleLowerCase()===
+          clean.toLocaleLowerCase();
+      })){
+        entryTags.push(clean);
+      }
+      entries=entries.map(function(item){
+        return String(item.id||"")===String(entry.id||"")
+          ?Object.assign({},item,{tags:entryTags})
+          :item;
+      });
+      if(native.editJournalEntry){
+        native.editJournalEntry(
+          String(entry.id||""),
+          String(entry.client_entry_id||""),
+          entry.local_pending===true,
+          String(entry.body||entry.transcript||""),
+          JSON.stringify(entryTags),
+          String(entry.markdown_revision||""),
+          "ying-tag-"+Date.now()
+        );
+      }
+      renderedTimelineSignature="";
+      renderTimeline();
+      renderYingEditorTagSuggestions();
+      showToast("#"+clean+" added");
+      return;
+    }
     var tags=Array.isArray(editorV2State.tags)
       ?editorV2State.tags.slice()
       :[];
@@ -20071,6 +20123,21 @@
       timelineSource.textContent=
         "Source · "+editorV2AiSourceLabel(payload,false);
       result.appendChild(timelineSource);
+      var timelineSuggestions=(stagedPlan.operations||[]).map(function(
+        operation
+      ){
+        var op=String(operation.op||operation.type||"");
+        if(op!=="suggest_title"&&op!=="suggest_summary")return null;
+        return {
+          kind:op.replace("suggest_",""),
+          text:String(operation.text||"")
+        };
+      }).filter(function(item){
+        return item&&item.text;
+      });
+      if(timelineSuggestions.length){
+        renderYingTimelineSuggestions(timelineSuggestions,result);
+      }else{
       editorV2AiResultPlan=stagedPlan;
       editorV2AiResultDisabled=new Set();
       editorV2AiResultEdited=new Set();
@@ -20109,6 +20176,7 @@
         applyYingPlanToTimelinePost(stagedPlan,applyToPost);
       };
       actions.appendChild(applyToPost);
+      }
     }else if(
       stagedPlan&&
       editorV2State.api&&
@@ -20335,6 +20403,94 @@
     if(actions.childElementCount)result.appendChild(actions);
     $("yingOutput").appendChild(result);
     pinYingOutputToEnd(true);
+  }
+  function applyYingTimelineSuggestion(kind,text,button){
+    var snapshot=yingContextRequest.editorSnapshot||{};
+    var blocks=Array.isArray(snapshot.blocks)?snapshot.blocks:[];
+    var titleBlock=blocks.find(function(block){
+      return Number(block.headingLevel)===1;
+    });
+    var operation="";
+    var operations=[];
+    var value=String(text||"").trim();
+    if(!value)return;
+    if(kind==="title"){
+      operation="Title applied";
+      operations.push(titleBlock
+        ?{
+          op:"replace_text",
+          blockId:titleBlock.id,
+          text:value,
+          allowFactChanges:true
+        }
+        :{op:"insert_title",text:value});
+    }else if(kind==="summary"){
+      var anchor=titleBlock||blocks.find(function(block){
+        return String(block.text||"").trim();
+      });
+      if(!anchor){
+        showToast("Add a title or first paragraph first");
+        return;
+      }
+      operation="Summary inserted";
+      operations.push({
+        op:"insert_component",
+        afterBlockId:anchor.id,
+        component:"summary",
+        text:value
+      });
+    }else{
+      return;
+    }
+    applyYingPlanToTimelinePost(
+      {
+        version:1,
+        scope:kind==="summary"?"block":"document",
+        summary:operation,
+        operations:operations
+      },
+      button
+    );
+  }
+  function renderYingTimelineSuggestions(suggestions,result){
+    var items=Array.isArray(suggestions)?suggestions:[];
+    if(!items.length)return;
+    var host=document.createElement("div");
+    host.className="editor-v2-ai-suggestions ying-result-suggestions";
+    items.forEach(function(item){
+      var kind=String(item.kind||"");
+      var text=String(item.text||"");
+      var card=document.createElement("section");
+      card.className="editor-v2-ai-suggestion";
+      card.setAttribute("data-ai-suggestion",kind);
+      card.setAttribute("data-expanded","false");
+      var value=document.createElement("p");
+      value.className="editor-v2-ai-suggestion-text";
+      value.textContent=text;
+      var actions=document.createElement("div");
+      actions.className="editor-v2-ai-suggestion-actions";
+      var copy=document.createElement("button");
+      copy.type="button";
+      copy.textContent="Copy";
+      copy.onclick=function(){
+        if(native.copyText)native.copyText(text);
+        showToast(editorV2AiSuggestionTitle(kind)+" copied");
+      };
+      var apply=document.createElement("button");
+      apply.type="button";
+      apply.textContent=kind==="title"
+        ?"Use as title":"Insert after title";
+      apply.onclick=function(){
+        applyYingTimelineSuggestion(kind,text,apply);
+      };
+      actions.appendChild(copy);
+      actions.appendChild(apply);
+      card.appendChild(value);
+      card.appendChild(actions);
+      host.appendChild(card);
+    });
+    host.hidden=false;
+    result.appendChild(host);
   }
   function finishYingRequest(){
     yingRequestId="";

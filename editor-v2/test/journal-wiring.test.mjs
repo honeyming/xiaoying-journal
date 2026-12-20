@@ -2680,8 +2680,13 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(yingAgentLoopSource, /component=lead\|summary\|contents/);
   assert.match(yingAgentLoopSource, /finishGuidance is the phone's deterministic shape check/);
   assert.match(html, /window\.XiaoyingEditorV2\.suggestTags/);
-  assert.match(html, /exclude:editorV2State\.tags/);
+  assert.match(html, /timelineEntry[\s\S]*?editorV2State\.tags\|\|\[\]/);
   assert.match(html, /function addYingEditorSuggestedTag\(/);
+  assert.match(html, /next\.page==="editor"\|\|next\.page==="timeline-post"/);
+  assert.match(html, /class="ying-quick-label">Templates/);
+  assert.match(html, /function renderYingTimelineSuggestions\(/);
+  assert.match(html, /function applyYingTimelineSuggestion\(/);
+  assert.match(html, /yingContextRequest\.page==="timeline-post"[\s\S]*?native\.editJournalEntry/);
   assert.match(editorSource, /suggestTags/);
 });
 
