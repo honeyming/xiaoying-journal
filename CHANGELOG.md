@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.3.7 - 2026-12-21
+
+- Add the shared TemplateSkill contract for all nine page templates: fit and
+  avoidance rules, layout order, native modules, free-mix boundary, CSS scope,
+  reading variables, mobile limits, layout intents and template-specific
+  polish rhythm. Ying, the editor snapshot and the Codex skill now read the
+  same template contract.
+- Add Hermes Moto Tour and Coffee Notes as real content-driven page templates,
+  including MA/Ying registration, native blocks, sanitizer metadata, editable
+  block markers and fixed regression posts. Demo places, drinks and numbers
+  never enter a real post.
+- Make Ying use native template modules first: Roadbook, Travel Story, Long
+  Journal, Daily Leaf, Sakura Fusion, Sakura Fusion v2, Moto Tour and Coffee
+  Notes each have explicit composable-module boundaries instead of receiving
+  generic headings or cards.
+- Add a real rendered 375px layout review before AI page plans apply. Missing
+  media, horizontal overflow, stretched photos, wrapped photo strips and
+  overlapping components block apply; quieter typography and whitespace
+  findings remain warnings.
+- Expand design preference learning to template modules, gallery layouts and
+  intent modifiers. Manual edits form one undoable adjustment batch, recent
+  removals are respected by template adapters, and preferences decay over
+  45 days with Undo/Clear in the Ying profile.
+- Fix explicit-template plus modifier requests being overridden by generic
+  local relayout, and stop "do not delete or repeat original text" from being
+  misclassified as plan-only mode.
+- Fix Travel Story and Long Journal reapply stability, demo caption leakage,
+  missing Little H layout metadata after sanitizing, semantic `TIME` tags and
+  SVG theme fills that depended on stripped groups or `currentColor`.
+- Limit generic SVG ornaments to the Sakura Fusion free canvas; specialized
+  templates use only their declared native decorations.
+
 ## 0.3.6 - 2026-12-20
 
 - Add a visible Ying button to the MA editor used by Edit so the assistant is
