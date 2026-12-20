@@ -1231,6 +1231,18 @@ class YingAgentLoop(
             the author's real ending. Never force a reorder when the current
             order is already natural; return no_change with a short reason
             when no grounded improvement is needed.
+            For a proofreading request, do not polish style. Use replace_text
+            with exact unique patches only for determinate typos, punctuation,
+            spacing, duplicated particles or obvious unit formatting. Report
+            uncertain or factual issues with suggest_proofreading: conflicting
+            times, distances, temperatures, amounts or counts; morning/afternoon
+            contradictions; inconsistent names, places or unit styles; repeated
+            sentences, formulaic phrases and overlong paragraphs. Each finding
+            must cite 1-8 real blockIds and explain the source conflict without
+            choosing a winner. Never silently change numbers, dates, amounts,
+            names, places or quoted speech. Safe text fixes and read-only
+            findings may be returned together; the owner can still skip the
+            staged edit.
             Add an element only when its content evidence exists; skip
             decorative modules that would be empty, repetitive or distracting.
             Explain the selected additions in the plan summary before the
@@ -1310,6 +1322,12 @@ class YingAgentLoop(
               rewrite authorizes replace_text across the article, but every
               replacement must materially change the writing. Never return an
               identical sentence as a placeholder.
+            - suggest_proofreading {category=typo|punctuation|spacing|time|number|name|place|unit|repetition|cliche|length,severity=error|warning|note,message,blockIds}
+              Read-only proofreading finding. Use for possible factual conflicts
+              or editorial issues that require author confirmation. blockIds
+              must reference 1-8 real blocks in editorSnapshot. Do not attach a
+              proposed factual replacement; describe the conflict and ask which
+              source value to keep.
             - insert_mind_map {afterBlockId,title,outline}
               Create a new embedded mind map after an existing editor block.
               outline is an indented outline: one topic per line, two spaces

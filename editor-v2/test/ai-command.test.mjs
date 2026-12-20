@@ -271,6 +271,70 @@ test("normalizes a lossless merge of adjacent paragraphs", () => {
   assert.match(markup.error, /plain text/i);
 });
 
+test("normalizes read-only proofreading findings with real source blocks", () => {
+  const finding = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "document",
+      operations: [
+        {
+          op: "suggest_proofreading",
+          category: "time",
+          severity: "error",
+          message: "Block 1 says morning departure at 08:30, but Block 2 says 9:10 is still morning; no conflict.",
+          blockIds: ["blk-body", "blk-body"],
+        },
+      ],
+    },
+    snapshot,
+  );
+  assert.equal(finding.ok, true);
+  assert.deepEqual(finding.plan.operations, [
+    {
+      op: "suggest_proofreading",
+      category: "time",
+      severity: "error",
+      message: "Block 1 says morning departure at 08:30, but Block 2 says 9:10 is still morning; no conflict.",
+      blockIds: ["blk-body"],
+    },
+  ]);
+
+  const badCategory = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "suggest_proofreading",
+          category: "vibe",
+          severity: "warning",
+          message: "Unsupported finding.",
+          blockIds: ["blk-body"],
+        },
+      ],
+    },
+    snapshot,
+  );
+  assert.equal(badCategory.ok, false);
+  assert.match(badCategory.error, /category/i);
+
+  const missingSource = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "suggest_proofreading",
+          category: "number",
+          message: "Conflicting distance.",
+          blockIds: [],
+        },
+      ],
+    },
+    snapshot,
+  );
+  assert.equal(missingSource.ok, false);
+  assert.match(missingSource.error, /blockIds/i);
+});
+
 test("rejects invalid block and gallery enums", () => {
   const badHeading = normalizeCommandPlan(
     {

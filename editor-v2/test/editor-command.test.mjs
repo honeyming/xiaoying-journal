@@ -1389,6 +1389,58 @@ test("merges adjacent paragraphs without losing text or inline marks", () => {
   assert.equal(result.changedText, true);
 });
 
+test("keeps factual proofreading findings read-only beside safe fixes", () => {
+  const html =
+    '<p data-block-id="blk-first">08:30 出发，骑行 16 公里。</p>' +
+    '<p data-block-id="blk-next">上午 9:10 到达，路程 18 km。</p>';
+  const result = planCommand(
+    buildAiSnapshot(html),
+    {
+      version: 1,
+      scope: "document",
+      summary: "Fix unit spacing; report the distance conflict.",
+      operations: [
+        {
+          op: "replace_text",
+          blockId: "blk-first",
+          find: "16 公里",
+          text: "16公里",
+        },
+        {
+          op: "suggest_proofreading",
+          category: "number",
+          severity: "error",
+          message: "里程分别写了 16 公里和 18 km，请确认保留哪一个。",
+          blockIds: ["blk-first", "blk-next"],
+        },
+      ],
+    },
+    {
+      html,
+      themeId: "plain",
+      themeCss: "",
+      polishRules: {},
+    },
+  );
+
+  assert.equal(result.ok, true);
+  assert.match(result.nextHtml, />08:30 出发，骑行 16公里。<\/p>/);
+  assert.match(result.nextHtml, />上午 9:10 到达，路程 18 km。<\/p>/);
+  assert.equal(result.suggestions.length, 1);
+  assert.equal(result.suggestions[0].kind, "finding");
+  assert.equal(result.suggestions[0].category, "number");
+  assert.equal(result.suggestions[0].severity, "error");
+  assert.deepEqual(
+    result.suggestions[0].sourceBlockIds,
+    ["blk-first", "blk-next"],
+  );
+  assert.deepEqual(
+    result.suggestions[0].sourceBlocks.map((block) => block.id),
+    ["blk-first", "blk-next"],
+  );
+  assert.equal(result.suggestions[0].text, "里程分别写了 16 公里和 18 km，请确认保留哪一个。");
+});
+
 test("drops stale contents items and removes an unbound contents list", () => {
   const html =
     '<h1 data-block-id="blk-title">Title</h1>' +

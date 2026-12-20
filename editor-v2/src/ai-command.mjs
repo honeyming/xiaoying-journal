@@ -87,6 +87,24 @@ const SUMMARY_VARIANTS = new Set([
   "share_copy",
   "original_sentence",
 ]);
+const PROOFREAD_CATEGORIES = new Set([
+  "typo",
+  "punctuation",
+  "spacing",
+  "time",
+  "number",
+  "name",
+  "place",
+  "unit",
+  "repetition",
+  "cliche",
+  "length",
+]);
+const PROOFREAD_SEVERITIES = new Set([
+  "error",
+  "warning",
+  "note",
+]);
 const ALLOWED_KEYS = {
   set_theme: new Set(["op", "themeId"]),
   set_style_preset: new Set(["op", "presetId"]),
@@ -194,6 +212,13 @@ const ALLOWED_KEYS = {
     "variant",
     "items",
     "sourceBlockIds",
+  ]),
+  suggest_proofreading: new Set([
+    "op",
+    "category",
+    "severity",
+    "message",
+    "blockIds",
   ]),
   suggest_draft: new Set(["op", "text"]),
 };
@@ -1100,6 +1125,53 @@ function normalizeOperation(operation, snapshot, blocks) {
         op,
         blockId: target.id,
         segments,
+      },
+    };
+  }
+
+  if (op === "suggest_proofreading") {
+    const category = cleanText(operation.category, 30).toLowerCase();
+    if (!PROOFREAD_CATEGORIES.has(category)) {
+      return failure(
+        `Proofreading category ${category || "(empty)"} is not supported.`,
+      );
+    }
+    const severity = cleanText(
+      operation.severity || "warning",
+      20,
+    ).toLowerCase();
+    if (!PROOFREAD_SEVERITIES.has(severity)) {
+      return failure(
+        `Proofreading severity ${severity || "(empty)"} is not supported.`,
+      );
+    }
+    const message = cleanText(operation.message, 500);
+    if (message.length < 4) {
+      return failure("Proofreading findings need a short reason.");
+    }
+    const rawIds = Array.isArray(operation.blockIds)
+      ? operation.blockIds
+      : [];
+    if (rawIds.length < 1 || rawIds.length > 8) {
+      return failure(
+        "Proofreading findings require between 1 and 8 blockIds.",
+      );
+    }
+    const blockIds = [];
+    for (const rawId of rawIds) {
+      const id = cleanText(rawId, 80);
+      const target = requireBlock(blocks, id);
+      if (!target.ok) return failure(target.error);
+      if (!blockIds.includes(target.id)) blockIds.push(target.id);
+    }
+    return {
+      ok: true,
+      value: {
+        op,
+        category,
+        severity,
+        message,
+        blockIds,
       },
     };
   }

@@ -83,6 +83,7 @@ class JournalAiDirectorClient(
                 - replace_text {blockId,text,from?,to?,allowFactChanges?}
                 - suggest_title {text}
                 - suggest_summary {variant=one_line|three_line|key_points|share_copy|original_sentence,text?,items?,sourceBlockIds}
+                - suggest_proofreading {category=typo|punctuation|spacing|time|number|name|place|unit|repetition|cliche|length,severity=error|warning|note,message,blockIds}
                 - suggest_draft {text}
 
                 Rules:
@@ -128,6 +129,18 @@ class JournalAiDirectorClient(
                   redundant phrase that carries no unique fact; keep distinct
                   facts and the author's ending. If the flow is already clear,
                   return no_change instead of forcing edits.
+                - For proofreading, use replace_text only for determinate typos,
+                  punctuation, spacing, duplicated particles or obvious unit
+                  formatting errors. Use suggest_proofreading for uncertain or
+                  factual issues: conflicting times, distances, temperatures,
+                  amounts or counts; morning/afternoon conflicts; inconsistent
+                  names, places or units; repeated sentences, formulaic phrases
+                  or overlong paragraphs. Each finding needs a concise message
+                  explaining the conflicting source values and 1-8 real
+                  blockIds. Never choose which conflicting fact is correct and
+                  never silently change numbers, dates, amounts, names or
+                  quoted speech. Safe replace_text fixes and read-only findings
+                  may appear in the same plan.
                 - Typed summary candidates are source-grounded: three_line has
                   exactly three lines, key_points has 3-5 items,
                   original_sentence must quote a cited block verbatim, and every

@@ -210,6 +210,8 @@ export function evaluateTextRewrite(
       ? 2
       : 1;
   const allowFactChanges = options.allowFactChanges === true;
+  const allowUnchangedReadableText =
+    options.allowUnchangedReadableText === true;
   const removed = missingProtectedFacts(before, after);
   const added = allowFactChanges
     ? []
@@ -317,7 +319,11 @@ export function evaluateTextRewrite(
   }
 
   const issues = [];
-  if (compactText(before) && compactText(before) === compactText(after)) {
+  if (
+    !allowUnchangedReadableText &&
+    compactText(before) &&
+    compactText(before) === compactText(after)
+  ) {
     issues.push(
       issue(
         "no_change",
@@ -760,6 +766,7 @@ export function evaluateEditorialQuality({
   afterHtml = "",
   changedText = false,
   allowFactChanges = false,
+  allowUnchangedReadableText = false,
   allowRemoveTemplate = false,
   nextPolishRules = null,
 } = {}) {
@@ -767,7 +774,7 @@ export function evaluateEditorialQuality({
     ? evaluateTextRewrite(
         readableText(beforeHtml),
         readableText(afterHtml),
-        { allowFactChanges },
+        { allowFactChanges, allowUnchangedReadableText },
       )
     : null;
   const layout = evaluateLayout(beforeHtml, afterHtml, {

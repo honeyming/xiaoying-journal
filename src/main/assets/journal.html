@@ -17575,6 +17575,7 @@
         ["finish-post","Finish post"],
         ["polish-post","Polish post"],
         ["flow","Flow"],
+        ["proofread","Proofread"],
         ["smart-page","Smart page"]
       ];
     var templateActions=hasSelection
@@ -17666,6 +17667,15 @@
         "缺少过渡时，最多补 1–3 处很短的自然连接，用 replace_text 精确修整句首或句尾；不要写“值得一提的是/在这个快节奏的时代/不禁让人”等套话，不要新增经历或感悟。"+
         "开头与结尾重复时优先保留开头，只收掉结尾里重复的部分，并保留结尾新增的落点；时间顺序本来自然就不要为改而改；次要内容若无法用现有安全操作优雅折叠，只在计划 summary 里说明，不要擅自删除。"+
         "如果文章已经顺畅、没有有依据的调整，只返回 {op:\"no_change\",reason:\"逻辑与衔接已经清楚\"}。计划 summary 要按块说明为何移动、合并、拆分或只修过渡。";
+    }
+    if(action==="proofread"){
+      return "审校这篇帖子的文字与事实一致性。不要重写文风，不要换词求漂亮，只修正能确定的错误并报告需要作者确认的冲突。"+
+        "可以自动修整并用 replace_text（优先 find/text，find 必须在目标块中只出现一次且不能跨内联格式）处理：明显错别字；中英文标点误用；中英文之间、标点前后明显多余或缺失的空格；重复虚词或连续重复标点；同一单位明显的大小写/空格错误。"+
+        "禁止擅自把事实改成另一个版本：同一时间、里程、温度、金额、人数前后不一致，上午/下午与具体时间矛盾，人物称呼或地名写法不统一，km 与公里等单位混用是否统一，都只能报告。"+
+        "对这些不确定问题返回 suggest_proofreading {category,severity,message,blockIds}，category 只能是 typo|punctuation|spacing|time|number|name|place|unit|repetition|cliche|length；severity 只能是 error|warning|note；blockIds 填涉及的 1–8 个真实块。"+
+        "message 要说清发现了什么、涉及哪些原值或写法、为什么冲突，并询问保留哪一个；绝不能自行改动数字、日期、时间、金额、称呼、地点或引用原话。"+
+        "同时检查：同一句或整段是否重复；口头禅和模板套话是否反复出现；段落是否过长、难以扫读。这些问题也只用 suggest_proofreading 报告，不自动删除或改写。"+
+        "安全修正的 replace_text 与非破坏性的 suggest_proofreading 可以放在同一计划里。若没有确定错误或值得报告的问题，只返回 {op:\"no_change\",reason:\"未发现确定的文字错误或事实冲突\"}。计划 summary 简述确定修正了哪些块、哪些问题仅报告未改动。";
     }
     if(action==="smart-page"){
       return "智能排版。Act as Ying Layout Director for this post. "+
@@ -41530,7 +41540,24 @@
     };
     return labels[String(variant||"")]||"Suggested summary";
   }
-  function editorV2AiSuggestionTitle(kind,variant){
+  function editorV2AiSuggestionTitle(kind,variant,item){
+    if(kind==="finding"){
+      var category=String(item&&item.category||"");
+      var labels={
+        typo:"Possible typo",
+        punctuation:"Punctuation",
+        spacing:"Spacing",
+        time:"Time conflict",
+        number:"Number check",
+        name:"Name consistency",
+        place:"Place consistency",
+        unit:"Unit consistency",
+        repetition:"Repeated wording",
+        cliche:"Formulaic phrase",
+        length:"Long paragraph"
+      };
+      return labels[category]||"Proofread finding";
+    }
     if(kind==="title")return "Suggested title";
     if(kind==="summary"){
       return variant
@@ -41647,9 +41674,11 @@
       var variant=String(item.variant||"");
       var text=String(item.text||"");
       var typedSummary=kind==="summary"&&!!variant;
+      var isFinding=kind==="finding";
       var applyLabel=kind==="title"
         ?"Use as title"
         :(kind==="summary"?"Insert after title":"Insert draft");
+      var cardTitle=editorV2AiSuggestionTitle(kind,variant,item);
       var editRows=variant==="key_points"?5:
         (variant==="three_line"?3:2);
       var bodyHtml=typedSummary
@@ -41658,10 +41687,12 @@
           'aria-label="Edit '+escapeHtml(editorV2AiSuggestionTitle(kind,variant))+
           '" spellcheck="false">'+escapeHtml(text)+'</textarea>'
         :'<p class="editor-v2-ai-suggestion-text">'+escapeHtml(text)+'</p>';
-      var sourceHtml=typedSummary
+      var sourceHtml=typedSummary||isFinding
         ?editorV2AiSuggestionSourcesMarkup(item)
         :"";
-      var actionsHtml=typedSummary
+      var actionsHtml=isFinding
+        ?'<button type="button" data-ai-suggestion-action="copy">Copy</button>'
+        :typedSummary
         ?'<button type="button" data-ai-suggestion-action="copy">Copy</button>'+
           '<button type="button" data-ai-suggestion-action="rewrite">Rewrite</button>'+
           '<button type="button" data-ai-suggestion-action="discard">Discard</button>'+
@@ -41678,11 +41709,15 @@
         'data-ai-suggestion="'+escapeHtml(kind)+'" '+
         'data-ai-suggestion-index="'+index+'" '+
         'data-ai-suggestion-variant="'+escapeHtml(variant)+'" '+
+        'data-ai-suggestion-severity="'+escapeHtml(String(item.severity||""))+
+        '" '+
         'data-expanded="false" '+
-        'aria-label="'+escapeHtml(editorV2AiSuggestionTitle(kind,variant))+'">'+
-        (typedSummary
+        'aria-label="'+escapeHtml(editorV2AiSuggestionTitle(
+          kind,variant,item
+        ))+'">'+
+        (typedSummary||isFinding
           ?'<div class="editor-v2-ai-suggestion-head"><span>'+
-            escapeHtml(editorV2AiSuggestionTitle(kind,variant))+'</span></div>'
+            escapeHtml(cardTitle)+'</span></div>'
           :"")+
         bodyHtml+sourceHtml+
         '<div class="editor-v2-ai-suggestion-actions">'+
@@ -41725,7 +41760,8 @@
                 if(native.copyText)native.copyText(edited);
                 showToast(editorV2AiSuggestionTitle(
                   kind,
-                  item&&item.variant
+                  item&&item.variant,
+                  item
                 )+" copied");
                 return;
               }

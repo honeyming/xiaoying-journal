@@ -2686,8 +2686,13 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(html, /\["outline","Outline"\]/);
   assert.match(html, /\["finish-post","Finish post"\]/);
   assert.match(html, /\["flow","Flow"\]/);
+  assert.match(html, /\["proofread","Proofread"\]/);
   assert.match(html, /action==="flow"/);
+  assert.match(html, /action==="proofread"/);
   assert.match(html, /merge_blocks \{blockId,nextBlockId,separator\?\}/);
+  assert.match(html, /suggest_proofreading \{category,severity,message,blockIds\}/);
+  assert.match(html, /var isFinding=kind==="finding"/);
+  assert.match(html, /data-ai-suggestion-severity/);
   assert.match(html, /action==="outline"/);
   assert.match(html, /action==="finish-post"/);
   assert.match(html, /editorSnapshot\.finishGuidance/);
@@ -2701,8 +2706,12 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(aiDirectorSource, /Diary \(更像日记\)/);
   assert.match(yingAgentLoopSource, /merge_blocks \{blockId,nextBlockId,separator\?\}/);
   assert.match(yingAgentLoopSource, /logic\/flow cleanup request/);
+  assert.match(yingAgentLoopSource, /suggest_proofreading \{category=typo/);
+  assert.match(yingAgentLoopSource, /Read-only proofreading finding/);
   assert.match(aiDirectorSource, /Logical-flow requests should use only/);
   assert.match(aiDirectorSource, /merge_blocks \{blockId,nextBlockId,separator\?\}/);
+  assert.match(aiDirectorSource, /suggest_proofreading \{category=typo/);
+  assert.match(aiDirectorSource, /Never choose which conflicting fact is correct/);
   assert.match(html, /window\.XiaoyingEditorV2\.suggestTags/);
   assert.match(html, /timelineEntry[\s\S]*?editorV2State\.tags\|\|\[\]/);
   assert.match(html, /function addYingEditorSuggestedTag\(/);

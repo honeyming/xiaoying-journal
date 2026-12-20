@@ -812,6 +812,9 @@ function operationLabel(operation, snapshot) {
   if (operation.op === "suggest_summary") {
     return "";
   }
+  if (operation.op === "suggest_proofreading") {
+    return "";
+  }
   if (operation.op === "suggest_draft") {
     return "";
   }
@@ -1390,6 +1393,35 @@ export function planCommand(
       suggestions.push({ kind: "draft", text: operation.text });
       continue;
     }
+    if (operation.op === "suggest_proofreading") {
+      const blocks = Array.isArray(snapshot?.blocks)
+        ? snapshot.blocks
+        : [];
+      const positions = new Map(
+        blocks.map((block, index) => [String(block.id || ""), index]),
+      );
+      suggestions.push({
+        kind: "finding",
+        category: operation.category,
+        severity: operation.severity,
+        text: operation.message,
+        sourceBlockIds: operation.blockIds.slice(),
+        sourceBlocks: operation.blockIds.map((id) => {
+          const index = positions.get(String(id));
+          const block = index === undefined ? null : blocks[index];
+          return {
+            id,
+            label: index === undefined ? id : `Block ${index + 1}`,
+            type: String(block?.type || ""),
+            excerpt: String(block?.text || "")
+              .replace(/\s+/g, " ")
+              .trim()
+              .slice(0, 140),
+          };
+        }),
+      });
+      continue;
+    }
     if (operation.op === "insert_title") {
       const titleHtml =
         `<h1 data-block-id="${createBlockId()}">` +
@@ -1923,6 +1955,18 @@ export function planCommand(
     allowFactChanges: normalized.plan.operations.some(
       (operation) => operation.allowFactChanges === true,
     ),
+    allowUnchangedReadableText: (() => {
+      const patches = normalized.plan.operations.filter(
+        (operation) => operation.op === "replace_text",
+      );
+      return patches.length > 0 &&
+        patches.every((operation) =>
+          typeof operation.find === "string" &&
+          operation.find !== operation.text &&
+          operation.find.replace(/\s+/g, "") ===
+            String(operation.text || "").replace(/\s+/g, "")
+        );
+    })(),
     allowRemoveTemplate: removePageFormat,
     nextPolishRules,
   });
