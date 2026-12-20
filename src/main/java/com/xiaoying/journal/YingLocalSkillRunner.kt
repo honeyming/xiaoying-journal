@@ -10,6 +10,7 @@ data class YingLocalSkillAnswer(
     val message: String,
     val citations: JSONArray,
     val draft: YingLocalSkillDraft? = null,
+    val coverage: JSONObject? = null,
 )
 
 data class YingLocalSkillDraft(
@@ -402,19 +403,27 @@ class YingLocalSkillRunner(
                 date != null && !date.isBefore(start) && !date.isAfter(end)
             }
             .sortedBy { it.optString("created_at_utc") }
-        val ranked = if (focus.isBlank()) {
-            all.takeLast(20)
+        val matched = if (focus.isBlank()) {
+            all
         } else {
-            all.sortedByDescending { entry ->
+            all.filter { entry ->
                 val haystack = listOf(
                     entry.optString("body"),
                     entry.optString("transcript"),
                     entry.optString("place_name"),
                     entry.optString("tags"),
                 ).joinToString(" ")
-                if (haystack.contains(focus, ignoreCase = true)) 1 else 0
-            }.take(20)
+                haystack.contains(focus, ignoreCase = true)
+            }
         }
+        val ranked = selectReviewEvidence(matched, MAX_PERIOD_REVIEW_ENTRIES)
+        val coverage = reviewCoverage(
+            total = all.size,
+            eligible = matched.size,
+            included = ranked.size,
+            focus = focus,
+            maxEntries = MAX_PERIOD_REVIEW_ENTRIES,
+        )
         val citations = JSONArray()
         val lines = mutableListOf(
             "${skill.title} · last $days days",
@@ -432,6 +441,16 @@ class YingLocalSkillRunner(
         }.distinct()
         lines += "${ranked.size} entries · ${journalDays.size} days · " +
             "${places.size} places"
+        if (focus.isNotBlank()) {
+            lines += "Focus matched ${matched.size} of ${all.size} entries " +
+                "in this period."
+        }
+        if (coverage.optInt("omitted_count") > 0) {
+            lines += "Coverage: ${coverage.optInt("included_count")} of " +
+                "${coverage.optInt("eligible_count")} matched entries cited; " +
+                "${coverage.optInt("omitted_count")} extra entries omitted " +
+                "after daily coverage plus recent fill."
+        }
         ranked.forEachIndexed { index, entry ->
             val label = "J${index + 1}"
             val details = buildList {
@@ -465,6 +484,7 @@ class YingLocalSkillRunner(
             skillId = skill.id,
             message = lines.joinToString("\n"),
             citations = citations,
+            coverage = coverage,
         )
     }
 
@@ -515,7 +535,7 @@ class YingLocalSkillRunner(
         val requestedPlace = placeNames
             .sortedByDescending(String::length)
             .firstOrNull { it in prompt }
-        val selected = all
+        val matched = all
             .filter { entry ->
                 val route = entry.optJSONObject("route")
                     ?: entry.optJSONObject("route_metadata")
@@ -544,7 +564,17 @@ class YingLocalSkillRunner(
             .sortedBy {
                 it.optString("created_at_utc")
             }
-            .takeLast(10)
+        val selected = selectReviewEvidence(
+            matched,
+            MAX_TRAVEL_RECAP_ENTRIES,
+        )
+        val coverage = reviewCoverage(
+            total = all.size,
+            eligible = matched.size,
+            included = selected.size,
+            focus = requestedPlace.orEmpty(),
+            maxEntries = MAX_TRAVEL_RECAP_ENTRIES,
+        )
         val citations = JSONArray()
         val lines = mutableListOf(
             if (requestedPlace.isNullOrBlank()) {
@@ -554,6 +584,15 @@ class YingLocalSkillRunner(
             },
             "来自本机真实路线和地点记录：",
         )
+        if (matched.isNotEmpty()) {
+            lines += "Coverage: ${selected.size} of ${matched.size} " +
+                "matched records cited."
+            if (coverage.optInt("omitted_count") > 0) {
+                lines += "Selection used daily coverage plus recent fill; " +
+                    "${coverage.optInt("omitted_count")} extra records " +
+                    "were omitted."
+            }
+        }
         selected.forEachIndexed { index, entry ->
             val label = "J${index + 1}"
             val route = entry.optJSONObject("route")
@@ -591,6 +630,7 @@ class YingLocalSkillRunner(
             skillId = "travel-recap",
             message = lines.joinToString("\n"),
             citations = citations,
+            coverage = coverage,
         )
     }
 
@@ -617,6 +657,73 @@ class YingLocalSkillRunner(
             if (points > 0) add("$points points")
         }.joinToString(" · ")
     }
+
+    private fun selectReviewEvidence(
+        candidates: List<JSONObject>,
+        maxEntries: Int,
+    ): List<JSONObject> {
+        if (candidates.size <= maxEntries) return candidates
+        val chosen = mutableListOf<JSONObject>()
+        val chosenKeys = mutableSetOf<String>()
+        val days = candidates
+            .groupBy { it.optString("local_date") }
+            .toSortedMap()
+            .values
+            .toList()
+        if (days.size >= maxEntries) {
+            for (slot in 0 until maxEntries) {
+                val index = (
+                    slot.toDouble() *
+                        (days.lastIndex.toDouble()) /
+                        (maxEntries - 1).toDouble()
+                    ).toInt().coerceIn(days.indices)
+                val entry = days[index].last()
+                if (chosenKeys.add(reviewEntryKey(entry))) chosen += entry
+            }
+        } else {
+            days.forEach { day ->
+                val entry = day.last()
+                if (chosenKeys.add(reviewEntryKey(entry))) chosen += entry
+            }
+        }
+        candidates.asReversed().forEach { entry ->
+            if (chosen.size >= maxEntries) return@forEach
+            if (chosenKeys.add(reviewEntryKey(entry))) chosen += entry
+        }
+        return chosen
+            .sortedBy { it.optString("created_at_utc") }
+            .take(maxEntries)
+    }
+
+    private fun reviewEntryKey(entry: JSONObject): String =
+        entry.optString("id").ifBlank {
+            entry.optString("client_entry_id")
+        }.ifBlank {
+            entry.optString("local_date") + "|" +
+                entry.optString("created_at_utc") + "|" +
+                entry.optString("body").take(80)
+        }
+
+    private fun reviewCoverage(
+        total: Int,
+        eligible: Int,
+        included: Int,
+        focus: String,
+        maxEntries: Int,
+    ): JSONObject = JSONObject()
+        .put("total_entry_count", total)
+        .put("eligible_count", eligible)
+        .put("included_count", included)
+        .put("omitted_count", (eligible - included).coerceAtLeast(0))
+        .put(
+            "selection_strategy",
+            if (eligible <= maxEntries) {
+                "all"
+            } else {
+                "daily-coverage-plus-recent"
+            },
+        )
+        .put("focus", focus)
 
     private fun dailyReflection(
         context: JSONObject,
@@ -677,6 +784,8 @@ class YingLocalSkillRunner(
         .put("excerpt", excerpt)
 
     private companion object {
+        const val MAX_PERIOD_REVIEW_ENTRIES = 20
+        const val MAX_TRAVEL_RECAP_ENTRIES = 10
         val TAG_STOP_WORDS = setOf(
             "the",
             "and",

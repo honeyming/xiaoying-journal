@@ -59,7 +59,13 @@ class YingLocalSkillRunnerTest {
         assertTrue(answer.message.contains("青岚湖"))
         assertTrue(answer.message.contains("56.0 km"))
         assertTrue(answer.message.contains("[J1]"))
+        assertTrue(answer.message.contains("Coverage: 2 of 2"))
         assertEquals(2, answer.citations.length())
+        assertEquals(2, answer.coverage?.optInt("total_entry_count"))
+        assertEquals(2, answer.coverage?.optInt("eligible_count"))
+        assertEquals(2, answer.coverage?.optInt("included_count"))
+        assertEquals(0, answer.coverage?.optInt("omitted_count"))
+        assertEquals("all", answer.coverage?.optString("selection_strategy"))
         assertTrue(
             (0 until answer.citations.length()).any {
                 answer.citations.getJSONObject(it)
@@ -147,7 +153,67 @@ class YingLocalSkillRunnerTest {
         assertTrue(answer.message.contains("2026-11-30 – 2026-12-02"))
         assertTrue(answer.message.contains("睡眠不错"))
         assertFalse(answer.message.contains("很早以前的记录"))
+        assertTrue(answer.message.contains("Focus matched 1 of 1 entries"))
         assertEquals(1, answer.citations.length())
+        assertEquals(1, answer.coverage?.optInt("included_count"))
+        assertEquals(0, answer.coverage?.optInt("omitted_count"))
+    }
+
+    @Test
+    fun weeklyReviewCoversEachDayBeforeRecentFillAndReportsOmissions() {
+        val store = YingSkillStore(
+            Files.createTempDirectory("ying-weekly-coverage").toFile(),
+        )
+        store.install(
+            YingSkillCatalog.bundle("weekly-review").toString(),
+        )
+        val items = JSONArray()
+        for (day in 1..5) {
+            for (item in 1..5) {
+                items.put(
+                    JSONObject()
+                        .put("id", "d${day}-i${item}")
+                        .put("local_date", "2026-12-0$day")
+                        .put(
+                            "created_at_utc",
+                            "2026-12-0${day}T0${item}:00:00Z",
+                        )
+                        .put("body", "day $day item $item")
+                        .put("transcript", "")
+                        .put("attachments", JSONArray())
+                        .put("tags", JSONArray()),
+                )
+            }
+        }
+        val answer = YingLocalSkillRunner(store) {
+            JSONObject().put("items", items)
+        }.run(
+            setOf("weekly-review"),
+            "Weekly Review",
+            JSONObject().put(
+                "now",
+                JSONObject().put("localDate", "2026-12-05"),
+            ),
+        )
+
+        requireNotNull(answer)
+        assertEquals(20, answer.citations.length())
+        val ids = (0 until answer.citations.length()).map {
+            answer.citations.getJSONObject(it).getString("entryId")
+        }.toSet()
+        for (day in 1..5) {
+            assertTrue("latest entry from day $day", "d$day-i5" in ids)
+        }
+        assertTrue(answer.message.contains("Coverage: 20 of 25"))
+        assertTrue(answer.message.contains("5 extra entries omitted"))
+        assertEquals(25, answer.coverage?.optInt("total_entry_count"))
+        assertEquals(25, answer.coverage?.optInt("eligible_count"))
+        assertEquals(20, answer.coverage?.optInt("included_count"))
+        assertEquals(5, answer.coverage?.optInt("omitted_count"))
+        assertEquals(
+            "daily-coverage-plus-recent",
+            answer.coverage?.optString("selection_strategy"),
+        )
     }
 
     @Test
