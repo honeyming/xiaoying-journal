@@ -2736,6 +2736,8 @@ test("lets the owner apply only selected parts of a Ying plan", () => {
   assert.match(html, /data-ying-plan-template/);
   assert.match(html, /ying-plan-template-select/);
   assert.match(html, /templateOperation\.templateId=String/);
+  assert.match(html, /timelineChanges=\(stagedPlan\.operations\|\|\[\]\)/);
+  assert.match(html, /applyToPost\.textContent="Apply edit"/);
 });
 
 test("keeps long suggestions compact until expanded", () => {
@@ -4005,7 +4007,7 @@ test("opens timeline Ying from a read-only post snapshot", () => {
   assert.match(source, /page:"timeline-post"/);
   assert.doesNotMatch(source, /openEditorV2\(entry\)/);
   assert.match(html, /function applyYingPlanToTimelinePost/);
-  assert.match(html, /applyToPost\.textContent="Apply"/);
+  assert.match(html, /applyToPost\.textContent="Apply edit"/);
 });
 
 test("offers skip controls for pending Ying changes", () => {

@@ -20071,10 +20071,40 @@
       timelineSource.textContent=
         "Source · "+editorV2AiSourceLabel(payload,false);
       result.appendChild(timelineSource);
+      editorV2AiResultPlan=stagedPlan;
+      editorV2AiResultDisabled=new Set();
+      editorV2AiResultEdited=new Set();
+      editorV2AiResultDirty=false;
+      var timelineChanges=(stagedPlan.operations||[]).map(function(
+        operation,
+        index
+      ){
+        var op=String(operation.op||operation.type||"");
+        if(op==="apply_page_template"){
+          return {
+            kind:"page-template",
+            id:String(operation.templateId||""),
+            operationIndex:index,
+            colorMode:String(operation.colorMode||"light"),
+            designIntent:String(operation.designIntent||"balanced")
+          };
+        }
+        return null;
+      }).filter(Boolean);
+      var timelineDiffHtml=editorV2StructuralDiffHtml(
+        null,
+        timelineChanges
+      );
+      if(timelineDiffHtml){
+        var timelineDiff=document.createElement("div");
+        timelineDiff.className="ying-diff";
+        timelineDiff.innerHTML=timelineDiffHtml;
+        result.appendChild(timelineDiff);
+      }
       var applyToPost=document.createElement("button");
       applyToPost.type="button";
       applyToPost.className="primary";
-      applyToPost.textContent="Apply";
+      applyToPost.textContent="Apply edit";
       applyToPost.onclick=function(){
         applyYingPlanToTimelinePost(stagedPlan,applyToPost);
       };
@@ -41416,7 +41446,7 @@
     line.hidden=false;
   }
   function editorV2StructuralDiffHtml(nextHost,changedSections){
-    if(!nextHost)return "";
+    if(!nextHost)nextHost=document.createElement("div");
     var changes=Array.isArray(changedSections)?changedSections:[];
     return changes.filter(function(change){
       return change&&
