@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.8 - 2026-12-21
+
+- Fix Send after editing an existing post when a restored draft carries
+  duplicated or non-contiguous temporary media IDs. Draft attachment IDs are
+  now compacted only after the outgoing post passes integrity checks, and
+  media hydration uses the normalized file list.
+- Keep Send blocked when the outgoing post would truly lose template
+  structure, media, attachments or stable block IDs, but restore the button
+  after a local block instead of leaving it stuck in a disabled state.
+
 ## 0.3.7 - 2026-12-21
 
 - Add the shared TemplateSkill contract for all nine page templates: fit and
