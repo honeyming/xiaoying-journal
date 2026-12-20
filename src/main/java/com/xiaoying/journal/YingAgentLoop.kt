@@ -1270,6 +1270,12 @@ class YingAgentLoop(
             ordered routes literally present in the text. Cite 1-4 real
             sourceBlockIds per suggestion. Never diagnose from circumstances,
             invent entities, duplicate existing tags or write memory directly.
+            For multi-version output, return six review-only suggest_version
+            candidates: concise, gentle, moments, wechat, english and
+            bilingual. The editor supplies the unchanged original separately;
+            do not return original. Every candidate is independent Markdown
+            without HTML/CSS, preserves facts and numbers, avoids invented
+            detail and clichés, and never overwrites the source post.
             Add an element only when its content evidence exists; skip
             decorative modules that would be empty, repetitive or distracting.
             Explain the selected additions in the plan summary before the
@@ -1366,6 +1372,9 @@ class YingAgentLoop(
             - suggest_metadata {kind=tag|mood|place|person|event|route,value,sourceBlockIds}
               Review-only metadata candidate. Source block ids must contain
               the named place/person/event or the phrase supporting tag/mood.
+            - suggest_version {variant=concise|gentle|moments|wechat|english|bilingual,text}
+              Review-only independent version. The owner can edit, copy,
+              rewrite or open it as a new draft without changing this post.
             - insert_mind_map {afterBlockId,title,outline}
               Create a new embedded mind map after an existing editor block.
               outline is an indented outline: one topic per line, two spaces

@@ -931,6 +931,9 @@ function operationLabel(operation, snapshot) {
   if (operation.op === "suggest_metadata") {
     return "";
   }
+  if (operation.op === "suggest_version") {
+    return "";
+  }
   if (operation.op === "suggest_draft") {
     return "";
   }
@@ -1644,6 +1647,14 @@ export function planCommand(
               .slice(0, 140),
           };
         }),
+      });
+      continue;
+    }
+    if (operation.op === "suggest_version") {
+      suggestions.push({
+        kind: "version",
+        variant: operation.variant,
+        text: operation.text,
       });
       continue;
     }

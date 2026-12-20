@@ -145,6 +145,14 @@ const METADATA_KINDS = new Set([
   "event",
   "route",
 ]);
+const VERSION_VARIANTS = new Set([
+  "concise",
+  "gentle",
+  "moments",
+  "wechat",
+  "english",
+  "bilingual",
+]);
 const ALLOWED_KEYS = {
   set_theme: new Set(["op", "themeId"]),
   set_style_preset: new Set(["op", "presetId"]),
@@ -279,6 +287,7 @@ const ALLOWED_KEYS = {
     "value",
     "sourceBlockIds",
   ]),
+  suggest_version: new Set(["op", "variant", "text"]),
   suggest_draft: new Set(["op", "text"]),
 };
 
@@ -1381,6 +1390,18 @@ function normalizeOperation(operation, snapshot, blocks) {
         sourceBlockIds,
       },
     };
+  }
+
+  if (op === "suggest_version") {
+    const variant = cleanText(operation.variant, 40).toLowerCase();
+    if (!VERSION_VARIANTS.has(variant)) {
+      return failure(
+        `Version variant ${variant || "(empty)"} is not supported.`,
+      );
+    }
+    const text = cleanPatchText(operation.text, 12_000).trim();
+    if (!text) return failure("Version suggestions require text.");
+    return { ok: true, value: { op, variant, text } };
   }
 
   if (op === "insert_title") {

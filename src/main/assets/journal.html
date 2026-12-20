@@ -17582,6 +17582,7 @@
         ["proofread","Proofread"],
         ["organize-media","Arrange media"],
         ["extract-elements","Extract"],
+        ["versions","Versions"],
         ["smart-page","Smart page"]
       ];
     var templateActions=hasSelection
@@ -17737,6 +17738,17 @@
         "word-card：只有正文明确解释某个词语、概念或命名含义时才用，text 第一行是词，换行后是原文含义；"+
         "closing：text 用正文已有的最后一句或短收尾，不额外煽情。"+
         "优先级：先选对理解最有帮助的 1–4 种；普通短帖通常最多 1–2 种。已有相同 component 且内容重复时跳过。计划 summary 说明为什么选这些元素以及舍弃了哪些空泛模块。若没有足够证据，只返回 {op:\"no_change\",reason:\"暂未发现适合单独提取的元素\"}。";
+    }
+    if(action==="versions"){
+      return "为当前帖子生成多版本输出，只返回 6 个 suggest_version {variant,text}，不要修改原文，也不要返回 variant=original；原稿由编辑器保留为第 1 个只读版本。"+
+        "六个 variant 必须分别是："+
+        "1) concise：精简版，保留全部关键事实、人物、地点和结果，删冗余与重复，明显更短；"+
+        "2) gentle：温柔版，保留事实和作者声音，语气柔和细腻，允许少量有根据的感官与余韵，不煽情；"+
+        "3) moments：朋友圈/微信分享版，写成可直接发布的短文案，保留最有记忆点的场景或感受，克制自然，不写成公文摘要；"+
+        "4) wechat：公众号排版稿，用 Markdown 输出标题、短导语、2–4 个自然小标题、分段、必要引用和短收尾，段落短、手机可读；"+
+        "5) english：完整、自然地道的英文版，不逐字硬译，人名地名可保留原文，日期、数字和事实不变；"+
+        "6) bilingual：双语版，按段或按小节先中文后英文，保留原文关键信息，英文自然而非机械对译。"+
+        "所有 text 都必须是可独立编辑的 Markdown 文本，不使用 HTML/CSS，不虚构经历、对话、地点、数字或引语，不出现“在这个快节奏的时代/不禁让人/值得一提/流连忘返”等套话。如果原文很长，各版本优先保留核心事实与结构完整性，不要为了凑长重复内容。返回可逐张预览、改写、复制或打开为新草稿的版本，不覆盖原稿。";
     }
     if(action==="smart-page"){
       return "智能排版。Act as Ying Layout Director for this post. "+
@@ -17965,6 +17977,44 @@
         titleText:String(titleText||"")
       });
     }catch(error){}
+  }
+  async function openYingVersionDraft(text,variant,button){
+    var value=String(text||"").trim();
+    if(!value||!window.XiaoyingEditorV2||
+       typeof window.XiaoyingEditorV2.markdownToHtml!=="function"){
+      return;
+    }
+    var oldLabel=button?button.textContent:"";
+    if(button){
+      button.disabled=true;
+      button.textContent="Opening…";
+    }
+    try{
+      var html=await window.XiaoyingEditorV2.markdownToHtml(value);
+      var draftId="v2-version-"+todayKey()+"-"+Date.now().toString(36)+
+        "-"+Math.random().toString(36).slice(2,7);
+      closeYing();
+      var opened=await openEditorV2(null,{
+        draftId:draftId,
+        initialHtml:html,
+        initialDraftFiles:[],
+        loadDraft:false
+      });
+      if(!opened)throw new Error("Version draft could not open");
+      scheduleEditorV2Draft();
+      showToast(editorV2AiVersionLabel(variant)+
+        " opened as a new draft");
+    }catch(error){
+      if(button){
+        button.disabled=false;
+        button.textContent=oldLabel;
+      }
+      showToast(
+        error&&error.message
+          ?error.message
+          :"Version draft could not open"
+      );
+    }
   }
   function runYingEditorQuickAction(action,styleId){
     if(action!=="polish-style")yingPendingExpressionStyle="";
@@ -34810,8 +34860,14 @@
     var body=entry?String(entry.body||entry.transcript||""):"";
     var html=entry&&entry.body_html
       ?String(entry.body_html)
-      :await window.XiaoyingEditorV2.markdownToHtml(body);
-    var hydratedDraftFiles=isNew?draft.files.slice():[];
+      :(isNew&&String(openOptions.initialHtml||"").trim()
+        ?String(openOptions.initialHtml)
+        :await window.XiaoyingEditorV2.markdownToHtml(body));
+    var hydratedDraftFiles=isNew
+      ?(Array.isArray(openOptions.initialDraftFiles)
+        ?openOptions.initialDraftFiles.slice()
+        :draft.files.slice())
+      :[];
     var editorAttachments=entry
       ?editorV2ResolvedAttachments(entry.attachments||[])
       :[];
@@ -41783,6 +41839,18 @@
     };
     return labels[String(variant||"")]||"Suggested summary";
   }
+  function editorV2AiVersionLabel(variant){
+    var labels={
+      original:"Original",
+      concise:"Concise",
+      gentle:"Gentle",
+      moments:"Moments",
+      wechat:"WeChat layout",
+      english:"English",
+      bilingual:"Bilingual"
+    };
+    return labels[String(variant||"")]||"Version";
+  }
   function editorV2AiSuggestionTitle(kind,variant,item){
     if(kind==="finding"){
       var category=String(item&&item.category||"");
@@ -41817,6 +41885,7 @@
       };
       return metadataLabels[metadataKind]||"Suggested metadata";
     }
+    if(kind==="version")return editorV2AiVersionLabel(variant);
     if(kind==="title")return "Suggested title";
     if(kind==="summary"){
       return variant
@@ -41892,6 +41961,27 @@
     updateYingComposer();
     sendYingPrompt();
   }
+  function rewriteYingVersionSuggestion(item){
+    var variant=String(item&&item.variant||"concise");
+    var labels={
+      concise:"精简版，保留全部关键事实并明显缩短",
+      gentle:"温柔版，保留作者声音，细腻但不煽情",
+      moments:"朋友圈/微信分享短文案，克制而有记忆点",
+      wechat:"公众号 Markdown 排版稿，含标题、短导语、小标题、分段、引用和短收尾",
+      english:"完整自然的地道英文版，不改变事实、日期和数字",
+      bilingual:"按段或小节先中文后英文的双语版"
+    };
+    var prompt="只重写当前“"+editorV2AiVersionLabel(variant)+
+      "”版本，仍然只依据当前帖子正文和真实媒体信息，不修改原文，不新增事实。"+
+      "要求："+(labels[variant]||editorV2AiVersionLabel(variant))+
+      "。使用可独立编辑的 Markdown，不使用 HTML/CSS，避免模板套话和机械对译。"+
+      "当前候选："+String(item&&item.text||"")+
+      "。只返回一个 op=suggest_version、variant="+variant+
+      " 的候选，text 写完整新版本。";
+    $("yingPrompt").value=prompt;
+    updateYingComposer();
+    sendYingPrompt();
+  }
   function editorV2AiSourceLabel(payload,pagePlan){
     var provider=String(
       payload&&(
@@ -41911,7 +42001,31 @@
   }
   function renderEditorV2AiSuggestions(suggestions,target){
     var host=target||$("editorV2AiSuggestions");
-    var items=Array.isArray(suggestions)?suggestions:[];
+    var items=Array.isArray(suggestions)?suggestions.slice():[];
+    if(
+      items.some(function(item){
+        return item&&item.kind==="version"&&
+          String(item.variant||"")!=="original";
+      })&&
+      !items.some(function(item){
+        return item&&item.kind==="version"&&
+          String(item.variant||"")==="original";
+      })
+    ){
+      var originalSnapshot=
+        yingContextRequest.editorSnapshot||editorV2AiPendingSnapshot||{};
+      var originalText=(originalSnapshot.blocks||[]).map(function(block){
+        return String(block&&block.text||"").trim();
+      }).filter(Boolean).join("\n\n");
+      if(originalText){
+        items.unshift({
+          kind:"version",
+          variant:"original",
+          text:originalText,
+          readOnly:true
+        });
+      }
+    }
     if(!items.length){
       host.hidden=true;
       host.innerHTML="";
@@ -41935,6 +42049,8 @@
       var typedSummary=kind==="summary"&&!!variant;
       var isFinding=kind==="finding";
       var isMetadata=kind==="metadata";
+      var isVersion=kind==="version";
+      var editableCard=typedSummary||isVersion;
       var metadataKind=String(item.metadataKind||"");
       var metadataAction=metadataKind==="tag"
         ?"Add tag"
@@ -41945,11 +42061,14 @@
           ?"Set mood":"");
       var applyLabel=kind==="title"
         ?"Use as title"
-        :(kind==="summary"?"Insert after title":"Insert draft");
+        :(kind==="summary"
+          ?"Insert after title"
+          :(isVersion?"Open draft":"Insert draft"));
       var cardTitle=editorV2AiSuggestionTitle(kind,variant,item);
-      var editRows=variant==="key_points"?5:
-        (variant==="three_line"?3:2);
-      var bodyHtml=typedSummary
+      var editRows=isVersion?4:
+        (variant==="key_points"?5:
+          (variant==="three_line"?3:2));
+      var bodyHtml=editableCard
         ?'<textarea class="editor-v2-ai-suggestion-edit" '+
           'data-ai-suggestion-edit rows="'+editRows+'" '+
           'aria-label="Edit '+escapeHtml(editorV2AiSuggestionTitle(kind,variant))+
@@ -41966,6 +42085,16 @@
             :"")
         :isFinding
         ?'<button type="button" data-ai-suggestion-action="copy">Copy</button>'
+        :isVersion
+        ?'<button type="button" data-ai-suggestion-action="copy">Copy</button>'+
+          (variant==="original"
+            ?""
+            :'<button type="button" data-ai-suggestion-action="rewrite">Rewrite</button>')+
+          '<button type="button" data-ai-suggestion-action="discard">Discard</button>'+
+          (variant==="original"
+            ?""
+            :'<button type="button" data-ai-suggestion-action="apply">'+
+              escapeHtml(applyLabel)+'</button>')
         :typedSummary
         ?'<button type="button" data-ai-suggestion-action="copy">Copy</button>'+
           '<button type="button" data-ai-suggestion-action="rewrite">Rewrite</button>'+
@@ -41989,7 +42118,7 @@
         'aria-label="'+escapeHtml(editorV2AiSuggestionTitle(
           kind,variant,item
         ))+'">'+
-        (typedSummary||isFinding||isMetadata
+        (editableCard||isFinding||isMetadata
           ?'<div class="editor-v2-ai-suggestion-head"><span>'+
             escapeHtml(cardTitle)+'</span></div>'
           :"")+
@@ -42043,11 +42172,23 @@
                 applyYingMetadataSuggestion(item,button);
                 return;
               }
+              if(kind==="version"&&action==="apply"){
+                openYingVersionDraft(
+                  edited,
+                  String(item&&item.variant||""),
+                  button
+                );
+                return;
+              }
               if(action==="rewrite"){
                 var current=Object.assign({},item||{},{text:edited});
                 card.remove();
                 if(!host.querySelector("[data-ai-suggestion]"))host.hidden=true;
-                rewriteYingSummarySuggestion(current);
+                if(kind==="version"){
+                  rewriteYingVersionSuggestion(current);
+                }else{
+                  rewriteYingSummarySuggestion(current);
+                }
                 return;
               }
               if(timelineMode){

@@ -1608,6 +1608,75 @@ test("reports source-grounded tags, mood, places, people and routes without writ
   );
 });
 
+test("reports independent multi-version drafts without changing the source", () => {
+  const html =
+    '<h1 data-block-id="blk-title">河边的下午</h1>' +
+    '<p data-block-id="blk-body">风停了，我们在河边坐到天黑。</p>';
+  const result = planCommand(
+    buildAiSnapshot(html),
+    {
+      version: 1,
+      scope: "document",
+      summary: "Six independent versions.",
+      operations: [
+        {
+          op: "suggest_version",
+          variant: "concise",
+          text: "# 河边的下午\n\n风停后，我们在河边坐到天黑。",
+        },
+        {
+          op: "suggest_version",
+          variant: "gentle",
+          text: "# 河边的下午\n\n风慢慢停了，我们坐在河边，一直坐到天色暗下来。",
+        },
+        {
+          op: "suggest_version",
+          variant: "moments",
+          text: "风停以后，河边安静得只剩黄昏。",
+        },
+        {
+          op: "suggest_version",
+          variant: "wechat",
+          text: "# 河边的下午\n\n## 风停以后\n\n我们坐到天黑。",
+        },
+        {
+          op: "suggest_version",
+          variant: "english",
+          text: "# An Afternoon by the River\n\nWhen the wind stopped, we sat by the river until dark.",
+        },
+        {
+          op: "suggest_version",
+          variant: "bilingual",
+          text: "# 河边的下午 / An Afternoon by the River\n\n风停了，我们坐到天黑。\nWhen the wind stopped, we sat until dark.",
+        },
+      ],
+    },
+    {
+      html,
+      themeId: "plain",
+      themeCss: "",
+      polishRules: {},
+    },
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.nextHtml, html);
+  assert.equal(result.changedText, false);
+  assert.deepEqual(
+    result.suggestions.map((item) => [item.kind, item.variant]),
+    [
+      ["version", "concise"],
+      ["version", "gentle"],
+      ["version", "moments"],
+      ["version", "wechat"],
+      ["version", "english"],
+      ["version", "bilingual"],
+    ],
+  );
+  assert.match(result.suggestions[4].text, /Afternoon by the River/);
+  assert.match(result.suggestions[5].text, /风停了/);
+});
+
 test("plans phone-readable media layouts, captions and duplicate review", () => {
   const items = [
     { attachmentId: "a", kind: "image", src: "file:///a.jpg", alt: "河面" },

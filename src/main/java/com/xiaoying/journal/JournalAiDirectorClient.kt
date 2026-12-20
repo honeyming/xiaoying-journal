@@ -87,6 +87,7 @@ class JournalAiDirectorClient(
                 - suggest_proofreading {category=typo|punctuation|spacing|time|number|name|place|unit|repetition|cliche|length,severity=error|warning|note,message,blockIds}
                 - suggest_media_review {issue=duplicate|repeated_caption|all_at_end|visual_similarity,severity=error|warning|note,message,blockIds}
                 - suggest_metadata {kind=tag|mood|place|person|event|route,value,sourceBlockIds}
+                - suggest_version {variant=concise|gentle|moments|wechat|english|bilingual,text}
                 - suggest_draft {text}
 
                 Rules:
@@ -165,6 +166,13 @@ class JournalAiDirectorClient(
                   places. Each suggest_metadata operation needs 1-4 real
                   sourceBlockIds. Never diagnose mood from events or invent
                   entities, and never write long-term memory directly.
+                - Multi-version requests return six review-only
+                  suggest_version operations: concise, gentle, moments,
+                  wechat, english and bilingual. Do not return original; the
+                  editor shows the unchanged source as an original read-only
+                  version. Each text is independent Markdown without HTML/CSS,
+                  preserves facts and numbers, avoids invented details and
+                  formulaic language, and never mutates the source post.
                 - Typed summary candidates are source-grounded: three_line has
                   exactly three lines, key_points has 3-5 items,
                   original_sentence must quote a cited block verbatim, and every
@@ -200,7 +208,7 @@ class JournalAiDirectorClient(
                 .put("model", "deepseek-chat")
                 .put("stream", false)
                 .put("temperature", 0.15)
-                .put("max_tokens", 1_600)
+                .put("max_tokens", 4_096)
                 .put(
                     "messages",
                     JSONArray()

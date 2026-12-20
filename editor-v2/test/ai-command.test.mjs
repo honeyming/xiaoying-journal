@@ -494,6 +494,72 @@ test("normalizes review-only metadata suggestions with source blocks", () => {
   assert.match(uncited.error, /sourceBlockIds/i);
 });
 
+test("normalizes six independent version outputs without accepting original", () => {
+  const variants = [
+    "concise",
+    "gentle",
+    "moments",
+    "wechat",
+    "english",
+    "bilingual",
+  ];
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      scope: "document",
+      operations: variants.map((variant) => ({
+        op: "suggest_version",
+        variant,
+        text: "Version body for " + variant,
+      })),
+    },
+    snapshot,
+  );
+  assert.equal(result.ok, true);
+  assert.deepEqual(
+    result.plan.operations.map((operation) => operation.variant),
+    variants,
+  );
+  assert.equal(
+    result.plan.operations.every(
+      (operation) => operation.op === "suggest_version",
+    ),
+    true,
+  );
+
+  const original = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "suggest_version",
+          variant: "original",
+          text: "Original",
+        },
+      ],
+    },
+    snapshot,
+  );
+  assert.equal(original.ok, false);
+  assert.match(original.error, /variant/i);
+
+  const empty = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "suggest_version",
+          variant: "concise",
+          text: "  ",
+        },
+      ],
+    },
+    snapshot,
+  );
+  assert.equal(empty.ok, false);
+  assert.match(empty.error, /require text/i);
+});
+
 test("rejects invalid block and gallery enums", () => {
   const badHeading = normalizeCommandPlan(
     {
