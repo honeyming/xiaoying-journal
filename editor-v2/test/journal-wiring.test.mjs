@@ -2683,7 +2683,7 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(html, /timelineEntry[\s\S]*?editorV2State\.tags\|\|\[\]/);
   assert.match(html, /function addYingEditorSuggestedTag\(/);
   assert.match(html, /next\.page==="editor"\|\|next\.page==="timeline-post"/);
-  assert.match(html, /class="ying-quick-label">Templates/);
+  assert.doesNotMatch(html, /class="ying-quick-label"/);
   assert.match(html, /function renderYingTimelineSuggestions\(/);
   assert.match(html, /function applyYingTimelineSuggestion\(/);
   assert.match(html, /yingContextRequest\.page==="timeline-post"[\s\S]*?native\.editJournalEntry/);
@@ -2741,7 +2741,9 @@ test("lets the owner apply only selected parts of a Ying plan", () => {
   assert.match(html, /data-ying-plan-template/);
   assert.match(html, /ying-plan-template-select/);
   assert.match(html, /templateOperation\.templateId=String/);
-  assert.match(html, /timelineChanges=\(stagedPlan\.operations\|\|\[\]\)/);
+  assert.match(html, /editorSourceHtml:html/);
+  assert.match(html, /window\.XiaoyingEditorV2\.planCommand\(/);
+  assert.match(html, /appendYingPlanPresetControls\(\s*timelineDiff/);
   assert.match(html, /applyToPost\.textContent="Apply edit"/);
 });
 

@@ -4447,11 +4447,6 @@
     .ying-editor-tag-suggestions button:active{
       border-color:var(--pink);background:var(--pink-field);color:var(--pink)
     }
-    .ying-editor-quick-actions .ying-quick-label{
-      flex:none;align-self:center;padding:0 1px 0 5px;
-      color:var(--muted);font-size:9px;font-weight:750;
-      letter-spacing:.07em;text-transform:uppercase
-    }
     .ying-editor-tag-suggestions{
       display:flex;gap:5px;align-items:center;overflow-x:auto;
       scrollbar-width:none
@@ -17566,17 +17561,10 @@
       :editorV2AiAvailablePageTemplates().map(function(id){
         return [id,postStudioTemplateLabel({id:id})[0]];
       });
-    host.innerHTML=actions.map(function(action){
+    host.innerHTML=actions.concat(templateActions).map(function(action){
       return '<button type="button" data-ying-editor-action="'+
         escapeHtml(action[0])+'">'+escapeHtml(action[1])+'</button>';
-    }).join("")+
-      (templateActions.length
-        ?'<span class="ying-quick-label">Templates</span>'+
-          templateActions.map(function(action){
-            return '<button type="button" data-ying-editor-action="'+
-              escapeHtml(action[0])+'">'+escapeHtml(action[1])+'</button>';
-          }).join("")
-        :"");
+    }).join("");
   }
   function yingEditorCommand(action,selection){
     if(action==="polish"){
@@ -17841,7 +17829,9 @@
         selection:String(snapshot&&snapshot.selection&&snapshot.selection.text||""),
         blockId:String(snapshot&&snapshot.selection&&snapshot.selection.blockId||""),
         editorMode:"readonly",
-        editorSnapshot:snapshot
+        editorSnapshot:snapshot,
+        editorSourceHtml:html,
+        editorThemeId:String(entry.theme_id||"plain")
       });
     })().catch(function(error){
       showToast(
@@ -17859,6 +17849,25 @@
     if(!entry){
       showToast("This post is no longer available");
       return;
+    }
+    var activePlan=plan;
+    if(
+      editorV2AiResultPlan&&
+      (editorV2AiResultDisabled.size||editorV2AiResultDirty)
+    ){
+      var selectedOperations=(plan.operations||[]).filter(function(
+        _operation,
+        index
+      ){
+        return !editorV2AiResultDisabled.has(index);
+      });
+      if(!selectedOperations.length){
+        showToast("Choose at least one part to apply");
+        return;
+      }
+      activePlan=Object.assign({},plan,{
+        operations:selectedOperations
+      });
     }
     button.disabled=true;
     button.textContent="Opening editor…";
@@ -17882,7 +17891,7 @@
         );
       }
       var preview=editorV2State.api.previewCommand(
-        plan,
+        activePlan,
         {snapshot:snapshot}
       );
       if(!preview||!preview.ok){
@@ -20138,36 +20147,72 @@
       if(timelineSuggestions.length){
         renderYingTimelineSuggestions(timelineSuggestions,result);
       }else{
-      editorV2AiResultPlan=stagedPlan;
-      editorV2AiResultDisabled=new Set();
-      editorV2AiResultEdited=new Set();
-      editorV2AiResultDirty=false;
-      var timelineChanges=(stagedPlan.operations||[]).map(function(
-        operation,
-        index
-      ){
-        var op=String(operation.op||operation.type||"");
-        if(op==="apply_page_template"){
-          return {
-            kind:"page-template",
-            id:String(operation.templateId||""),
-            operationIndex:index,
-            colorMode:String(operation.colorMode||"light"),
-            designIntent:String(operation.designIntent||"balanced")
-          };
+        editorV2AiResultPlan=stagedPlan;
+        editorV2AiResultDisabled=new Set();
+        editorV2AiResultEdited=new Set();
+        editorV2AiResultDirty=false;
+        var timelinePreview=null;
+        try{
+          if(
+            window.XiaoyingEditorV2&&
+            typeof window.XiaoyingEditorV2.planCommand==="function"&&
+            String(yingContextRequest.editorSourceHtml||"").trim()
+          ){
+            timelinePreview=window.XiaoyingEditorV2.planCommand(
+              yingContextRequest.editorSnapshot,
+              stagedPlan,
+              {
+                html:String(yingContextRequest.editorSourceHtml||""),
+                themeId:String(yingContextRequest.editorThemeId||"plain"),
+                themeCss:"",
+                polishRules:{}
+              }
+            );
+          }
+        }catch(error){}
+        if(timelinePreview&&timelinePreview.ok){
+          editorV2AiPreviewData=timelinePreview;
+          var timelineLabels=document.createElement("div");
+          if(renderYingChangeGroups(timelineLabels,timelinePreview)){
+            result.appendChild(timelineLabels);
+          }
+          if(timelinePreview.quality){
+            var timelineQuality=document.createElement("p");
+            timelineQuality.className="ying-plan-source";
+            timelineQuality.textContent=editorV2QualitySummaryText(
+              timelinePreview.quality
+            );
+            timelineQuality.title=editorV2QualityDetailText(
+              timelinePreview.quality
+            );
+            result.appendChild(timelineQuality);
+          }
+          var timelineDiff=document.createElement("div");
+          timelineDiff.className="ying-diff";
+          var timelineNextHost=document.createElement("div");
+          timelineNextHost.innerHTML=String(
+            timelinePreview.nextHtml||""
+          );
+          var timelineStructural=document.createElement("div");
+          timelineStructural.innerHTML=editorV2StructuralDiffHtml(
+            timelineNextHost,
+            timelinePreview.changedSections
+          );
+          appendYingPlanPresetControls(
+            timelineDiff,
+            timelinePreview.changedSections
+          );
+          while(timelineStructural.firstChild){
+            timelineDiff.appendChild(timelineStructural.firstChild);
+          }
+          if(timelineDiff.childElementCount){
+            result.appendChild(timelineDiff);
+          }
+        }else{
+          answer.textContent=
+            timelinePreview&&timelinePreview.error||
+            "Ying's edit plan is invalid.";
         }
-        return null;
-      }).filter(Boolean);
-      var timelineDiffHtml=editorV2StructuralDiffHtml(
-        null,
-        timelineChanges
-      );
-      if(timelineDiffHtml){
-        var timelineDiff=document.createElement("div");
-        timelineDiff.className="ying-diff";
-        timelineDiff.innerHTML=timelineDiffHtml;
-        result.appendChild(timelineDiff);
-      }
       var applyToPost=document.createElement("button");
       applyToPost.type="button";
       applyToPost.className="primary";
@@ -20260,36 +20305,10 @@
           nextHost,
           preview.changedSections
         );
-        var structuralSections=Array.isArray(preview.changedSections)
-          ?preview.changedSections
-          :[];
-        var hasTemplateChoice=structuralSections.some(function(change){
-          return change&&change.kind==="page-template";
-        });
-        var hasContentChoice=structuralSections.some(function(change){
-          return change&&
-            (change.kind==="heading"||change.kind==="component");
-        });
-        if(editorV2AiResultPlan&&hasTemplateChoice&&hasContentChoice){
-          var presetHost=document.createElement("div");
-          presetHost.className="ying-plan-presets";
-          [
-            ["all","All"],
-            ["template","Template only"],
-            ["content","Content only"]
-          ].forEach(function(item){
-            var button=document.createElement("button");
-            button.type="button";
-            button.setAttribute("data-ying-plan-preset",item[0]);
-            button.setAttribute(
-              "aria-pressed",
-              item[0]==="all"?"true":"false"
-            );
-            button.textContent=item[1];
-            presetHost.appendChild(button);
-          });
-          diffHost.appendChild(presetHost);
-        }
+        appendYingPlanPresetControls(
+          diffHost,
+          preview.changedSections
+        );
         while(structuralHost.firstChild){
           diffHost.appendChild(structuralHost.firstChild);
         }
@@ -41728,6 +41747,36 @@
       :(selected===total
         ?"Apply edit"
         :"Apply selected ("+selected+"/"+total+")");
+  }
+  function appendYingPlanPresetControls(diffHost,changedSections){
+    if(!diffHost||!editorV2AiResultPlan)return;
+    var sections=Array.isArray(changedSections)?changedSections:[];
+    var hasTemplateChoice=sections.some(function(change){
+      return change&&change.kind==="page-template";
+    });
+    var hasContentChoice=sections.some(function(change){
+      return change&&
+        (change.kind==="heading"||change.kind==="component");
+    });
+    if(!hasTemplateChoice||!hasContentChoice)return;
+    var presetHost=document.createElement("div");
+    presetHost.className="ying-plan-presets";
+    [
+      ["all","All"],
+      ["template","Template only"],
+      ["content","Content only"]
+    ].forEach(function(item){
+      var button=document.createElement("button");
+      button.type="button";
+      button.setAttribute("data-ying-plan-preset",item[0]);
+      button.setAttribute(
+        "aria-pressed",
+        item[0]==="all"?"true":"false"
+      );
+      button.textContent=item[1];
+      presetHost.appendChild(button);
+    });
+    diffHost.appendChild(presetHost);
   }
   function applyYingPlanPreset(preset,result){
     if(!preset||!result||!editorV2AiResultPlan||!editorV2AiPreviewData){
