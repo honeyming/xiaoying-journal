@@ -945,6 +945,12 @@
       target.pageTemplate=true;
     });
   }
+  var APP_PAGE_MEDIA_CSS=
+    "\n.app-page .app-photo{overflow:hidden}"+
+    "\n.app-page .app-photo img,.app-page .app-photo video,"+
+    ".app-page .sdb-photo-frame img{"+
+    "display:block;width:100%;height:100%;min-height:inherit;"+
+    "object-fit:cover;border-radius:inherit}";
   var appPages=window.XiaoyingAppPageTemplates;
   if(appPages&&appPages.templates){
     Object.keys(appPages.templates).forEach(function(id){
@@ -955,7 +961,7 @@
         id:id,
         label:template.label,
         html:template.html,
-        fullPageCss:template.fullPageCss,
+        fullPageCss:template.fullPageCss+APP_PAGE_MEDIA_CSS,
         pageStyleId:template.pageStyleId,
         pageTemplate:true
       });
@@ -989,7 +995,7 @@
       pageStyleId:daybookPage.pageStyleId,
       pageTemplate:true,
       html:daybookPage.html,
-      fullPageCss:daybookPage.fullPageCss
+      fullPageCss:daybookPage.fullPageCss+APP_PAGE_MEDIA_CSS
     });
   }
 
@@ -1142,7 +1148,10 @@
       function(tag){
         media.push({
           kind:/^<video\b/i.test(tag)?"video":"image",
-          html:tag
+          html:tag,
+          alt:String(
+            (tag.match(/\balt\s*=\s*["']([^"']*)["']/i)||[])[1]||""
+          ).replace(/\s+/g," ").trim()
         });
         return "";
       }
@@ -1204,6 +1213,10 @@
     );
     fillSlot(
       /(<div\b[^>]*class="[^"]*\bpic\b[^"]*"[^>]*>)([\s\S]*?)(<\/div>)/gi,
+      false
+    );
+    fillSlot(
+      /(<div\b[^>]*class="[^"]*\b(?:dl-photo-frame|sdb-photo-frame|rb-photo|app-photo)\b[^"]*"[^>]*>)([\s\S]*?)(<\/div>)/gi,
       false
     );
     result=result.replace(
@@ -1409,6 +1422,665 @@
     return fillTemplateMediaSlots(html,extracted.media);
   }
 
+  function appCleanText(value){
+    return String(value||"").replace(/\s+/g," ").trim();
+  }
+
+  function appSentenceParts(value){
+    var text=appCleanText(value);
+    if(!text)return [];
+    return (text.match(
+      /[^。！？!?；;\n]+(?:[。！？!?；;][”’」』】）)]*)?/g
+    )||[])
+      .map(appCleanText)
+      .filter(Boolean);
+  }
+
+  function appNumber(value){
+    var source=String(value||"").trim();
+    if(/^\d+(?:\.\d+)?$/.test(source))return Number(source);
+    var digits={"零":0,"一":1,"二":2,"两":2,"三":3,"四":4,
+      "五":5,"六":6,"七":7,"八":8,"九":9};
+    var total=0;
+    var current=0;
+    var matched=false;
+    for(var index=0;index<source.length;index+=1){
+      var char=source.charAt(index);
+      if(Object.prototype.hasOwnProperty.call(digits,char)){
+        current=digits[char];
+        matched=true;
+      }else if(char==="十"){
+        total+=(current||1)*10;
+        current=0;
+        matched=true;
+      }else if(char==="百"){
+        total+=(current||1)*100;
+        current=0;
+        matched=true;
+      }else{
+        return null;
+      }
+    }
+    return matched?total+current:null;
+  }
+
+  function appUnique(values){
+    var seen={};
+    return (values||[]).map(appCleanText).filter(function(value){
+      if(!value||seen[value])return false;
+      seen[value]=true;
+      return true;
+    });
+  }
+
+  function appTimeLabel(value){
+    var text=appCleanText(value);
+    var clock=text.match(/\b\d{1,2}[:：]\d{2}\b/);
+    if(clock)return clock[0].replace("：",":");
+    var period=text.match(/清晨|早上|上午|中午|下午|傍晚|晚上|深夜/);
+    return period?period[0]:"";
+  }
+
+  function appIsDialogueSentence(value){
+    return /[：:]\s*[“"「]/.test(appCleanText(value));
+  }
+
+  function appIsBudgetSentence(value){
+    return /[¥￥]\s*\d|\d+(?:\.\d+)?\s*(?:元|块)/.test(
+      appCleanText(value)
+    );
+  }
+
+  function appIsStructuredSentence(value){
+    var text=appCleanText(value);
+    return appIsDialogueSentence(text)||
+      appIsBudgetSentence(text)||
+      /\d+(?:\.\d+)?\s*(?:km|公里|分钟|min|小时|h)/i.test(text)||
+      /头盔|护具|手套|雨衣|补胎|随车工具|热茶|水壶|水杯|饮用水|充电宝|相机|三脚架|背包|保暖层|外套|防晒|证件|现金/.test(
+        text
+      );
+  }
+
+  function appAnalyzeTemplateContent(input){
+    var options=input&&input.options||{};
+    var blocks=(input&&input.blocks||[]).map(appCleanText).filter(Boolean);
+    var listItems=appUnique(input&&input.listItems||[]);
+    var lead=appCleanText(input&&input.lead||"");
+    if(!lead&&blocks.length){
+      var firstParts=appSentenceParts(blocks[0]);
+      if(firstParts.length>1){
+        lead=firstParts[0];
+        blocks[0]=firstParts.slice(1).join("");
+      }else if(blocks.length>1){
+        lead=blocks[0];
+        blocks=blocks.slice(1);
+      }
+    }
+    var sentences=[];
+    blocks.forEach(function(block){
+      sentences=sentences.concat(appSentenceParts(block));
+    });
+    listItems.forEach(function(item){
+      sentences=sentences.concat(appSentenceParts(item));
+    });
+    sentences=appUnique(sentences);
+    var analysisSentences=appUnique(
+      appSentenceParts(lead).concat(sentences)
+    );
+    var fullText=[lead].concat(blocks,listItems).filter(Boolean).join(" ");
+    var meta=[];
+    [
+      ["日期",options.date],
+      ["天气",options.weather],
+      ["心情",options.mood],
+      ["地点",options.place]
+    ].forEach(function(entry){
+      var value=appCleanText(entry[1]);
+      if(value)meta.push({key:entry[0],value:value});
+    });
+    var opening=blocks[0]||"";
+    var closingParts=blocks.length>1
+      ?appSentenceParts(blocks[blocks.length-1]).filter(function(sentence){
+        return !appIsStructuredSentence(sentence);
+      })
+      :[];
+    var closing=closingParts.length
+      ?closingParts[closingParts.length-1]
+      :"";
+    var middleBlocks=blocks.length>2?blocks.slice(1,-1):[];
+    var momentBlocks=middleBlocks.slice();
+    listItems.forEach(function(item){
+      if(momentBlocks.indexOf(item)<0)momentBlocks.push(item);
+    });
+    var moments=momentBlocks.slice(0,10).map(function(text,index){
+      return {
+        time:appTimeLabel(text)||"片段 "+(index+1),
+        text:text
+      };
+    });
+    var quoteCandidates=sentences.filter(function(sentence){
+      if(sentence.length<6||sentence.length>96)return false;
+      if(sentence===closing||sentence===opening)return false;
+      if(appIsDialogueSentence(sentence))return false;
+      return /觉得|明白|后来|其实|没想到|舍不得|希望|记得/.test(sentence);
+    });
+    var quote=quoteCandidates[0]||"";
+    var pointClauses=[];
+    sentences.forEach(function(sentence){
+      if(
+        appIsDialogueSentence(sentence)||
+        sentence===opening||
+        sentence===closing||
+        sentence===quote
+      )return;
+      sentence.split(/[，,]/).forEach(function(clause){
+        var clean=appCleanText(clause);
+        if(
+          clean.length>=4&&clean.length<=72&&
+          clean!==lead&&clean!==opening&&clean!==closing&&
+          clean!==quote&&!appIsBudgetSentence(clean)
+        )pointClauses.push(clean);
+      });
+    });
+    var points=appUnique(pointClauses).slice(0,3);
+    var scenes=middleBlocks.slice(0,4).map(function(text,index){
+      return {label:"片段 "+(index+1),text:text};
+    });
+    var asideCandidates=sentences.filter(function(sentence){
+      return sentence!==lead&&sentence!==quote&&
+        !appIsDialogueSentence(sentence)&&
+        !appIsBudgetSentence(sentence)&&sentence.length<=110;
+    });
+    var aside=asideCandidates.find(function(sentence){
+      return /其实|本来|后来|发现|觉得|明白|舍不得|想起/.test(sentence);
+    })||"";
+    var detailCandidates=sentences.filter(function(sentence){
+      return sentence!==lead&&sentence!==opening&&sentence!==closing&&
+        sentence!==quote&&sentence!==aside&&
+        !appIsDialogueSentence(sentence)&&
+        !appIsBudgetSentence(sentence)&&
+        /细节|顺手|顺便|补充|另外|原来|碰巧|恰好|结果|幸好|好在/.test(
+          sentence
+        );
+    });
+    var details=detailCandidates.length
+      ?detailCandidates[detailCandidates.length-1]
+      :"";
+    var recall=null;
+    for(var sentenceIndex=0;sentenceIndex<sentences.length-1;sentenceIndex+=1){
+      var before=sentences[sentenceIndex];
+      var after=sentences[sentenceIndex+1];
+      if(
+        /当时|本来|起初|原以为/.test(before)&&
+        /后来|现在|才发现|没想到/.test(after)
+      ){
+        recall={before:before,after:after};
+        break;
+      }
+    }
+    var route=[];
+    var from=fullText.match(
+      /(?:从|由)([^，。,\s]{1,18}?)(?:出发|动身|启程|上路)/
+    );
+    if(from&&from[1])route.push(from[1]);
+    for(
+      var destination of fullText.matchAll(
+        /(?:去|到达|抵达|前往|骑往|走到)([^，。,\s]{1,18})/g
+      )
+    ){
+      route.push(destination[1].replace(/^[了趟次一]/,""));
+    }
+    for(
+      var via of fullText.matchAll(
+        /(?:途经|经过|沿着|沿(?!途))([^，。,\s]{1,18})/g
+      )
+    ){
+      route.push(via[1]);
+    }
+    route=appUnique(route).slice(0,6);
+    if(
+      route.length&&
+      /回家|返回|回程|返程/.test(fullText)&&
+      route[route.length-1]!=="家"
+    ){
+      route.push("家");
+    }
+    if(!route.length&&appCleanText(options.place)){
+      route.push(appCleanText(options.place));
+    }
+    var distanceMatch=fullText.match(
+      /(\d+(?:\.\d+)?|[零一二两三四五六七八九十百]+)\s*(?:km|公里)/i
+    );
+    var distance=distanceMatch?appNumber(distanceMatch[1]):null;
+    var stopMatch=fullText.match(
+      /(?:停|停留|待)(?:了)?\s*(\d+(?:\.\d+)?|[零一二两三四五六七八九十百]+)\s*(分钟|min|小时|h)/i
+    );
+    var stopDuration=stopMatch?appNumber(stopMatch[1]):null;
+    var stopUnit=stopMatch&&/小时|h/i.test(stopMatch[2])?"h":"min";
+    var duration=null;
+    var durationUnit="min";
+    for(
+      var durationMatch of fullText.matchAll(
+        /(\d+(?:\.\d+)?|[零一二两三四五六七八九十百]+)\s*(分钟|min(?:ute)?s?|小时|h)/gi
+      )
+    ){
+      var beforeDuration=fullText.slice(
+        Math.max(0,durationMatch.index-4),
+        durationMatch.index
+      );
+      if(/停|待|等/.test(beforeDuration))continue;
+      duration=appNumber(durationMatch[1]);
+      durationUnit=/小时|h/i.test(durationMatch[2])?"h":"min";
+      break;
+    }
+    var riderMatch=fullText.match(
+      /(\d+|[一二两三四五六七八九十])\s*(?:人|位|个人)/
+    );
+    var riders=riderMatch
+      ?appNumber(riderMatch[1])
+      :(/独自|一个人|独行|单人/.test(fullText)?1:null);
+    var metrics=[];
+    if(distance!==null){
+      metrics.push({value:String(distance),unit:"km"});
+    }
+    if(duration!==null){
+      metrics.push({value:String(duration),unit:durationUnit});
+    }
+    if(stopDuration!==null){
+      metrics.push({value:String(stopDuration),unit:stopUnit});
+    }
+    if(riders!==null){
+      metrics.push({value:String(riders),unit:riders===1?"RIDER":"RIDERS"});
+    }
+    var conditionWords=[];
+    analysisSentences.forEach(function(sentence){
+      sentence.split(/[，,]/).forEach(function(clause){
+        var clean=appCleanText(clause);
+        if(
+          clean.length<=28&&
+          /风(?:很|较|偏|有点|特别)?[大小强]|有风|无风|微风|大风|侧风|逆风|顺风|阵风|雨|雪|晴|阴|雾|温度|℃|冷|热|路况|路面|结冰|薄冰|湿滑|能见度|堵/.test(
+            clean
+          )
+        ){
+          conditionWords.push(clean);
+        }
+      });
+    });
+    conditionWords=appUnique(conditionWords).slice(0,4);
+    var gearWords=[
+      "头盔","护具","手套","雨衣","补胎工具","补胎","随车工具","热茶",
+      "水壶","水杯","饮用水","充电宝","相机","三脚架","背包","保暖层","外套",
+      "防晒","证件","现金"
+    ].filter(function(word){
+      return fullText.indexOf(word)>=0;
+    }).map(function(word){
+      return {
+        text:word,
+        done:/带了|已戴|戴好|准备好|备好|装了/.test(fullText)
+      };
+    });
+    var budget=[];
+    analysisSentences.forEach(function(sentence){
+      sentence.split(/[，,；;]/).forEach(function(clause){
+        var clean=appCleanText(clause);
+        var amount=clean.match(
+          /[¥￥]\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:元|块)/
+        );
+        if(!amount)return;
+        var value=Number(amount[1]||amount[2]);
+        var label=appCleanText(
+          clean
+            .replace(/[¥￥]?\s*\d+(?:\.\d+)?\s*(?:元|块)?/,"")
+            .replace(/(?:花了|花|用了|花费|价格)/g,"")
+        ).replace(/[。！？!?；;，,]+$/g,"")||"花费";
+        budget.push({label:label,value:value});
+      });
+    });
+    budget=budget.slice(0,6);
+    var dialogue=[];
+    for(
+      var line of fullText.matchAll(
+        /([我你他她它A-Za-z\u4e00-\u9fa5]{1,8})[：:]\s*[“"「]([^”"」]+)[”"」]/g
+      )
+    ){
+      dialogue.push({
+        who:appCleanText(line[1].replace(/说$/,"")),
+        text:line[2]
+      });
+      if(dialogue.length>=4)break;
+    }
+    var imperative=listItems.slice();
+    sentences.forEach(function(sentence){
+      if(
+        imperative.length<5&&
+        /^(?:先|再|然后|最后|记得|别忘了|准备|带上|要)/.test(sentence)
+      ){
+        imperative.push(sentence);
+      }
+    });
+    imperative=appUnique(imperative).slice(0,6);
+    var wordMatch=fullText.match(
+      /今日词(?:语)?\s*[：:]\s*([^，。,\n]{1,12})(?:[，,：:\s]+([^。\n]+))?/
+    );
+    var wordCard=wordMatch
+      ?{word:appCleanText(wordMatch[1]),meaning:appCleanText(wordMatch[2]||"")}
+      :null;
+    var warning=analysisSentences.find(function(sentence){
+      return /注意|小心|下次|不要|别 |危险|薄冰|结冰|湿滑/.test(sentence);
+    })||"";
+    var timeEntries=blocks.concat(listItems).map(function(text,index){
+      var label=appTimeLabel(text);
+      return {time:label||"片段 "+(index+1),text:text,explicitTime:!!label};
+    });
+    return {
+      title:appCleanText(input&&input.title||""),
+      lead:lead,
+      meta:meta,
+      opening:opening,
+      moments:moments,
+      timeEntries:timeEntries,
+      sentences:sentences,
+      points:points,
+      scenes:scenes,
+      quote:quote,
+      aside:aside,
+      details:details,
+      recall:recall,
+      route:route,
+      metrics:metrics,
+      conditions:conditionWords,
+      gear:gearWords,
+      budget:budget,
+      dialogue:dialogue,
+      list:imperative,
+      wordCard:wordCard,
+      warning:warning,
+      closing:closing,
+      media:(input&&input.media||[]).slice(0,6),
+      fullText:fullText
+    };
+  }
+
+  function appMetaItems(data){
+    return data.meta.map(function(item){
+      return '<li><span class="sdb-meta-key">'+
+        escapeHtml(item.key)+'</span><span class="sdb-meta-val">'+
+        escapeHtml(item.value)+"</span></li>";
+    }).join("");
+  }
+
+  function appTemplateCover(templateId,data){
+    if(templateId==="daily-leaf"){
+      return '<header class="cover dl-cover" data-daily-leaf-block="cover">'+
+        '<p class="dl-kicker">Daily Leaf · 日常一页</p>'+
+        '<h1 class="dl-title">'+escapeHtml(data.title)+"</h1>"+
+        (data.lead?'<p class="dl-lead">'+escapeHtml(data.lead)+"</p>":"")+
+        (data.meta.length?'<ul class="dl-info">'+data.meta.map(function(item){
+          return "<li>"+escapeHtml(item.value)+"</li>";
+        }).join("")+"</ul>":"")+
+        "</header>";
+    }
+    if(templateId==="roadbook"){
+      return '<header class="cover rb-cover" data-roadbook-block="cover">'+
+        '<p class="rb-kicker">Roadbook · 路线手帐</p>'+
+        '<h1 class="rb-title">'+escapeHtml(data.title)+"</h1>"+
+        (data.lead?'<p class="rb-lead">'+escapeHtml(data.lead)+"</p>":"")+
+        (data.route.length?'<div class="rb-route">'+data.route.map(function(stop,index){
+          return (index?"<i>→</i>":"")+"<span>"+escapeHtml(stop)+"</span>";
+        }).join("")+"</div>":"")+
+        "</header>";
+    }
+    return '<header class="cover xy-sakura-daybook__head" data-sakura-daybook-block="head">'+
+      '<h1 class="sdb-title">'+escapeHtml(data.title)+"</h1>"+
+      (data.lead?'<p class="sdb-lead">'+escapeHtml(data.lead)+"</p>":"")+
+      "</header>";
+  }
+
+  function appPhotoFrames(data){
+    return data.media.filter(function(item){
+      return item.kind==="image";
+    }).map(function(item,index){
+      return {
+        index:index,
+        caption:appCleanText(item.alt||"")
+      };
+    });
+  }
+
+  function appTemplateBlock(templateId,type,index,original,data){
+    if(type==="divider"||type==="flower-trio")return original.outerHTML;
+    if(templateId==="daily-leaf"){
+      if(type==="opening"&&data.opening){
+        return '<p class="dl-opening" data-daily-leaf-block="opening">'+
+          escapeHtml(data.opening)+"</p>";
+      }
+      if(type==="moments"&&data.moments.length){
+        return '<section class="dl-moments" data-daily-leaf-block="moments">'+
+          data.moments.map(function(item){
+            return '<div class="dl-moment"><time>'+escapeHtml(item.time)+
+              "</time><p>"+escapeHtml(item.text)+"</p></div>";
+          }).join("")+"</section>";
+      }
+      if(type==="photo"&&appPhotoFrames(data).length){
+        return appPhotoFrames(data).map(function(photo){
+          return '<figure class="dl-photo" data-daily-leaf-block="photo">'+
+            '<div class="dl-photo-frame app-photo"></div>'+
+            (photo.caption?'<figcaption>'+escapeHtml(photo.caption)+
+              "</figcaption>":"")+"</figure>";
+        }).join("");
+      }
+      if(type==="points"){
+        var dailyPoints=data.points.slice();
+        data.budget.forEach(function(item){
+          dailyPoints.push(item.label+" ¥"+item.value);
+        });
+        dailyPoints=appUnique(dailyPoints).slice(0,5);
+        if(!dailyPoints.length)return "";
+        return '<section class="dl-points" data-daily-leaf-block="points">'+
+          dailyPoints.map(function(point,pointIndex){
+            return '<div class="dl-point"><b>'+(pointIndex+1)+"</b><span>"+
+              escapeHtml(point)+"</span></div>";
+          }).join("")+"</section>";
+      }
+      if(type==="quote"&&(data.quote||data.dialogue.length)){
+        var dailyQuote=data.quote||data.dialogue[0].text;
+        return '<blockquote class="dl-quote" data-daily-leaf-block="quote">'+
+          escapeHtml(dailyQuote)+"</blockquote>";
+      }
+      if(type==="word"&&data.wordCard){
+        return '<div class="dl-word" data-daily-leaf-block="word"><strong>今日词语 · '+
+          escapeHtml(data.wordCard.word)+"</strong>"+
+          (data.wordCard.meaning?"<p>"+escapeHtml(data.wordCard.meaning)+"</p>":"")+
+          "</div>";
+      }
+      if(type==="recall"&&data.recall){
+        return '<section class="dl-recall" data-daily-leaf-block="recall">'+
+          "<div><b>当时</b><p>"+escapeHtml(data.recall.before)+"</p></div>"+
+          "<div><b>后来</b><p>"+escapeHtml(data.recall.after)+"</p></div>"+
+          "</section>";
+      }
+      if(type==="details"&&data.details){
+        return '<details class="dl-fold" data-daily-leaf-block="details">'+
+          "<summary>补充一点</summary><p>"+escapeHtml(data.details)+"</p></details>";
+      }
+      if(type==="closing"&&data.closing){
+        return '<p class="dl-closing" data-daily-leaf-block="closing">'+
+          escapeHtml(data.closing)+"</p>";
+      }
+      return "";
+    }
+    if(templateId==="roadbook"){
+      if(type==="stats"&&data.metrics.length){
+        return '<section class="rb-stats" data-roadbook-block="stats">'+
+          data.metrics.map(function(metric){
+            return '<div class="rb-stat"><b>'+escapeHtml(metric.value)+
+              "</b><span>"+escapeHtml(metric.unit)+"</span></div>";
+          }).join("")+"</section>";
+      }
+      if(
+        type==="intro"&&
+        data.opening&&
+        !data.timeEntries.some(function(entry){
+          return entry.text.indexOf(data.opening)>=0;
+        })
+      ){
+        return '<p class="rb-intro" data-roadbook-block="intro">'+
+          escapeHtml(data.opening)+"</p>";
+      }
+      if(type==="log"&&data.timeEntries.length){
+        return '<section class="rb-log" data-roadbook-block="log">'+
+          data.timeEntries.slice(0,10).map(function(entry){
+            var clauses=entry.text.split(/[，,]/).map(appCleanText).filter(Boolean);
+            var title=clauses[0]||entry.text;
+            var detail=clauses.slice(1).join("，");
+            return '<div class="rb-stop"><time>'+escapeHtml(entry.time)+
+              "</time><div><strong>"+escapeHtml(title)+"</strong>"+
+              (detail?"<span>"+escapeHtml(detail)+"</span>":"")+
+              "</div></div>";
+          }).join("")+"</section>";
+      }
+      if(type==="photos"&&appPhotoFrames(data).length){
+        return '<section class="rb-photos" data-roadbook-block="photos">'+
+          appPhotoFrames(data).slice(0,3).map(function(){
+            return '<div class="rb-photo app-photo"></div>';
+          }).join("")+"</section>";
+      }
+      if(type==="conditions"&&data.conditions.length){
+        return '<div class="rb-conditions" data-roadbook-block="conditions">'+
+          data.conditions.map(function(condition){
+            return "<span>"+escapeHtml(condition)+"</span>";
+          }).join("")+"</div>";
+      }
+      if(type==="gear"&&data.gear.length){
+        return '<section class="rb-gear" data-roadbook-block="gear">'+
+          data.gear.map(function(item){
+            return '<div class="rb-gear-item'+(item.done?" is-done":"")+
+              '"><span>'+escapeHtml(item.text)+"</span></div>";
+          }).join("")+"</section>";
+      }
+      if(type==="receipt"&&data.budget.length){
+        var total=data.budget.reduce(function(sum,item){
+          return sum+Number(item.value||0);
+        },0);
+        return '<section class="rb-receipt" data-roadbook-block="receipt">'+
+          data.budget.map(function(item){
+            return '<div class="rb-receipt-row"><span>'+
+              escapeHtml(item.label)+"</span><span>¥"+
+              escapeHtml(item.value)+"</span></div>";
+          }).join("")+
+          '<div class="rb-receipt-row"><span>合计</span><span>¥'+
+            escapeHtml(total)+"</span></div></section>";
+      }
+      if(type==="quote"&&data.quote){
+        return '<blockquote class="rb-quote" data-roadbook-block="quote">'+
+          escapeHtml(data.quote)+"</blockquote>";
+      }
+      if(type==="warning"&&data.warning){
+        return '<div class="rb-warning" data-roadbook-block="warning"><b>留意</b>'+
+          escapeHtml(data.warning)+"</div>";
+      }
+      if(
+        type==="closing"&&
+        data.closing&&
+        !data.timeEntries.some(function(entry){
+          return entry.text.indexOf(data.closing)>=0;
+        })
+      ){
+        return '<p class="rb-closing" data-roadbook-block="closing">'+
+          escapeHtml(data.closing)+"</p>";
+      }
+      return "";
+    }
+    if(type==="meta"&&data.meta.length){
+      return '<ul class="sdb-meta" data-sakura-daybook-block="meta">'+
+        appMetaItems(data)+"</ul>";
+    }
+    if(type==="prose"&&data.opening){
+      return '<div data-sakura-daybook-block="prose"><p>'+
+        escapeHtml(data.opening)+"</p></div>";
+    }
+    if(type==="scene"&&data.scenes[index]){
+      return '<section data-sakura-daybook-block="scene">'+
+        '<p class="sdb-scene-label">'+escapeHtml(data.scenes[index].label)+
+        "</p><p>"+escapeHtml(data.scenes[index].text)+"</p></section>";
+    }
+    if(type==="photos"&&appPhotoFrames(data).length){
+      return '<ul class="sdb-photos" data-sakura-daybook-block="photos">'+
+        appPhotoFrames(data).map(function(photo){
+          return '<li class="sdb-photo"><figure>'+
+            '<div class="sdb-photo-frame"></div>'+
+            (photo.caption?'<figcaption>'+escapeHtml(photo.caption)+
+              "</figcaption>":"")+"</figure></li>";
+        }).join("")+"</ul>";
+    }
+    if(type==="aside-brace"&&data.aside){
+      return '<div data-sakura-daybook-block="aside-brace">'+
+        '<span class="sdb-brace" aria-hidden="true">{</span>'+
+        '<p class="sdb-aside-text">'+escapeHtml(data.aside)+"</p></div>";
+    }
+    if(type==="route"&&data.route.length>=2){
+      return '<div data-sakura-daybook-block="route">'+
+        data.route.map(function(stop,index){
+          return (index?"<i>→</i>":"")+"<span>"+escapeHtml(stop)+"</span>";
+        }).join("")+"</div>";
+    }
+    if(type==="quote"&&data.quote){
+      return '<blockquote data-sakura-daybook-block="quote"><p class="sdb-quote-text">「'+
+        escapeHtml(data.quote)+"」</p></blockquote>";
+    }
+    if(type==="dialogue"&&data.dialogue.length){
+      return '<ul class="sdb-dialogue" data-sakura-daybook-block="dialogue">'+
+        data.dialogue.map(function(line){
+          return '<li class="sdb-line"><span class="sdb-who">'+
+            escapeHtml(line.who)+'</span><p class="sdb-say">「'+
+            escapeHtml(line.text)+"」</p></li>";
+        }).join("")+"</ul>";
+    }
+    if(type==="list"&&data.list.length){
+      return '<ul class="sdb-list" data-sakura-daybook-block="list">'+
+        data.list.map(function(item){
+          return '<li class="sdb-item">'+escapeHtml(item)+"</li>";
+        }).join("")+"</ul>";
+    }
+    if(type==="budget"&&data.budget.length){
+      var daybookTotal=data.budget.reduce(function(sum,item){
+        return sum+Number(item.value||0);
+      },0);
+      return '<div data-sakura-daybook-block="budget">'+
+        '<div class="sdb-budget-head"><p class="sdb-budget-title">今日花销</p>'+
+        '<span class="sdb-budget-total">￥'+escapeHtml(daybookTotal)+"</span></div>"+
+        '<ul class="sdb-budget-list">'+data.budget.map(function(item){
+          return "<li><span>"+escapeHtml(item.label)+"</span><span>"+
+            escapeHtml(item.value)+"</span></li>";
+        }).join("")+"</ul></div>";
+    }
+    if(type==="ticks"&&data.metrics.length){
+      return '<ul class="sdb-ticks" data-sakura-daybook-block="ticks">'+
+        data.metrics.map(function(metric){
+          return '<li class="sdb-tick"><b>'+escapeHtml(metric.value)+"</b> "+
+            escapeHtml(metric.unit)+"</li>";
+        }).join("")+"</ul>";
+    }
+    if(type==="details"&&data.details){
+      return '<details class="sdb-details" data-sakura-daybook-block="details">'+
+        "<summary>补充一点</summary><div class=\"sdb-details-body\"><p>"+
+        escapeHtml(data.details)+"</p></div></details>";
+    }
+    if(type==="points"&&data.points.length){
+      return '<div data-sakura-daybook-block="points">'+
+        '<span class="sdb-point-lead"><span class="sdb-point-num">'+
+        data.points.length+'</span><span class="sdb-point-unit">件小事</span></span>'+
+        '<ul class="sdb-points-list">'+data.points.map(function(point){
+          return "<li>"+escapeHtml(point)+"</li>";
+        }).join("")+"</ul></div>";
+    }
+    if(type==="closing"&&data.closing){
+      return '<div data-sakura-daybook-block="closing"><p class="sdb-closing-text">'+
+        escapeHtml(data.closing)+"</p></div>";
+    }
+    return "";
+  }
+
   function adaptAppPageTemplate(sourceHtml,templateId,options){
     var template=templateById(templateId);
     if(!template)return String(sourceHtml||"");
@@ -1436,6 +2108,35 @@
         ".sign,.theme-toggle,style,script"
       )
     ).forEach(function(node){node.remove()});
+    var blocks=Array.prototype.slice.call(
+      sourceRoot.querySelectorAll("h2,h3,p,blockquote")
+    ).filter(function(node){
+      if(node.closest("blockquote")&&node.tagName!=="BLOCKQUOTE")return false;
+      if(
+        node.tagName!=="BLOCKQUOTE"&&
+        node.querySelector("p,h2,h3,blockquote,li")
+      )return false;
+      return !!plainText(node.textContent);
+    }).map(function(node){return plainText(node.textContent)});
+    var listItems=Array.prototype.slice.call(
+      sourceRoot.querySelectorAll("li")
+    ).filter(function(node){
+      return !node.closest("nav,footer");
+    }).map(function(node){return plainText(node.textContent)})
+      .filter(Boolean);
+    if(!blocks.length){
+      var fallbackText=plainText(sourceRoot.textContent);
+      if(fallbackText)blocks=[fallbackText];
+    }
+    var analyzed=appAnalyzeTemplateContent({
+      title:sourceTitle,
+      lead:sourceLead,
+      meta:sourceMeta,
+      blocks:blocks,
+      listItems:listItems,
+      media:parsed.media,
+      options:options||{}
+    });
     var templateDoc=new DOMParser().parseFromString(
       template.html,
       "text/html"
@@ -1444,22 +2145,32 @@
     var cover=page&&page.querySelector("header.cover");
     var bodyHost=page&&page.querySelector("[data-app-body]");
     if(!page||!cover||!bodyHost)return String(sourceHtml||"");
-    cover.innerHTML=[
-      '<p class="date">'+escapeHtml(
-        String(options&&options.date||sourceMeta||sourceTitle)
-      )+"</p>",
-      "<h1>"+escapeHtml(sourceTitle)+"</h1>",
-      sourceLead
-        ?'<p class="sub lead">'+escapeHtml(sourceLead)+"</p>"
-        :"",
-      sourceMeta
-        ?'<div class="meta"><span>'+escapeHtml(sourceMeta)+"</span></div>"
-        :""
-    ].join("");
-    bodyHost.innerHTML="";
-    Array.prototype.slice.call(sourceRoot.childNodes).forEach(function(node){
-      bodyHost.appendChild(templateDoc.importNode(node,true));
-    });
+    var blockAttribute=templateId==="daily-leaf"
+      ?"data-daily-leaf-block"
+      :(templateId==="roadbook"
+        ?"data-roadbook-block"
+        :"data-sakura-daybook-block");
+    var templateBlocks=Array.prototype.slice.call(bodyHost.children)
+      .map(function(node,blockIndex){
+        return {
+          type:String(node.getAttribute(blockAttribute)||""),
+          node:node.cloneNode(true),
+          index:blockIndex
+        };
+      });
+    cover.outerHTML=appTemplateCover(templateId,analyzed);
+    var blockCounts={};
+    bodyHost.innerHTML=templateBlocks.map(function(block){
+      var ordinal=Number(blockCounts[block.type]||0);
+      blockCounts[block.type]=ordinal+1;
+      return appTemplateBlock(
+        templateId,
+        block.type,
+        block.type==="scene"?ordinal:block.index,
+        block.node,
+        analyzed
+      );
+    }).join("");
     return fillTemplateMediaSlots(page.outerHTML,parsed.media);
   }
 
@@ -1985,6 +2696,7 @@
     iconForModule:iconForModule,
     insertModule:insertModule,
     adaptPageTemplate:adaptPageTemplate,
+    analyzeAppTemplate:appAnalyzeTemplateContent,
     starter:starter
   };
 })();

@@ -357,6 +357,95 @@ test("recommends a template from the current post shape", () => {
   );
 });
 
+test("extracts grounded Roadbook, Daily Leaf and Daybook content from prose", () => {
+  const analysis = JSON.parse(
+    JSON.stringify(
+      canvas.analyzeAppTemplate({
+        title: "周末骑行",
+        lead: "",
+        blocks: [
+          "周末骑摩托去潮白河，来回十六公里，风很大，中途在水边停了十二分钟。08:30 出发，下午到达潮白河。",
+          "沿途头盔和手套都带了，停车花了5元，喝咖啡18元。朋友说：「慢一点，风会小。」",
+        ],
+        listItems: [],
+        media: [{ kind: "image", alt: "河面" }],
+        options: { weather: "晴", mood: "Calm", place: "潮白河" },
+      }),
+    ),
+  );
+
+  assert.equal(analysis.lead, "周末骑摩托去潮白河，来回十六公里，风很大，中途在水边停了十二分钟。");
+  assert.deepEqual(
+    analysis.metrics.map((metric) => [metric.value, metric.unit]),
+    [["16", "km"], ["12", "min"]],
+  );
+  assert.deepEqual(analysis.route, ["潮白河"]);
+  assert.deepEqual(analysis.conditions, ["风很大"]);
+  assert.deepEqual(
+    analysis.gear.map((item) => [item.text, item.done]),
+    [["头盔", true], ["手套", true]],
+  );
+  assert.deepEqual(
+    analysis.budget.map((item) => [item.label, item.value]),
+    [["停车", 5], ["喝咖啡", 18]],
+  );
+  assert.deepEqual(analysis.dialogue, [
+    { who: "朋友", text: "慢一点，风会小。" },
+  ]);
+  assert.equal(analysis.moments.length, 0);
+  assert.equal(analysis.opening, "08:30 出发，下午到达潮白河。");
+  assert.equal(analysis.closing, "");
+  assert.equal(analysis.quote, "");
+  assert.deepEqual(analysis.points, ["沿途头盔和手套都带了"]);
+  assert.deepEqual(
+    analysis.timeEntries.map((entry) => entry.time),
+    ["08:30", "片段 2"],
+  );
+});
+
+test("keeps middle-only moments and scenes distinct from opening and closing", () => {
+  const analysis = JSON.parse(
+    JSON.stringify(
+      canvas.analyzeAppTemplate({
+        title: "河堤慢慢走",
+        lead: "",
+        blocks: [
+          "下班后去了河边。风从桥洞穿过来，水面很亮。",
+          "在旧码头停了一会儿。",
+          "天色暗下来以后，路灯一盏盏亮了。",
+        ],
+        listItems: ["带了一瓶热茶"],
+      }),
+    ),
+  );
+
+  assert.equal(analysis.opening, "风从桥洞穿过来，水面很亮。");
+  assert.equal(analysis.closing, "天色暗下来以后，路灯一盏盏亮了。");
+  assert.deepEqual(
+    analysis.moments.map((item) => item.text),
+    ["在旧码头停了一会儿。", "带了一瓶热茶"],
+  );
+  assert.deepEqual(
+    analysis.scenes.map((item) => item.text),
+    ["在旧码头停了一会儿。"],
+  );
+  assert.equal(
+    analysis.moments.some(
+      (item) =>
+        item.text === analysis.opening || item.text === analysis.closing,
+    ),
+    false,
+  );
+});
+
+test("adapts app templates from analysis instead of retaining demo prose", () => {
+  assert.match(source, /function adaptAppPageTemplate\(/);
+  assert.match(source, /appAnalyzeTemplateContent\(/);
+  assert.match(source, /appTemplateBlock\(/);
+  assert.match(source, /dl-photo-frame\|sdb-photo-frame\|rb-photo\|app-photo/);
+  assert.match(source, /analyzeAppTemplate:appAnalyzeTemplateContent/);
+});
+
 test("moves existing post photos into the page template media slots", () => {
   const current =
     "<h1>青岚湖深冬骑行</h1>" +
