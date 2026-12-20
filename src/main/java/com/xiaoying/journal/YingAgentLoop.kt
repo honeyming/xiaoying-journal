@@ -1175,6 +1175,12 @@ class YingAgentLoop(
             previous section, not the first block of the new section. When a
             boundary is uncertain, omit that heading; two or three clear
             sections are better than four shifted ones.
+            When a dense plain paragraph itself contains two or more real phases,
+            use split_paragraph with verbatim text segments and optional natural
+            headings instead of forcing a heading into the middle of text.
+            Contents items are bound to actual H2/H3 block ids after the plan is
+            applied; do not invent target ids, and omit the contents block when
+            fewer than two real sections would remain.
             designJury is the optional second-stage structured review from
             Layout Director, Visual Critic and Integrity Guard. Use it only
             for an explicit deep redesign or design-review request, and never
@@ -1242,6 +1248,13 @@ class YingAgentLoop(
               editorSnapshot. Derive it from nearby body text without rewriting or
               replacing the body. Use level 2 for main sections and level 3 only
               for genuine subsections. Do not add a duplicate heading.
+            - split_paragraph {blockId,segments=[{text,heading?,headingLevel?}]}
+              Split one plain paragraph at real phase boundaries without adding,
+              removing or rewriting words: concatenating segments[].text in order
+              must reproduce the original paragraph. Optionally place a grounded
+              H2/H3 before a later segment with heading and headingLevel=2|3.
+              Use only for dense plain-text paragraphs; do not split inline-rich
+              paragraphs. For short posts or paragraphs without real phases, skip.
             - insert_draft {text}
             - replace_text {blockId,text,find?,from?,to?,allowFactChanges?}
               Prefer find for a local edit: find must be the exact literal

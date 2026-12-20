@@ -780,6 +780,12 @@ function operationLabel(operation, snapshot) {
   if (operation.op === "move_block") {
     return "Layout · Reorder block";
   }
+  if (operation.op === "split_paragraph") {
+    const headings = operation.segments.filter((segment) => segment.heading);
+    return headings.length
+      ? `Split · paragraph + ${headings.length} heading${headings.length === 1 ? "" : "s"}`
+      : "Split · paragraph";
+  }
   if (operation.op === "insert_title") {
     return "Insert · title";
   }
@@ -835,6 +841,7 @@ function operationGroupKey(op) {
       "insert_table",
       "insert_title",
       "insert_heading",
+      "split_paragraph",
       "insert_draft",
       "replace_text",
     ].includes(op)
@@ -896,7 +903,9 @@ function semanticComponentHtml(block, operation) {
   }
   if (operation.component === "contents") {
     const items = operation.items
-      .map((item) => `<li><p>${escapeHtml(item)}</p></li>`)
+      .map((item) =>
+        `<li data-component-role="contents-item"><p>${escapeHtml(item)}</p></li>`
+      )
       .join("");
     return `<ul${blockIdAttribute} data-component-role="contents"${polishIdAttribute}>${items}</ul>`;
   }
@@ -1053,6 +1062,117 @@ function localizedTextPatchError(operations) {
     }
   }
   return "";
+}
+
+function compactContentsText(value) {
+  return String(value || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase();
+}
+
+function bindContentsTargets(html) {
+  const blocks = topLevelBlocks(html);
+  const headings = blocks
+    .filter((block) => {
+      const type = blockType(block.tag, block.attributes);
+      const level = block.tag === "H2" ? 2 : block.tag === "H3" ? 3 : 0;
+      return type === "heading" && level >= 2 && blockId(block.attributes);
+    })
+    .map((block) => ({
+      id: blockId(block.attributes),
+      text: plainText(block.innerHtml),
+      start: block.start,
+    }));
+  const contentsBlocks = blocks
+    .filter(
+      (block) =>
+        block.tag === "UL" &&
+        attributeValue(block.attributes, "data-component-role") ===
+          "contents",
+    )
+    .reverse();
+  let result = html;
+  for (const block of contentsBlocks) {
+    const candidates = headings.filter(
+      (heading) => heading.start > block.start,
+    );
+    const candidateIds = new Set(
+      candidates.map((heading) => heading.id),
+    );
+    const candidatesByText = new Map();
+    for (const heading of candidates) {
+      const key = compactContentsText(heading.text);
+      if (!key) continue;
+      const matches = candidatesByText.get(key) || [];
+      matches.push(heading.id);
+      candidatesByText.set(key, matches);
+    }
+    const rawItems = [];
+    const itemPattern = /<li\b([^>]*)>([\s\S]*?)<\/li>/gi;
+    let match;
+    while ((match = itemPattern.exec(block.innerHtml))) {
+      rawItems.push({
+        open: `<li${match[1]}>`,
+        innerHtml: match[2],
+        text: plainText(match[2]),
+        target: attributeValue(match[1], "data-toc-target"),
+        stale: false,
+      });
+    }
+    const used = new Set();
+    for (const item of rawItems) {
+      if (item.target && candidateIds.has(item.target)) {
+        used.add(item.target);
+      } else {
+        if (item.target) item.stale = true;
+        item.target = "";
+      }
+    }
+    for (const item of rawItems) {
+      if (item.target) continue;
+      const matches =
+        candidatesByText.get(compactContentsText(item.text)) || [];
+      if (matches.length === 1 && !used.has(matches[0])) {
+        item.target = matches[0];
+        used.add(item.target);
+      }
+    }
+    const pending = rawItems.filter(
+      (item) => !item.target && !item.stale && item.text,
+    );
+    const remaining = candidates.filter((heading) => !used.has(heading.id));
+    if (pending.length && pending.length === remaining.length) {
+      pending.forEach((item, index) => {
+        item.target = remaining[index].id;
+        used.add(item.target);
+      });
+    }
+    const bound = rawItems.filter(
+      (item) => item.target && !item.stale && item.text,
+    );
+    if (!bound.length) {
+      result =
+        result.slice(0, block.start) +
+        result.slice(block.end);
+      continue;
+    }
+    const nextOpen = `<ul${block.attributes}>`;
+    const body = bound.map((item) => {
+      let open = setAttribute(
+        item.open,
+        "data-component-role",
+        "contents-item",
+      );
+      open = setAttribute(open, "data-toc-target", item.target);
+      return `${open}${item.innerHtml}</li>`;
+    }).join("");
+    result =
+      result.slice(0, block.start) +
+      `${nextOpen}${body}</ul>` +
+      result.slice(block.end);
+  }
+  return result;
 }
 
 export function planCommand(
@@ -1302,6 +1422,59 @@ export function planCommand(
         operationIndex,
         action: "insert",
         level: Number(operation.level) === 3 ? 3 : 2,
+      });
+      continue;
+    }
+    if (operation.op === "split_paragraph") {
+      const block = findBlock(nextHtml, operation.blockId);
+      if (!block || block.tag !== "P") {
+        return failure(
+          `Paragraph ${operation.blockId} is not part of this post.`,
+        );
+      }
+      const withoutBreaks = block.innerHtml.replace(/<br\s*\/?>/gi, "");
+      if (/<[^>]+>/.test(withoutBreaks)) {
+        return failure(
+          "split_paragraph supports plain paragraphs only; " +
+            "keep inline marks in one segment or edit them separately.",
+        );
+      }
+      const originalOpening = nextHtml.slice(block.start, block.openEnd);
+      const parts = [];
+      operation.segments.forEach((segment, index) => {
+        if (segment.heading) {
+          const tag = Number(segment.headingLevel) === 3 ? "h3" : "h2";
+          const headingId = createBlockId();
+          parts.push(
+            `<${tag} data-block-id="${headingId}">` +
+              `${escapeHtml(segment.heading)}</${tag}>`,
+          );
+          changedSections.push({
+            kind: "heading",
+            id: operation.blockId,
+            blockId: headingId,
+            operationIndex,
+            action: "insert",
+            level: Number(segment.headingLevel) === 3 ? 3 : 2,
+          });
+        }
+        const inner = escapeHtml(segment.text).replace(/\n/g, "<br>");
+        if (index === 0) {
+          parts.push(`${originalOpening}${inner}</p>`);
+        } else {
+          parts.push(
+            `<p data-block-id="${createBlockId()}">${inner}</p>`,
+          );
+        }
+      });
+      nextHtml =
+        nextHtml.slice(0, block.start) +
+        parts.join("") +
+        nextHtml.slice(block.end);
+      changedText = true;
+      changedSections.push({
+        kind: "text",
+        id: operation.blockId,
       });
       continue;
     }
@@ -1664,6 +1837,21 @@ export function planCommand(
     return failure("This plan would change text outside an explicit rewrite.");
   }
   nextHtml = ensureBlockIdsInHtml(nextHtml);
+  const touchesOutline = normalized.plan.operations.some((operation) =>
+    operation.op === "split_paragraph" ||
+    operation.op === "insert_heading" ||
+    (
+      operation.op === "insert_component" &&
+      operation.component === "contents"
+    ) ||
+    (
+      operation.op === "replace_with_component" &&
+      operation.component === "contents"
+    )
+  );
+  if (touchesOutline) {
+    nextHtml = bindContentsTargets(nextHtml);
+  }
   const hasRewriteOperation = normalized.plan.operations.some(
     (operation) =>
       operation.op === "replace_text" ||
@@ -1672,6 +1860,7 @@ export function planCommand(
       operation.op === "expand_mind_map" ||
       operation.op === "insert_title" ||
       operation.op === "insert_heading" ||
+      operation.op === "split_paragraph" ||
       operation.op === "insert_draft" ||
       (["insert_component", "replace_with_component"].includes(
         operation.op,

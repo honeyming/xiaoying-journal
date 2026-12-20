@@ -75,6 +75,7 @@ class JournalAiDirectorClient(
                 - apply_safe_polish {scope=selection|block|type|document,blockId,blockType,css}
                 - insert_table {afterBlockId,rows,columns}
                 - insert_title {text}
+                - split_paragraph {blockId,segments=[{text,heading?,headingLevel?}]}
                 - insert_draft {text}
                 - replace_text {blockId,text,from?,to?,allowFactChanges?}
                 - suggest_title {text}
@@ -99,6 +100,9 @@ class JournalAiDirectorClient(
                 - Title, summary and draft requests must use suggest_* and
                   never mutate the post. Insert title or draft only after a
                   separate explicit user action.
+                - split_paragraph may only redistribute the exact words of one
+                  plain paragraph into 2-8 segments; optional headings must be
+                  grounded and use level 2 or 3. Do not split formatted text.
                 - Typed summary candidates are source-grounded: three_line has
                   exactly three lines, key_points has 3-5 items,
                   original_sentence must quote a cited block verbatim, and every

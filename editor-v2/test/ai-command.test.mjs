@@ -769,6 +769,98 @@ test("rejects ungrounded or malformed typed summary candidates", () => {
   );
 });
 
+test("normalizes a lossless paragraph split with grounded headings", () => {
+  const splitSnapshot = {
+    ...snapshot,
+    blocks: [
+      {
+        id: "blk-long",
+        type: "paragraph",
+        text: "We left at eight. The wind grew strong by the river. We rode home slowly.",
+      },
+    ],
+  };
+  const result = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "split_paragraph",
+          blockId: "blk-long",
+          segments: [
+            { text: "We left at eight." },
+            {
+              heading: "The river",
+              headingLevel: 2,
+              text: "The wind grew strong by the river.",
+            },
+            {
+              heading: "Home",
+              headingLevel: 3,
+              text: "We rode home slowly.",
+            },
+          ],
+        },
+      ],
+    },
+    splitSnapshot,
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.plan.operations[0].segments.length, 3);
+  assert.equal(result.plan.operations[0].segments[1].heading, "The river");
+  assert.equal(result.plan.operations[0].segments[2].headingLevel, 3);
+});
+
+test("rejects a paragraph split that rewrites or loses source words", () => {
+  const splitSnapshot = {
+    ...snapshot,
+    blocks: [
+      {
+        id: "blk-long",
+        type: "paragraph",
+        text: "We left at eight and rode home.",
+      },
+    ],
+  };
+  const changed = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "split_paragraph",
+          blockId: "blk-long",
+          segments: [
+            { text: "We left at nine." },
+            { text: "We rode home." },
+          ],
+        },
+      ],
+    },
+    splitSnapshot,
+  );
+  assert.equal(changed.ok, false);
+  assert.match(changed.error, /without adding or removing words/i);
+
+  const lost = normalizeCommandPlan(
+    {
+      version: 1,
+      operations: [
+        {
+          op: "split_paragraph",
+          blockId: "blk-long",
+          segments: [
+            { text: "We left at eight." },
+            { text: "We went home." },
+          ],
+        },
+      ],
+    },
+    splitSnapshot,
+  );
+  assert.equal(lost.ok, false);
+});
+
 test("normalizes title and draft insertion only as explicit operations", () => {
   const result = normalizeCommandPlan(
     {

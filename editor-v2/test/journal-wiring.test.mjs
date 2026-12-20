@@ -2717,6 +2717,33 @@ test("offers five grounded summary variants with edit rewrite and discard", () =
   assert.match(yingAgentLoopSource, /original_sentence must quote a cited source block verbatim/);
 });
 
+test("keeps outline binding lossless and skips forced structure on short posts", () => {
+  assert.match(html, /使用 split_paragraph：segments\[\]\.text/);
+  assert.match(html, /不能增删改词/);
+  assert.match(html, /minimal 且没有现成小标题时不新增结构/);
+  assert.match(html, /目录项会自动绑定实际 H2\/H3 块/);
+  assert.match(html, /Short post—outline skipped/);
+  assert.match(html, /guidance\.allowContents!==true/);
+  assert.match(html, /await ensureJournalEditorLibraries\(\)/);
+  assert.match(html, /function yingEditorCommand\(action,selection,guidance\)/);
+  assert.match(
+    yingAgentLoopSource,
+    /split_paragraph \{blockId,segments=\[\{text,heading\?,headingLevel\?\}\]\}/,
+  );
+  assert.match(
+    yingAgentLoopSource,
+    /concatenating segments\[\]\.text in order\s+must reproduce the original paragraph/,
+  );
+  assert.match(
+    yingAgentLoopSource,
+    /Contents items are bound to actual H2\/H3 block ids/,
+  );
+  assert.match(editorSource, /const ContentsLinkGuard = new Plugin/);
+  assert.match(editorSource, /contentsTarget/);
+  assert.match(editorSource, /data-toc-target/);
+  assert.match(editorSource, /addProseMirrorPlugins\(\)/);
+});
+
 test("keeps editor block IDs stable across AI snapshots", () => {
   assert.match(editorSource, /function htmlWithStableBlockIds\(\)/);
   assert.match(editorSource, /blockIdNormalization/);

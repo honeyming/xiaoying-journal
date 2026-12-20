@@ -11,6 +11,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { marked } from "marked";
 import TurndownService from "turndown";
 import { DOMSerializer } from "@tiptap/pm/model";
+import { Plugin } from "@tiptap/pm/state";
 import { closeHistory } from "prosemirror-history";
 import {
   localEditorCommandPlan,
@@ -2454,6 +2455,7 @@ export function sanitizeHtml(html) {
         lower === "data-polish-id" ||
         lower === "data-block-id" ||
         lower === "data-component-role" ||
+        lower === "data-toc-target" ||
         lower === "data-fused-inline-style" ||
         lower === "data-fused-role";
       const isPageAttribute =
@@ -2719,9 +2721,175 @@ function blockIdAttributesForTypes(types) {
               }
             : {},
       },
+      contentsTarget: {
+        default: null,
+        parseHTML: (element) =>
+          element.getAttribute("data-toc-target"),
+        renderHTML: (attributes) =>
+          attributes.contentsTarget
+            ? { "data-toc-target": attributes.contentsTarget }
+            : {},
+      },
     },
   };
 }
+
+function normalizedContentsLabel(value) {
+  return String(value || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase();
+}
+
+const ContentsLinkGuard = new Plugin({
+  appendTransaction(transactions, _oldState, newState) {
+    if (!transactions.some((transaction) => transaction.docChanged)) {
+      return null;
+    }
+    const headingsInOrder = [];
+    newState.doc.descendants((node, position) => {
+      if (
+        node.type.name !== "heading" ||
+        Number(node.attrs.level || 1) < 2
+      ) {
+        return;
+      }
+      const id = String(node.attrs.blockId || "").trim();
+      if (!id) return;
+      const text = String(node.textContent || "")
+        .replace(/\s+/g, " ")
+        .trim();
+      headingsInOrder.push({ id, text, pos: position });
+    });
+    const actions = [];
+    newState.doc.descendants((node, position) => {
+      if (
+        node.type.name !== "bulletList" ||
+        node.attrs.componentRole !== "contents"
+      ) {
+        return;
+      }
+      const records = [];
+      node.forEach((item, offset) => {
+        if (item.type.name !== "listItem") return;
+        records.push({
+          item,
+          pos: position + 1 + offset,
+          target: String(item.attrs.contentsTarget || "").trim(),
+          text: String(item.textContent || "")
+            .replace(/\s+/g, " ")
+            .trim(),
+          remove: false,
+          bind: false,
+        });
+      });
+      if (!records.length) {
+        actions.push({
+          type: "remove",
+          from: position,
+          to: position + node.nodeSize,
+        });
+        return;
+      }
+      const candidates = headingsInOrder.filter(
+        (heading) => heading.pos > position,
+      );
+      const candidateIds = new Set(
+        candidates.map((heading) => heading.id),
+      );
+      const candidatesByText = new Map();
+      for (const heading of candidates) {
+        const key = normalizedContentsLabel(heading.text);
+        if (!key) continue;
+        const matches = candidatesByText.get(key) || [];
+        matches.push(heading.id);
+        candidatesByText.set(key, matches);
+      }
+      const used = new Set();
+      records.forEach((record) => {
+        if (!record.text) {
+          record.target = "";
+          record.remove = true;
+          return;
+        }
+        if (record.target && !candidateIds.has(record.target)) {
+          record.target = "";
+          record.remove = true;
+          return;
+        }
+        if (record.target) used.add(record.target);
+      });
+      records.forEach((record) => {
+        if (record.remove || record.target || !record.text) return;
+        const matches =
+          candidatesByText.get(normalizedContentsLabel(record.text)) || [];
+        if (matches.length === 1 && !used.has(matches[0])) {
+          record.target = matches[0];
+          record.bind = true;
+          used.add(record.target);
+        }
+      });
+      const pending = records.filter(
+        (record) => !record.remove && !record.target && record.text,
+      );
+      const remaining = candidates.filter(
+        (heading) => !used.has(heading.id),
+      );
+      if (pending.length && pending.length === remaining.length) {
+        pending.forEach((record, index) => {
+          record.target = remaining[index].id;
+          record.bind = true;
+          used.add(record.target);
+        });
+      }
+      records.forEach((record) => {
+        if (!record.remove && !record.target) record.remove = true;
+      });
+      const kept = records.filter((record) => !record.remove);
+      if (!kept.length) {
+        actions.push({
+          type: "remove",
+          from: position,
+          to: position + node.nodeSize,
+        });
+        return;
+      }
+      records.forEach((record) => {
+        if (record.remove) {
+          actions.push({
+            type: "remove",
+            from: record.pos,
+            to: record.pos + record.item.nodeSize,
+          });
+        } else if (record.bind) {
+          actions.push({
+            type: "bind",
+            pos: record.pos,
+            item: record.item,
+            target: record.target,
+          });
+        }
+      });
+    });
+    if (!actions.length) return null;
+    actions.sort(
+      (left, right) =>
+        (right.from ?? right.pos) - (left.from ?? left.pos),
+    );
+    const transaction = newState.tr;
+    for (const action of actions) {
+      if (action.type === "remove") {
+        transaction.delete(action.from, action.to);
+      } else {
+        transaction.setNodeMarkup(action.pos, undefined, {
+          ...action.item.attrs,
+          contentsTarget: action.target,
+        });
+      }
+    }
+    return transaction.docChanged ? transaction : null;
+  },
+});
 
 const BlockIdAttributes = Extension.create({
   name: "blockIdAttributes",
@@ -2747,6 +2915,9 @@ const BlockIdAttributes = Extension.create({
         "journalAccessory",
       ]),
     ];
+  },
+  addProseMirrorPlugins() {
+    return [ContentsLinkGuard];
   },
 });
 

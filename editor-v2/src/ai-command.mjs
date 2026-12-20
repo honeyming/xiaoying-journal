@@ -160,6 +160,7 @@ const ALLOWED_KEYS = {
     "kind",
   ]),
   move_block: new Set(["op", "blockId", "afterBlockId"]),
+  split_paragraph: new Set(["op", "blockId", "segments"]),
   insert_title: new Set(["op", "text"]),
   insert_heading: new Set([
     "op",
@@ -914,6 +915,74 @@ function normalizeOperation(operation, snapshot, blocks) {
         op,
         blockId: target.id,
         afterBlockId: anchor.id,
+      },
+    };
+  }
+
+  if (op === "split_paragraph") {
+    const target = requireBlock(blocks, operation.blockId);
+    if (!target.ok) return failure(target.error);
+    if (target.block.type !== "paragraph") {
+      return failure("split_paragraph requires a paragraph block.");
+    }
+    const rawSegments = Array.isArray(operation.segments)
+      ? operation.segments
+      : [];
+    if (rawSegments.length < 2 || rawSegments.length > 8) {
+      return failure(
+        "split_paragraph requires between 2 and 8 segments.",
+      );
+    }
+    const segments = [];
+    for (const raw of rawSegments) {
+      if (
+        !raw ||
+        typeof raw !== "object" ||
+        Array.isArray(raw)
+      ) {
+        return failure("Each split paragraph segment must be an object.");
+      }
+      const keyError = validateAllowedKeys(
+        raw,
+        new Set(["text", "heading", "headingLevel"]),
+      );
+      if (keyError) return failure(keyError);
+      const text = cleanPatchText(raw.text, 8_000).trim();
+      if (!text) {
+        return failure("Split paragraph segments cannot be empty.");
+      }
+      const heading = cleanText(raw.heading, 160);
+      let headingLevel = 2;
+      if (heading) {
+        headingLevel = raw.headingLevel === undefined
+          ? 2
+          : Number(raw.headingLevel);
+        if (headingLevel !== 2 && headingLevel !== 3) {
+          return failure("Split heading level must be 2 or 3.");
+        }
+      }
+      segments.push({
+        text,
+        ...(heading ? { heading, headingLevel } : {}),
+      });
+    }
+    const compact = (value) =>
+      String(value ?? "").replace(/\s+/g, "");
+    if (
+      compact(segments.map((segment) => segment.text).join("")) !==
+      compact(target.block.text)
+    ) {
+      return failure(
+        "split_paragraph segments must preserve the paragraph text " +
+          "without adding or removing words.",
+      );
+    }
+    return {
+      ok: true,
+      value: {
+        op,
+        blockId: target.id,
+        segments,
       },
     };
   }

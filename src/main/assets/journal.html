@@ -17562,7 +17562,7 @@
         escapeHtml(action[0])+'">'+escapeHtml(action[1])+'</button>';
     }).join("");
   }
-  function yingEditorCommand(action,selection){
+  function yingEditorCommand(action,selection,guidance){
     if(action==="polish"){
       return "润色选中的文字。保留意思、事实和个人语气，允许少量俏皮、画面感和自然的余韵，不要堆辞藻。必须产生实际字句变化，不要用“在这个快节奏的时代/不禁让人/值得一提”等套话，多写有根据的动作、感官和具体细节。";
     }
@@ -17593,11 +17593,13 @@
         "如果材料确实不足以形成某项，可省略该项，不要凑数或编造。只返回可审阅建议，不修改正文。";
     }
     if(action==="outline"){
-      return "为这篇帖子补一个紧凑目录和必要的小标题。只从现有正文提炼："+
-        "先用 insert_component 添加 component=contents，afterBlockId 指向标题（如没有标题则指向正文首块），items 为 3–8 条简短目录项；"+
-        "再为确实需要分段的章节用 insert_heading 添加 level=2 或 3 的小标题，afterBlockId 必须是该章节前一段已有块的 id。"+
-        "标题要短、自然、有内容指向，不编造新事实，不替换或重复已有标题/目录，不改写正文，不触碰图片、视频、附件或页面模板。"+
-        "如果文章很短或已有清楚的小标题，就只补缺失的部分，避免为了齐全而硬拆段落。返回一个可审阅的编辑计划。";
+      return "为这篇帖子补一个紧凑、自然的目录和必要的小标题，不改写正文，不触碰图片、视频、附件或页面模板。"+
+        "先读 editorSnapshot.finishGuidance 与现有 H2/H3 块：minimal 且没有现成小标题时不新增结构；gentle 时不要硬加目录，只有已有至少两个小标题才整理目录；只有 full 才补缺失的目录或标题。"+
+        "如果确实需要从一个很长且没有内联格式的普通段落里识别出发、到达、吃饭、散步、回家、反思等阶段，使用 split_paragraph：segments[].text 必须按原顺序逐字拼接回原段，不能增删改词；可在后续段的 heading 填自然短标题，headingLevel 用 2 或 3。"+
+        "如果章节已经有段落边界，直接用 insert_heading 在章节首段之前插入 H2/H3，afterBlockId 指向上一节最后的已有块；标题要短、自然、有内容指向，不使用机械的“一、二、三”，不重复已有标题。"+
+        "需要目录时用 insert_component 添加 component=contents，afterBlockId 指向标题（没有标题则指向正文首块），items 填 2–8 个最终章节名。"+
+        "目录项会自动绑定实际 H2/H3 块；正文删改或标题删除后空目录项会被清理。若文章很短、只有一段或没有足够真实章节，就跳过目录和小标题。"+
+        "返回一个可审阅的编辑计划。";
     }
     if(action==="finish-post"){
       return "Finish post。作为 Ying Editorial Director 与 Layout Director，为当前帖子返回一个可审阅的完整计划。"+
@@ -17611,6 +17613,7 @@
         "allowSummary=true 时才在标题后插入 insert_component summary（1–2 句，只基于正文，不重复原句）；否则跳过。"+
         "allowContents=true 时才加 insert_component contents，items 取 2–8 个真实章节名；"+
         "allowNewHeadings=true 时再用 insert_heading level=2 在自然分段前的已有块后补 2–3 个短小标题；"+
+        "只有在长段确实拥挤且没有内联格式时，才可用 split_paragraph 按原文拆分并填入自然小标题；"+
         "如果已有不少于两个小标题，就只从现有小标题提炼目录，不再重复加标题。"+
         "添加目录时必须有至少两个小标题；gentle/minimal 时不要硬加目录或小标题，preserve-existing 时保留现状。"+
         "不要添加 summary/contents/heading 之外的组件，也不要使用 replace_text。"+
@@ -17780,9 +17783,27 @@
       renderYingEditorTagSuggestions();
       return;
     }
+    var guidance=null;
+    if(action==="outline"){
+      var snapshot=yingContextRequest.editorSnapshot;
+      if(!snapshot&&editorV2State.api){
+        snapshot=editorV2AiSnapshot();
+        yingContextRequest.editorSnapshot=snapshot;
+      }
+      guidance=snapshot&&snapshot.finishGuidance||null;
+      if(
+        guidance&&
+        guidance.allowContents!==true&&
+        Number(guidance.bodyHeadings||0)<2
+      ){
+        showToast("Short post—outline skipped");
+        return;
+      }
+    }
     var command=yingEditorCommand(
       action,
-      String(yingContextRequest.selection||"")
+      String(yingContextRequest.selection||""),
+      guidance
     );
     if(!command)return;
     $("yingPrompt").value=command;
@@ -17795,6 +17816,9 @@
     });
     if(!entry)return;
     (async function(){
+      try{
+        await ensureJournalEditorLibraries();
+      }catch(error){}
       var html=window.XiaoyingEditorV2.expandSnippetHtml(
         String(entry.body_html||"").trim()
       );

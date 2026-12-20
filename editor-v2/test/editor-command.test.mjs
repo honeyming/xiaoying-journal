@@ -1214,7 +1214,11 @@ test("inserts a grounded summary, contents list and subheading without touching 
 
   assert.equal(result.ok, true);
   assert.match(result.nextHtml, /data-component-role="summary">A quiet morning ride\.<\/p>/);
-  assert.match(result.nextHtml, /<ul data-block-id="blk-[^"]+" data-component-role="contents"><li><p>Morning<\/p><\/li><li><p>Afternoon<\/p><\/li><\/ul>/);
+  assert.match(
+    result.nextHtml,
+    /<ul data-block-id="blk-[^"]+" data-component-role="contents"><li data-component-role="contents-item" data-toc-target="blk-[^"]+"><p>Morning<\/p><\/li><\/ul>/,
+  );
+  assert.doesNotMatch(result.nextHtml, /<p>Afternoon<\/p>/);
   assert.match(result.nextHtml, /<h2 data-block-id="blk-[^"]+">Morning<\/h2>/);
   assert.match(result.nextHtml, /<p data-block-id="blk-body">Body text<\/p>/);
   assert.ok(
@@ -1251,6 +1255,113 @@ test("inserts a grounded summary, contents list and subheading without touching 
     true,
   );
   assert.equal(result.changedText, true);
+});
+
+test("splits one long paragraph into phases with headings and bound contents", () => {
+  const html =
+    '<h1 data-block-id="blk-title">River Ride</h1>' +
+    '<p data-block-id="blk-long">' +
+    "We left at eight. The wind grew strong by the river. We rode home slowly." +
+    "</p>";
+  const state = {
+    html,
+    themeId: "plain",
+    themeCss: "",
+    polishRules: {},
+  };
+  const result = planCommand(
+    buildAiSnapshot(html),
+    {
+      version: 1,
+      scope: "document",
+      operations: [
+        {
+          op: "insert_component",
+          afterBlockId: "blk-title",
+          component: "contents",
+          items: ["The river", "Home"],
+        },
+        {
+          op: "split_paragraph",
+          blockId: "blk-long",
+          segments: [
+            { text: "We left at eight. " },
+            {
+              heading: "The river",
+              headingLevel: 2,
+              text: "The wind grew strong by the river. ",
+            },
+            {
+              heading: "Home",
+              headingLevel: 3,
+              text: "We rode home slowly.",
+            },
+          ],
+        },
+      ],
+    },
+    state,
+  );
+
+  assert.equal(result.ok, true);
+  assert.match(
+    result.nextHtml,
+    /<p data-block-id="blk-long">We left at eight\.<\/p>/,
+  );
+  const headings = [
+    ...result.nextHtml.matchAll(
+      /<h([23]) data-block-id="(blk-[^"]+)">([^<]+)<\/h\1>/g,
+    ),
+  ].map((match) => ({
+    level: Number(match[1]),
+    id: match[2],
+    text: match[3],
+  }));
+  assert.deepEqual(
+    headings.map((heading) => [heading.level, heading.text]),
+    [[2, "The river"], [3, "Home"]],
+  );
+  const targets = [
+    ...result.nextHtml.matchAll(/data-toc-target="([^"]+)"/g),
+  ].map((match) => match[1]);
+  assert.deepEqual(targets, headings.map((heading) => heading.id));
+  assert.match(result.nextHtml, /The wind grew strong by the river\.<\/p>/);
+  assert.match(result.nextHtml, /We rode home slowly\.<\/p>/);
+});
+
+test("drops stale contents items and removes an unbound contents list", () => {
+  const html =
+    '<h1 data-block-id="blk-title">Title</h1>' +
+    '<ul data-block-id="blk-toc" data-component-role="contents">' +
+    '<li data-component-role="contents-item" data-toc-target="blk-gone"><p>Old</p></li>' +
+    "</ul>" +
+    '<p data-block-id="blk-body">Body remains.</p>';
+  const result = planCommand(
+    buildAiSnapshot(html),
+    {
+      version: 1,
+      operations: [
+        {
+          op: "insert_heading",
+          afterBlockId: "blk-title",
+          level: 2,
+          text: "Fresh",
+        },
+      ],
+    },
+    {
+      html,
+      themeId: "plain",
+      themeCss: "",
+      polishRules: {},
+    },
+  );
+
+  assert.equal(result.ok, true);
+  assert.doesNotMatch(result.nextHtml, /data-component-role="contents"/);
+  assert.doesNotMatch(result.nextHtml, />Old<\/p>/);
+  assert.match(result.nextHtml, />Fresh<\/h2>/);
+  assert.match(result.nextHtml, />Body remains\.<\/p>/);
 });
 
 test("replaces one paragraph with editable steps and keeps siblings", () => {
