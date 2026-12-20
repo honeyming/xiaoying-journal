@@ -11722,6 +11722,7 @@
   var editorV2ThemeOnlyUndo = false;
   var editorV2CanvasUndo = null;
   var editorV2TemplateUndo = null;
+  var editorV2AiTemplateUndo = null;
   var editorV2DesignReview = null;
   var noteCanvasState = null;
   var noteCanvasPolishTargetState = null;
@@ -34497,6 +34498,7 @@
     editorV2ThemeOnlyUndo=false;
     editorV2CanvasUndo=null;
     editorV2TemplateUndo=null;
+    editorV2AiTemplateUndo=null;
     $("editorV2").hidden=false;
     $("editorV2Root").innerHTML="";
     editorV2State.api=window.XiaoyingEditorV2.mount(
@@ -34536,7 +34538,10 @@
                 planned.nextPageTemplateId,
                 planned.nextPageColorMode||"light",
                 editorV2State.html,
-                {designIntent:planned.nextPageDesignIntent||"balanced"}
+                {
+                  designIntent:planned.nextPageDesignIntent||"balanced",
+                  aiUndo:editorV2AiTemplateUndo
+                }
               );
             },0);
           }else if(planned.runSmartLayout){
@@ -35464,6 +35469,7 @@
     editorV2ThemeHistory=[];
     editorV2ThemeOnlyUndo=false;
     editorV2TemplateUndo=null;
+    editorV2AiTemplateUndo=null;
     $("editorV2").hidden=true;
     $("editorV2Root").innerHTML="";
     closeEditorV2TopMenus();
@@ -42122,8 +42128,20 @@
     }
     if(!editorV2State.api||!editorV2AiPreviewData)return;
     var beforeHtml=editorV2State.api.getHtml();
+    var plannedTemplateId=String(
+      editorV2AiPreviewData.nextPageTemplateId||""
+    );
+    editorV2AiTemplateUndo=plannedTemplateId
+      ?{
+        html:beforeHtml,
+        themeId:editorV2State.themeId,
+        themeCss:editorV2State.themeCss,
+        aiPlan:true
+      }
+      :null;
     var result=editorV2State.api.applyCommand();
     if(!result||!result.ok){
+      editorV2AiTemplateUndo=null;
       $("editorV2AiError").textContent=
         result&&result.error||"The edit plan could not be applied.";
       $("editorV2AiError").hidden=false;
@@ -42136,6 +42154,7 @@
     );
     if(!integrity.ok){
       editorV2State.api.undoLastAiCommand();
+      editorV2AiTemplateUndo=null;
       $("editorV2AiError").textContent=
         editorV2IntegrityError(integrity)+" Change was rolled back.";
       $("editorV2AiError").hidden=false;
@@ -45217,21 +45236,28 @@
       left.templateId===right.templateId&&
       left.pageTheme===right.pageTheme;
   }
+  function noteCanvasUndoAvailable(){
+    return !!(noteCanvasState&&(
+      noteCanvasState.aiUndo||noteCanvasState.history.length
+    ));
+  }
   function noteCanvasPushSnapshot(snapshot){
     if(!noteCanvasState||!snapshot)return;
+    noteCanvasState.aiUndo=null;
     var history=noteCanvasState.history;
     var last=history[history.length-1];
     if(!noteCanvasSameSnapshot(last,snapshot)){
       history.push(snapshot);
       noteCanvasState.history=history.slice(-40);
     }
-    $("noteCanvasUndo").disabled=!noteCanvasState.history.length;
+    $("noteCanvasUndo").disabled=!noteCanvasUndoAvailable();
   }
   function noteCanvasCommitMutation(before){
     if(!noteCanvasState)return;
+    noteCanvasState.aiUndo=null;
     noteCanvasPushSnapshot(before||noteCanvasState.lastStable);
     noteCanvasState.lastStable=noteCanvasSnapshot();
-    $("noteCanvasUndo").disabled=!noteCanvasState.history.length;
+    $("noteCanvasUndo").disabled=!noteCanvasUndoAvailable();
   }
   function scheduleNoteCanvasHistory(){
     if(!noteCanvasState)return;
@@ -45584,7 +45610,21 @@
     },100);
   }
   function noteCanvasUndoStep(){
-    if(!noteCanvasState||!noteCanvasState.history.length)return;
+    if(!noteCanvasState||!noteCanvasUndoAvailable())return;
+    if(noteCanvasState.aiUndo){
+      var aiUndo=noteCanvasState.aiUndo;
+      noteCanvasState.aiUndo=null;
+      closeNoteCanvas({keepEditor:true});
+      editorV2CanvasUndo=aiUndo;
+      if(undoEditorV2Canvas()){
+        editorV2AiPreviewData=null;
+        editorV2AiPendingSnapshot=null;
+        $("editorV2AiUndo").disabled=true;
+        $("editorV2AiStatus").textContent="";
+        showToast("AI edit undone");
+      }
+      return;
+    }
     var snapshot=noteCanvasState.history.pop();
     $("noteCanvasSource").value=snapshot.source;
     noteCanvasState.selectionStart=snapshot.selectionStart;
@@ -45599,7 +45639,7 @@
     $("noteCanvasStyle").value=noteCanvasState.styleId;
     $("noteCanvasTemplate").value=noteCanvasState.templateId;
     noteCanvasState.lastStable=snapshot;
-    $("noteCanvasUndo").disabled=!noteCanvasState.history.length;
+    $("noteCanvasUndo").disabled=!noteCanvasUndoAvailable();
     renderNoteCanvasTheme();
     renderNoteCanvasChangeLayer();
     renderNoteCanvasPreview();
@@ -48114,6 +48154,7 @@
       pageEdit:pageEdit,
       designIntent:openOptions.designIntent||"balanced",
       designReview:null,
+      aiUndo:openOptions.aiUndo||null,
       viewMode:"preview",
       originalSource:blankTemplate
         ?""
@@ -48150,7 +48191,7 @@
       ?current
       :starterHtml;
     noteCanvasState.lastStable=noteCanvasSnapshot();
-    $("noteCanvasUndo").disabled=true;
+    $("noteCanvasUndo").disabled=!noteCanvasUndoAvailable();
     renderNoteCanvasTemplates();
     postStudioPrepare();
     renderNoteCanvasTheme();
@@ -48229,6 +48270,10 @@
     var designIntent=intelligence
       ?intelligence.normalizeIntent(options&&options.designIntent)
       :"balanced";
+    var aiUndo=options&&options.aiUndo&&options.aiUndo.aiPlan
+      ?options.aiUndo
+      :null;
+    editorV2AiTemplateUndo=null;
     var previousState=options&&options.openEditor===false
       ?{
         html:editorV2State.html,
@@ -48334,7 +48379,8 @@
     setTimeout(function(){
       openNoteCanvas({
         pageEdit:true,
-        designIntent:designIntent
+        designIntent:designIntent,
+        aiUndo:aiUndo
       });
     },60);
     return true;

@@ -1209,7 +1209,7 @@ test("applies Little H page templates without flattening their original design",
   assert.match(html, /planned\.nextPageColorMode\|\|"light"/);
   assert.match(
     html,
-    /planned\.nextPageColorMode\|\|"light",\s*editorV2State\.html,\s*\{designIntent:planned\.nextPageDesignIntent\|\|"balanced"\}/,
+    /planned\.nextPageColorMode\|\|"light",\s*editorV2State\.html,\s*\{\s*designIntent:planned\.nextPageDesignIntent\|\|"balanced",\s*aiUndo:editorV2AiTemplateUndo\s*\}/,
   );
   assert.match(html, /String\(baseHtml\|\|api\.getHtml\(\)\|\|""\)/);
   assert.match(
@@ -2704,6 +2704,16 @@ test("keeps summary and contents roles inside sanitized page templates", () => {
   assert.match(htmlTemplateSource, /var pageRoleCss=\[/);
   assert.match(htmlTemplateSource, /data-component-role="summary"/);
   assert.match(htmlTemplateSource, /data-component-role="contents"/);
+});
+
+test("undoes an AI finish plan together with its page template", () => {
+  assert.match(html, /editorV2AiTemplateUndo=plannedTemplateId/);
+  assert.match(html, /aiUndo:editorV2AiTemplateUndo/);
+  assert.match(html, /aiUndo:openOptions\.aiUndo\|\|null/);
+  assert.match(html, /function noteCanvasUndoAvailable\(\)/);
+  assert.match(html, /if\(noteCanvasState\.aiUndo\)\{/);
+  assert.match(html, /editorV2CanvasUndo=aiUndo/);
+  assert.match(html, /noteCanvasState\.aiUndo=null/);
 });
 
 test("keeps long suggestions compact until expanded", () => {
