@@ -254,6 +254,8 @@ test("reports a page template operation without replacing the post body", () => 
   assert.equal(result.nextPageDesignIntent, "compact");
   assert.match(result.nextHtml, /Original body/);
   assert.match(result.operationLabels[0], /Travel story|travel-story/);
+  assert.equal(result.changedSections[0].operationIndex, 0);
+  assert.equal(result.changedSections[0].kind, "page-template");
 });
 
 test("reports a plain-page reset without replacing the post body", () => {
@@ -1148,6 +1150,10 @@ test("inserts a grounded summary, contents list and subheading without touching 
   );
   assert.equal(structural.length, 3);
   assert.equal(structural.every((section) => section.action === "insert"), true);
+  assert.deepEqual(
+    structural.map((section) => section.operationIndex),
+    [0, 1, 2],
+  );
   assert.deepEqual(
     structural.map((section) => section.kind === "heading"
       ? "heading-" + section.level

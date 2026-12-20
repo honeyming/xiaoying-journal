@@ -2716,6 +2716,15 @@ test("undoes an AI finish plan together with its page template", () => {
   assert.match(html, /noteCanvasState\.aiUndo=null/);
 });
 
+test("lets the owner apply only selected parts of a Ying plan", () => {
+  assert.match(html, /data-ying-plan-operation/);
+  assert.match(html, /editorV2AiResultDisabled\.has\(operationIndex\)/);
+  assert.match(html, /editorV2AiResultDisabled\.add\(index\)/);
+  assert.match(html, /Apply selected \(/);
+  assert.match(html, /subsetPreview=editorV2State\.api\.previewCommand/);
+  assert.match(html, /Choose at least one part of Ying's plan to apply/);
+});
+
 test("keeps long suggestions compact until expanded", () => {
   assert.match(
     editorCss,

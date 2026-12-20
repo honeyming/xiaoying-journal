@@ -1091,7 +1091,12 @@ export function planCommand(
       ? options.nextPolishId
       : createPolishId;
 
-  for (const operation of normalized.plan.operations) {
+  for (
+    let operationIndex = 0;
+    operationIndex < normalized.plan.operations.length;
+    operationIndex += 1
+  ) {
+    const operation = normalized.plan.operations[operationIndex];
     operationLabels.push(operationLabel(operation, snapshot));
     if (operation.op === "set_theme") {
       selectedThemeId = operation.themeId;
@@ -1206,6 +1211,7 @@ export function planCommand(
       changedSections.push({
         kind: "page-template",
         id: operation.templateId,
+        operationIndex,
         colorMode: selectedPageColorMode,
         designIntent: selectedPageDesignIntent,
       });
@@ -1262,6 +1268,7 @@ export function planCommand(
         kind: "heading",
         id: operation.afterBlockId,
         blockId: headingId,
+        operationIndex,
         action: "insert",
         level: Number(operation.level) === 3 ? 3 : 2,
       });
@@ -1385,6 +1392,7 @@ export function planCommand(
         kind: "component",
         id: operation.afterBlockId,
         blockId: componentId,
+        operationIndex,
         action: "insert",
         component: operation.component,
       });
@@ -1602,6 +1610,7 @@ export function planCommand(
         kind: "component",
         id: operation.blockId,
         blockId: operation.blockId,
+        operationIndex,
         action: "replace",
         component: operation.component,
       });
