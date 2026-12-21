@@ -4864,6 +4864,45 @@ test("ME selects a layout before confirming media insertion", () => {
   assert.match(html, /\.post-studio-media-layouts\.is-video\{\s*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 });
 
+test("keeps MA header actions compact and clear on narrow phones", () => {
+  const headStart = html.indexOf("    .note-canvas-head{");
+  const headEnd = html.indexOf("    .post-studio-sheet{", headStart);
+  const headerCss = html.slice(headStart, headEnd);
+  assert.match(
+    headerCss,
+    /grid-template-columns:44px minmax\(0,1fr\) 44px auto auto auto/,
+  );
+  assert.match(headerCss, /gap:4px;min-height:54px;padding:4px 8px/);
+  assert.match(
+    headerCss,
+    /\.note-canvas-title\{\s*min-width:0;display:flex;align-items:center;gap:4px/,
+  );
+  assert.match(
+    headerCss,
+    /\.note-canvas-template-launch\{\s*flex:none;min-height:32px;padding:0 8px;[\s\S]*?font-size:10px;font-weight:720;white-space:nowrap/,
+  );
+  assert.match(
+    headerCss,
+    /\.note-canvas-save,\s*\.note-canvas-apply\{\s*min-width:44px;padding:0 8px;border-radius:10px;\s*border:1px solid var\(--line\);font-size:11px;white-space:nowrap/,
+  );
+  assert.match(
+    headerCss,
+    /\.note-canvas-save\{\s*border-color:var\(--line\);background:var\(--control-bg\);\s*color:var\(--text\);font-weight:680/,
+  );
+  assert.match(
+    headerCss,
+    /\.note-canvas-apply\{\s*border-color:color-mix\(in srgb,var\(--pink\) 44%,var\(--line\)\);\s*background:var\(--pink-field\);color:var\(--pink\);font-weight:720/,
+  );
+  assert.match(
+    headerCss,
+    /#noteCanvasSend\.note-canvas-apply\{\s*border-color:var\(--send-bg\);background:var\(--send-bg\);\s*color:var\(--send-ink\);font-weight:750/,
+  );
+  assert.match(
+    html,
+    /@media\(max-width:404px\)\{[\s\S]*?\.note-canvas:not\(\.media-entry\) \.note-canvas-head\{\s*grid-template-areas:\s*"close \. undo save apply send"\s*"title title title title title title";\s*row-gap:4px[\s\S]*?\.note-canvas:not\(\.media-entry\) \.note-canvas-title\{grid-area:title\}[\s\S]*?#noteCanvasClose\{grid-area:close\}[\s\S]*?#noteCanvasUndo\{grid-area:undo\}[\s\S]*?#noteCanvasSave\{grid-area:save\}[\s\S]*?#noteCanvasApply\{grid-area:apply\}[\s\S]*?#noteCanvasSend\{grid-area:send\}/,
+  );
+});
+
 test("media entry has a visible Done path and editor edits autosave", () => {
   assert.match(html, /\.note-canvas-title>strong\{display:none\}/);
   assert.match(

@@ -6434,17 +6434,17 @@
     .note-canvas-head{
       flex:none;display:grid;
       grid-template-columns:44px minmax(0,1fr) 44px auto auto auto;
-      align-items:center;gap:8px;min-height:54px;padding:4px 10px
+      align-items:center;gap:4px;min-height:54px;padding:4px 8px
     }
     .note-canvas-head strong{font-size:14px;font-weight:750}
     .note-canvas-title{
-      min-width:0;display:flex;align-items:center;gap:7px
+      min-width:0;display:flex;align-items:center;gap:4px
     }
     .note-canvas-title>strong{display:none}
     .note-canvas-template-launch{
-      min-height:32px;padding:0 10px;border:1px solid var(--line);
+      flex:none;min-height:32px;padding:0 8px;border:1px solid var(--line);
       border-radius:999px;background:var(--control-bg);color:var(--pink);
-      font:inherit;font-size:10.5px;font-weight:720
+      font:inherit;font-size:10px;font-weight:720;white-space:nowrap
     }
     .note-canvas-template-launch[hidden]{display:none}
     .note-canvas-icon,.note-canvas-save,.note-canvas-apply{
@@ -6456,14 +6456,35 @@
     }
     .note-canvas-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;
       stroke-width:1.8;stroke-linecap:round}
-    .note-canvas-apply{
-      padding:0 16px;border-radius:999px;background:var(--send-bg);
-      color:var(--send-ink);font-size:12px;font-weight:750
+    .note-canvas-save,.note-canvas-apply{
+      min-width:44px;padding:0 8px;border-radius:10px;
+      border:1px solid var(--line);font-size:11px;white-space:nowrap
     }
     .note-canvas-save{
-      padding:0 12px;border:1px solid var(--line);border-radius:999px;
-      background:var(--control-bg);color:var(--text);
-      font-size:12px;font-weight:700
+      border-color:var(--line);background:var(--control-bg);
+      color:var(--text);font-weight:680
+    }
+    .note-canvas-apply{
+      border-color:color-mix(in srgb,var(--pink) 44%,var(--line));
+      background:var(--pink-field);color:var(--pink);font-weight:720
+    }
+    #noteCanvasSend.note-canvas-apply{
+      border-color:var(--send-bg);background:var(--send-bg);
+      color:var(--send-ink);font-weight:750
+    }
+    @media(max-width:404px){
+      .note-canvas:not(.media-entry) .note-canvas-head{
+        grid-template-areas:
+          "close . undo save apply send"
+          "title title title title title title";
+        row-gap:4px
+      }
+      .note-canvas:not(.media-entry) .note-canvas-title{grid-area:title}
+      .note-canvas:not(.media-entry) #noteCanvasClose{grid-area:close}
+      .note-canvas:not(.media-entry) #noteCanvasUndo{grid-area:undo}
+      .note-canvas:not(.media-entry) #noteCanvasSave{grid-area:save}
+      .note-canvas:not(.media-entry) #noteCanvasApply{grid-area:apply}
+      .note-canvas:not(.media-entry) #noteCanvasSend{grid-area:send}
     }
     .post-studio-sheet{
       position:absolute;left:10px;right:10px;
