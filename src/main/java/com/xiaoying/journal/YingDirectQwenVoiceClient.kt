@@ -578,6 +578,14 @@ class YingDirectQwenVoiceClient(
     private val voice: String = YingQwenRealtimeProtocol.DEFAULT_VOICE,
     private val endpoint: String = YingQwenRealtimeProtocol.DEFAULT_URL,
     private val http: OkHttpClient = sharedClient(),
+    private val socketFactory: (Request, WebSocketListener) -> WebSocket =
+        { request, socketListener ->
+            http.newWebSocket(request, socketListener)
+        },
+    private val reconnectDelaysMs: List<Long> = listOf(1_200L, 3_000L),
+    private val logger: (String) -> Unit = { message ->
+        Log.d("YingQwenDirect", message)
+    },
 ) : YingVoiceClient {
     private val lock = Any()
     private val closedByUser = AtomicBoolean(false)
@@ -622,10 +630,13 @@ class YingDirectQwenVoiceClient(
         synchronized(lock) {
             sessionCreated = false
             updateSent = false
-            pendingInstructions = null
             cancelSent = false
+            if (resetRetries) {
+                pendingInstructions = null
+                pendingToolResult = null
+            }
         }
-        socket = http.newWebSocket(
+        socket = socketFactory(
             request,
             object : WebSocketListener() {
                 override fun onOpen(
@@ -644,7 +655,7 @@ class YingDirectQwenVoiceClient(
                         val type = runCatching {
                             JSONObject(text).optString("type")
                         }.getOrDefault("")
-                        Log.d("YingQwenDirect", "event=$type")
+                        logger("event=$type")
                         if (type == "session.created") {
                             sessionCreated = true
                             maybeSendUpdateLocked()
@@ -731,7 +742,13 @@ class YingDirectQwenVoiceClient(
                             return
                         }
                     }
-                    listener.onClosed()
+                    listener.onEvent(
+                        YingVoiceEvent.Error(
+                            code = "provider_unavailable",
+                            message = "Qwen voice closed the connection.",
+                            retryable = true,
+                        ),
+                    )
                 }
 
                 override fun onFailure(
@@ -805,6 +822,14 @@ class YingDirectQwenVoiceClient(
         return synchronized(lock) {
             if (socket == null) return false
             pendingInstructions = instructions
+            if (ready && updateSent) {
+                return@synchronized socket?.send(
+                    YingQwenRealtimeProtocol.sessionUpdate(
+                        instructions = instructions,
+                        voice = voice,
+                    ),
+                ) == true
+            }
             maybeSendUpdateLocked()
             true
         }
@@ -835,7 +860,11 @@ class YingDirectQwenVoiceClient(
         callId: String,
         output: String,
     ): Boolean = synchronized(lock) {
-        if (!ready || callId.isBlank()) return false
+        if (callId.isBlank() || closedByUser.get()) return false
+        if (!ready) {
+            pendingToolResult = callId to output
+            return true
+        }
         if (decoder.responseActive) {
             pendingToolResult = callId to output
             return true
@@ -879,8 +908,7 @@ class YingDirectQwenVoiceClient(
             decoder.resetForReconnect()
             reconnectAttempts
         }
-        Log.d(
-            "YingQwenDirect",
+        logger(
             "reconnecting attempt=$attempt reason=${reason.take(120)}",
         )
         listener.onEvent(
@@ -907,7 +935,9 @@ class YingDirectQwenVoiceClient(
                     scheduleReconnect("retry could not start")
                 }
             },
-            if (attempt == 1) 1_200L else 3_000L,
+            reconnectDelaysMs.getOrElse(attempt - 1) {
+                reconnectDelaysMs.lastOrNull() ?: 1_200L
+            },
             TimeUnit.MILLISECONDS,
         )
         return true

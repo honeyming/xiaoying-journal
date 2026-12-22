@@ -17693,6 +17693,9 @@
     if(code==="server_unconfigured"){
       return "Online voice is not configured. Using local dictation.";
     }
+    if(code==="provider_auth_failed"){
+      return "Online voice key was rejected. Using local dictation.";
+    }
     if(
       code==="provider_unavailable"||
       code==="connection_failed"
@@ -17725,6 +17728,7 @@
       "quota_exhausted",
       "provider_unavailable",
       "connection_failed",
+      "provider_auth_failed",
       "server_unconfigured"
     ].indexOf(code)>=0;
     resetYingVoiceSessionUi();
@@ -17738,6 +17742,7 @@
       if(
         code==="note_private"||
         code==="cloud_disabled"||
+        code==="provider_auth_failed"||
         code==="server_unconfigured"
       ){
         startYingVoice();
@@ -18178,7 +18183,12 @@
       return;
     }
     if(type==="reconnecting"){
-      setYingVoiceSessionState("reconnecting","Reconnecting…");
+      var attempt=Number(event.attempt)||0;
+      var maxAttempts=Number(event.max_attempts)||0;
+      var reconnectLabel=attempt>0&&maxAttempts>0
+        ?"Reconnecting "+attempt+"/"+maxAttempts+"…"
+        :"Reconnecting…";
+      setYingVoiceSessionState("reconnecting",reconnectLabel);
       return;
     }
     if(type==="listening"){

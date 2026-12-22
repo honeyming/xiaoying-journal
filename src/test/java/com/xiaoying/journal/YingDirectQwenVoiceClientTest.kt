@@ -1,5 +1,13 @@
 package com.xiaoying.journal
 
+import java.io.IOException
+import java.util.concurrent.CopyOnWriteArrayList
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okio.ByteString
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -252,5 +260,202 @@ class YingDirectQwenVoiceClientTest {
                 """{"type":"response.done","response":{"status":"completed"}}""",
             ).isEmpty(),
         )
+    }
+
+    @Test
+    fun reconnectRestoresYingInstructionsToolsAndFreshContext() {
+        val sockets = CopyOnWriteArrayList<FakeSocket>()
+        val events = CopyOnWriteArrayList<YingVoiceEvent>()
+        val opened = CopyOnWriteArrayList<Int>()
+        val listener = object : YingVoiceClient.Listener {
+            override fun onOpen() {
+                opened += 1
+            }
+
+            override fun onEvent(event: YingVoiceEvent) {
+                events += event
+            }
+
+            override fun onClosed() = Unit
+
+            override fun onFailure(message: String) = Unit
+        }
+        val client = YingDirectQwenVoiceClient(
+            apiKey = "test-key",
+            listener = listener,
+            socketFactory = { request, socketListener ->
+                FakeSocket(request, socketListener).also(sockets::add)
+            },
+            reconnectDelaysMs = listOf(10L, 20L),
+            logger = {},
+        )
+        try {
+            assertTrue(client.connect())
+            assertTrue(
+                client.sendStart(
+                    conversationId = "voice-1",
+                    surface = "global",
+                    context = "初始上下文",
+                    allowCloud = true,
+                ),
+            )
+            val first = sockets.single()
+            first.opened()
+            first.message("""{"type":"session.created"}""")
+            val firstUpdate = first.sent
+                .map(::JSONObject)
+                .single { it.getString("type") == "session.update" }
+            assertTrue(
+                firstUpdate.getJSONObject("session")
+                    .getString("instructions")
+                    .contains("初始上下文"),
+            )
+            assertEquals(
+                2,
+                firstUpdate.getJSONObject("session")
+                    .getJSONArray("tools")
+                    .length(),
+            )
+
+            first.message("""{"type":"session.updated"}""")
+            assertTrue(events.any { it is YingVoiceEvent.Ready })
+            assertTrue(
+                client.sendStart(
+                    conversationId = "voice-1",
+                    surface = "global",
+                    context = "重连后的新鲜上下文",
+                    allowCloud = true,
+                ),
+            )
+            assertEquals(
+                2,
+                first.sent.count {
+                    JSONObject(it).optString("type") == "session.update"
+                },
+            )
+
+            first.fail(IOException("network dropped"))
+            assertTrue(
+                client.sendToolResult(
+                    callId = "tool-during-drop",
+                    output = """{"ok":true}""",
+                ),
+            )
+            val deadline = System.currentTimeMillis() + 1_500L
+            while (sockets.size < 2 && System.currentTimeMillis() < deadline) {
+                Thread.sleep(10)
+            }
+            assertEquals(2, sockets.size)
+            val second = sockets[1]
+            second.opened()
+            assertEquals(2, opened.size)
+            second.message("""{"type":"session.created"}""")
+            val restored = second.sent
+                .map(::JSONObject)
+                .single { it.getString("type") == "session.update" }
+                .getJSONObject("session")
+            assertTrue(
+                restored.getString("instructions")
+                    .contains("重连后的新鲜上下文"),
+            )
+            assertEquals(2, restored.getJSONArray("tools").length())
+
+            second.message("""{"type":"session.updated"}""")
+            val secondTypes = second.sent.map {
+                JSONObject(it).getString("type")
+            }
+            assertTrue(
+                secondTypes.contains("conversation.item.create"),
+            )
+            assertTrue(secondTypes.contains("response.create"))
+            assertTrue(
+                events.count { it is YingVoiceEvent.Ready } >= 2,
+            )
+        } finally {
+            client.disconnect()
+        }
+    }
+
+    @Test
+    fun unexpectedNormalCloseFailsForBackupVoiceInsteadOfGoingSilent() {
+        val sockets = CopyOnWriteArrayList<FakeSocket>()
+        val events = CopyOnWriteArrayList<YingVoiceEvent>()
+        val client = YingDirectQwenVoiceClient(
+            apiKey = "test-key",
+            listener = object : YingVoiceClient.Listener {
+                override fun onOpen() = Unit
+
+                override fun onEvent(event: YingVoiceEvent) {
+                    events += event
+                }
+
+                override fun onClosed() = Unit
+
+                override fun onFailure(message: String) = Unit
+            },
+            socketFactory = { request, socketListener ->
+                FakeSocket(request, socketListener).also(sockets::add)
+            },
+            reconnectDelaysMs = listOf(10L, 20L),
+            logger = {},
+        )
+        try {
+            assertTrue(client.connect())
+            val socket = sockets.single()
+            socket.closedByServer(1000, "finished")
+
+            val error = events.filterIsInstance<YingVoiceEvent.Error>()
+                .single()
+            assertEquals("provider_unavailable", error.code)
+            assertTrue(error.retryable)
+        } finally {
+            client.disconnect()
+        }
+    }
+
+    private class FakeSocket(
+        private val initialRequest: Request,
+        private val socketListener: WebSocketListener,
+    ) : WebSocket {
+        val sent = CopyOnWriteArrayList<String>()
+
+        override fun request(): Request = initialRequest
+
+        override fun queueSize(): Long = 0L
+
+        override fun send(text: String): Boolean {
+            sent += text
+            return true
+        }
+
+        override fun send(bytes: ByteString): Boolean = true
+
+        override fun close(code: Int, reason: String?): Boolean = true
+
+        override fun cancel() = Unit
+
+        fun opened() {
+            socketListener.onOpen(
+                this,
+                Response.Builder()
+                    .request(initialRequest)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(101)
+                    .message("Switching Protocols")
+                    .build(),
+            )
+        }
+
+        fun message(raw: String) {
+            socketListener.onMessage(this, raw)
+        }
+
+        fun fail(error: IOException) {
+            socketListener.onFailure(this, error, null)
+        }
+
+        fun closedByServer(code: Int, reason: String) {
+            socketListener.onClosed(this, code, reason)
+        }
     }
 }

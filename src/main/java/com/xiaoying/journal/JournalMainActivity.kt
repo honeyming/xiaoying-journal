@@ -349,6 +349,11 @@ class JournalMainActivity : FragmentActivity() {
     @Volatile private var yingVoiceLastActivityAt = 0L
     private var pendingYingVoiceStart: PendingYingVoiceStart? = null
     private var yingVoiceWeatherCall: Call? = null
+    private var yingVoiceWeatherRequestSeq = 0L
+    private var yingVoiceWeatherRequestToken = 0L
+    private var yingVoiceWeatherCache: JournalWeatherForecast? = null
+    private var yingVoiceWeatherCacheAt = 0L
+    private var yingVoiceWeatherCacheKey = ""
     private var yingVoiceStoredSessionId = ""
     private var yingVoiceStoredSurface = "global"
     private var yingVoicePendingRunId = ""
@@ -13177,6 +13182,30 @@ class JournalMainActivity : FragmentActivity() {
             )
             .firstOrNull()
 
+    private fun yingVoiceWeatherCacheKey(
+        settings: JournalSettings,
+    ): String = listOf(
+        settings.weatherLatitude,
+        settings.weatherLongitude,
+        settings.weatherLocationName,
+    ).joinToString("|")
+
+    private fun yingVoiceCachedWeatherForecast(
+        key: String,
+    ): JournalWeatherForecast? {
+        val forecast = yingVoiceWeatherCache ?: return null
+        val age = SystemClock.elapsedRealtime() -
+            yingVoiceWeatherCacheAt
+        if (
+            key != yingVoiceWeatherCacheKey ||
+            age < 0 ||
+            age > YING_VOICE_WEATHER_CACHE_MS
+        ) {
+            return null
+        }
+        return forecast
+    }
+
     private fun yingVoiceBudgetPrefs() =
         getSharedPreferences("journal-ying-voice-budget", MODE_PRIVATE)
 
@@ -13463,8 +13492,9 @@ class JournalMainActivity : FragmentActivity() {
         synchronized(yingVoiceBargeInLock) {
             yingVoiceBargeInDetector.reset()
         }
-        val transportStarted = AtomicBoolean(false)
-        lateinit var weatherTimeout: Runnable
+        val weatherKey = yingVoiceWeatherCacheKey(settings)
+        val cachedForecast = yingVoiceCachedWeatherForecast(weatherKey)
+        val initialWeatherContext = cachedForecast?.voiceContext().orEmpty()
         fun launchTransport(weatherContext: String) {
             fun currentTransportContext(): String {
                 val recent = yingVoiceRecentConversationContext(
@@ -13490,6 +13520,7 @@ class JournalMainActivity : FragmentActivity() {
                     weather = weatherContext,
                 )
             }
+            var refreshContextOnReady = false
             val transportListener = object : YingVoiceClient.Listener {
                 override fun onOpen() {
                     mainHandler.post {
@@ -13544,6 +13575,41 @@ class JournalMainActivity : FragmentActivity() {
                 }
 
                 override fun onEvent(event: YingVoiceEvent) {
+                    if (event is YingVoiceEvent.Reconnecting) {
+                        refreshContextOnReady = true
+                    } else if (
+                        event is YingVoiceEvent.Ready &&
+                        refreshContextOnReady
+                    ) {
+                        refreshContextOnReady = false
+                        val connected =
+                            this@JournalMainActivity.yingVoiceSessionClient
+                        if (
+                            connected != null &&
+                            yingVoiceDirectQwenActive
+                        ) {
+                            ioExecutor.execute {
+                                val context = runCatching {
+                                    currentTransportContext()
+                                }.getOrDefault("")
+                                mainHandler.post {
+                                    if (
+                                        generation ==
+                                        yingVoiceSessionGeneration &&
+                                        yingVoiceSessionActive &&
+                                        yingVoiceSessionClient === connected
+                                    ) {
+                                        connected.sendStart(
+                                            conversationId = cleanConversation,
+                                            surface = cleanSurface,
+                                            context = context,
+                                            allowCloud = allowCloud,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                     mainHandler.post {
                         handleYingVoiceEvent(event, generation)
                     }
@@ -13723,46 +13789,27 @@ class JournalMainActivity : FragmentActivity() {
             )
         }
         }
-        weatherTimeout = Runnable {
-            if (
-                generation == yingVoiceSessionGeneration &&
-                yingVoiceSessionActive &&
-                transportStarted.compareAndSet(false, true)
-            ) {
-                yingVoiceWeatherCall?.cancel()
-                yingVoiceWeatherCall = null
-                launchTransport(
-                    "手机天气服务本次未及时返回实时预报。" +
-                        "用户问天气时说明暂时没有取到实时天气，" +
-                        "请稍后再问；不要建议打开手机自带天气 App，" +
-                        "也不要编造天气。",
-                )
-            }
-        }
-        mainHandler.postDelayed(
-            weatherTimeout,
-            YING_VOICE_WEATHER_TIMEOUT_MS,
-        )
-        yingVoiceWeatherCall = fetchYingVoiceForecast { result ->
-            mainHandler.post {
-                mainHandler.removeCallbacks(weatherTimeout)
-                if (
-                    generation != yingVoiceSessionGeneration ||
-                    !yingVoiceSessionActive
-                ) {
-                    return@post
-                }
-                yingVoiceWeatherCall = null
-                if (transportStarted.compareAndSet(false, true)) {
-                    val weatherContext = result.getOrNull()
-                        ?.voiceContext()
-                        ?: (
-                            "手机天气服务本次未返回实时预报。" +
-                                "用户问天气时说明暂时没有取到实时天气，" +
-                                "请稍后再问；不要建议打开手机自带天气 App，" +
-                                "也不要编造天气。"
-                            )
-                    launchTransport(weatherContext)
+        launchTransport(initialWeatherContext)
+        if (cachedForecast == null && yingVoiceSessionActive) {
+            yingVoiceWeatherCall?.cancel()
+            val token = ++yingVoiceWeatherRequestSeq
+            yingVoiceWeatherRequestToken = token
+            yingVoiceWeatherCall = fetchYingVoiceForecast { result ->
+                mainHandler.post {
+                    if (token != yingVoiceWeatherRequestToken) return@post
+                    yingVoiceWeatherCall = null
+                    if (
+                        generation != yingVoiceSessionGeneration ||
+                        !yingVoiceSessionActive
+                    ) {
+                        return@post
+                    }
+                    result.onSuccess { forecast ->
+                        yingVoiceWeatherCache = forecast
+                        yingVoiceWeatherCacheAt =
+                            SystemClock.elapsedRealtime()
+                        yingVoiceWeatherCacheKey = weatherKey
+                    }
                 }
             }
         }
@@ -14046,60 +14093,88 @@ class JournalMainActivity : FragmentActivity() {
         val dayOffset = event.arguments
             .optInt("day_offset", 1)
             .coerceIn(0, 1)
-        fetchYingVoiceForecast { result ->
+        fun respond(result: Result<JournalWeatherForecast>) {
+            if (
+                generation != yingVoiceSessionGeneration ||
+                !yingVoiceSessionActive
+            ) {
+                return
+            }
+            val output = result.fold(
+                onSuccess = { forecast ->
+                    val day = if (dayOffset == 0) {
+                        forecast.today
+                    } else {
+                        forecast.tomorrow
+                    }
+                    JSONObject()
+                        .put("ok", true)
+                        .put("location", forecast.locationName)
+                        .put("day_offset", dayOffset)
+                        .put("date", day.date)
+                        .put("condition", day.conditionText)
+                        .put(
+                            "temperature_min_c",
+                            day.temperatureMinC,
+                        )
+                        .put(
+                            "temperature_max_c",
+                            day.temperatureMaxC,
+                        )
+                        .put("provider", forecast.provider)
+                },
+                onFailure = { error ->
+                    JSONObject()
+                        .put("ok", false)
+                        .put(
+                            "error",
+                            "实时天气暂时不可用",
+                        )
+                        .put(
+                            "detail",
+                            error.message.orEmpty().take(160),
+                        )
+                },
+            ).toString()
+            val sent = yingVoiceSessionClient
+                ?.sendToolResult(event.callId, output) == true
+            if (!sent) {
+                failYingVoiceSession(
+                    code = "tool_result_failed",
+                    message = "Ying could not return the weather result.",
+                    retryable = true,
+                    generation = generation,
+                )
+            }
+        }
+        val key = yingVoiceWeatherCacheKey(JournalSettings.load(this))
+        val cached = yingVoiceCachedWeatherForecast(key)
+        if (cached != null) {
+            respond(Result.success(cached))
+            return
+        }
+        yingVoiceWeatherRequestToken = 0L
+        yingVoiceWeatherCall?.cancel()
+        yingVoiceWeatherCall = null
+        val token = ++yingVoiceWeatherRequestSeq
+        yingVoiceWeatherRequestToken = token
+        yingVoiceWeatherCall = fetchYingVoiceForecast { result ->
             mainHandler.post {
+                if (token != yingVoiceWeatherRequestToken) return@post
+                yingVoiceWeatherCall = null
                 if (
                     generation != yingVoiceSessionGeneration ||
                     !yingVoiceSessionActive
                 ) {
                     return@post
                 }
-                val output = result.fold(
-                    onSuccess = { forecast ->
-                        val day = if (dayOffset == 0) {
-                            forecast.today
-                        } else {
-                            forecast.tomorrow
-                        }
-                        JSONObject()
-                            .put("ok", true)
-                            .put("location", forecast.locationName)
-                            .put("day_offset", dayOffset)
-                            .put("date", day.date)
-                            .put("condition", day.conditionText)
-                            .put(
-                                "temperature_min_c",
-                                day.temperatureMinC,
-                            )
-                            .put(
-                                "temperature_max_c",
-                                day.temperatureMaxC,
-                            )
-                            .put("provider", forecast.provider)
-                    },
-                    onFailure = { error ->
-                        JSONObject()
-                            .put("ok", false)
-                            .put(
-                                "error",
-                                "实时天气暂时不可用",
-                            )
-                            .put(
-                                "detail",
-                                error.message.orEmpty().take(160),
-                            )
-                    },
-                ).toString()
-                val sent = yingVoiceSessionClient
-                    ?.sendToolResult(event.callId, output) == true
-                if (!sent) {
-                    failYingVoiceSession(
-                        code = "tool_result_failed",
-                        message = "Ying could not return the weather result.",
-                        retryable = true,
-                        generation = generation,
-                    )
+                result.onSuccess { forecast ->
+                    yingVoiceWeatherCache = forecast
+                    yingVoiceWeatherCacheAt =
+                        SystemClock.elapsedRealtime()
+                    yingVoiceWeatherCacheKey = key
                 }
+                respond(result)
             }
         }
     }
@@ -14196,6 +14271,7 @@ class JournalMainActivity : FragmentActivity() {
             assistantText = "",
             interrupted = true,
         )
+        yingVoiceWeatherRequestToken = 0L
         yingVoiceWeatherCall?.cancel()
         yingVoiceWeatherCall = null
         val wasActive =
@@ -20316,6 +20392,6 @@ class JournalMainActivity : FragmentActivity() {
         private const val YING_VOICE_IDLE_TIMEOUT_MS = 45_000L
         private const val YING_VOICE_MAX_SESSION_MS = 300_000L
         private const val YING_VOICE_DAILY_LIMIT_MS = 30L * 60L * 1_000L
-        private const val YING_VOICE_WEATHER_TIMEOUT_MS = 2_800L
+        private const val YING_VOICE_WEATHER_CACHE_MS = 3 * 60 * 1_000L
     }
 }

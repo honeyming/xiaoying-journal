@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -13,6 +14,7 @@ import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.NoiseSuppressor
+import android.os.Build
 import java.io.ByteArrayOutputStream
 import kotlin.math.sqrt
 
@@ -62,6 +64,8 @@ class YingVoiceAudioEngine(
     private var writerThread: Thread? = null
     private var focusRequest: AudioFocusRequest? = null
     private var previousAudioMode: Int? = null
+    private var previousCommunicationDevice: AudioDeviceInfo? = null
+    private var modernSpeakerSelected = false
     private var previousSpeakerphoneOn = false
     private var previousVoiceCallVolume: Int? = null
 
@@ -116,10 +120,31 @@ class YingVoiceAudioEngine(
         if (previousAudioMode == null) {
             previousAudioMode = audioManager.mode
             previousSpeakerphoneOn = audioManager.isSpeakerphoneOn
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                previousCommunicationDevice =
+                    audioManager.communicationDevice
+            }
         }
         runCatching {
             audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
-            audioManager.isSpeakerphoneOn = true
+        }
+        modernSpeakerSelected =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val speaker = audioManager
+                    .availableCommunicationDevices
+                    .firstOrNull {
+                        it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+                    }
+                speaker != null && runCatching {
+                    audioManager.setCommunicationDevice(speaker)
+                }.getOrDefault(false)
+            } else {
+                false
+            }
+        if (!modernSpeakerSelected) {
+            runCatching {
+                audioManager.isSpeakerphoneOn = true
+            }
         }
         if (previousVoiceCallVolume == null) {
             val stream = AudioManager.STREAM_VOICE_CALL
@@ -141,6 +166,20 @@ class YingVoiceAudioEngine(
     private fun restoreAudioRoute() {
         val mode = previousAudioMode ?: return
         previousAudioMode = null
+        val previousDevice = previousCommunicationDevice
+        val restoreModern =
+            modernSpeakerSelected &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        modernSpeakerSelected = false
+        previousCommunicationDevice = null
+        if (restoreModern) {
+            runCatching {
+                audioManager.clearCommunicationDevice()
+                if (previousDevice != null) {
+                    audioManager.setCommunicationDevice(previousDevice)
+                }
+            }
+        }
         runCatching { audioManager.mode = mode }
         runCatching {
             audioManager.isSpeakerphoneOn = previousSpeakerphoneOn
@@ -219,7 +258,24 @@ class YingVoiceAudioEngine(
         )
         capturing = true
         recorder = activeRecord
-        activeRecord.startRecording()
+        val started = runCatching {
+            activeRecord.startRecording()
+            activeRecord.recordingState == AudioRecord.RECORDSTATE_RECORDING
+        }.getOrDefault(false)
+        if (!started) {
+            capturing = false
+            recorder = null
+            runCatching { activeRecord.stop() }
+            runCatching { activeRecord.release() }
+            runCatching { echoCanceler?.release() }
+            runCatching { noiseSuppressor?.release() }
+            runCatching { gainControl?.release() }
+            echoCanceler = null
+            noiseSuppressor = null
+            gainControl = null
+            listener.onError("Microphone could not start")
+            return false
+        }
         captureThread = Thread(
             { captureLoop(activeRecord) },
             "ying-voice-capture",
@@ -394,6 +450,17 @@ class YingVoiceAudioEngine(
                         AudioTrack.WRITE_BLOCKING,
                     )
                 }.getOrDefault(-1)
+                if (written < 0) {
+                    if (!playbackStop) {
+                        synchronized(lock) {
+                            playbackActive = false
+                            playbackEnding = false
+                            playbackBuffer.flush()
+                        }
+                        listener.onError("Audio playback failed")
+                    }
+                    return
+                }
                 if (written > 0) playedBytes += written
                 continue
             }

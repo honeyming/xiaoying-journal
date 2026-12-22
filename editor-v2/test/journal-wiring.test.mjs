@@ -89,6 +89,13 @@ const activitySource = await readFile(
   ),
   "utf8",
 );
+const voiceAudioEngineSource = await readFile(
+  new URL(
+    "../../src/main/java/com/xiaoying/journal/YingVoiceAudioEngine.kt",
+    import.meta.url,
+  ),
+  "utf8",
+);
 const backupAssetsSource = await readFile(
   new URL(
     "../../src/main/java/com/xiaoying/journal/JournalBackupAssets.kt",
@@ -2701,10 +2708,16 @@ test("adds an explicit full-duplex Ying voice session without auto-listening", (
   assert.match(activitySource, /YingDirectQwenVoiceClient\(/);
   assert.match(activitySource, /preferredYingVoiceQwen\(/);
   assert.match(activitySource, /YingVoiceAudioEngine\(/);
+  assert.match(voiceAudioEngineSource, /setCommunicationDevice/);
+  assert.match(voiceAudioEngineSource, /clearCommunicationDevice/);
+  assert.match(voiceAudioEngineSource, /RECORDSTATE_RECORDING/);
+  assert.match(voiceAudioEngineSource, /if \(written < 0\)/);
   assert.match(activitySource, /YingVoiceBargeInDetector\(/);
   assert.match(activitySource, /weatherClient\.fetchForecast/);
   assert.match(activitySource, /voiceContext\(\)/);
-  assert.match(activitySource, /YING_VOICE_WEATHER_TIMEOUT_MS/);
+  assert.match(activitySource, /YING_VOICE_WEATHER_CACHE_MS/);
+  assert.match(activitySource, /launchTransport\(initialWeatherContext\)/);
+  assert.match(activitySource, /refreshContextOnReady/);
   assert.match(activitySource, /yingSessionStore\.startRun/);
   assert.match(activitySource, /yingSessionStore\.finishRun/);
   assert.match(activitySource, /yingSessionStore\.recentConversation/);
@@ -2743,8 +2756,9 @@ test("adds an explicit full-duplex Ying voice session without auto-listening", (
   );
   assert.match(
     html,
-    /code==="note_private"\|\|\s*code==="cloud_disabled"\|\|\s*code==="server_unconfigured"/,
+    /code==="note_private"\|\|\s*code==="cloud_disabled"\|\|\s*code==="provider_auth_failed"\|\|\s*code==="server_unconfigured"/,
   );
+  assert.match(html, /Reconnecting "\+attempt/);
   assert.match(
     html,
     /submitYingPrompt\(text,yingVoiceFallbackCloudAllowed,\{\s*skipUserTurn:true/,
