@@ -1768,7 +1768,7 @@ test("shows a stable page badge inside every carousel image", () => {
 test("keeps date headers and same-day posts vertically compact", () => {
   assert.match(
     html,
-    /\.day-marker\{[\s\S]*?min-height:34px;margin:14px 2px 0;[\s\S]*?padding:4px 0/,
+    /\.day-marker\{[\s\S]*?min-height:26px;margin:14px 2px 0;[\s\S]*?padding:2px 0/,
   );
   assert.match(
     html,
