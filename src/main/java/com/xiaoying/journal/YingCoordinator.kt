@@ -122,6 +122,10 @@ class YingCoordinator(
                         YingInsightContext.TASK_MODE
                 val readOnlyRun = remoteReadOnly || insightMode
                 val prompt = request.optString("prompt").trim()
+                val displayPrompt = YingRequestDisplay.sanitize(
+                    request.optString("displayPrompt").trim()
+                        .ifBlank { prompt },
+                )
                 if (prompt.isBlank()) {
                     backgroundStore?.fail(requestId, "Prompt is required.")
                     emitError(requestId, "Describe what Ying should do.")
@@ -145,13 +149,13 @@ class YingCoordinator(
                     )
                 backgroundStore?.markRunning(
                     requestId,
-                    prompt.take(120),
+                    displayPrompt.take(120),
                 )
                 val requestedSessionId =
                     request.optString("sessionId").trim()
                 sessionId = sessionStore.openSession(
                     requestedSessionId,
-                    prompt.take(80),
+                    displayPrompt.take(80),
                     request.optString("entryId"),
                 )
                 request.put("sessionId", sessionId)
@@ -314,7 +318,7 @@ class YingCoordinator(
                 }
                 runId = sessionStore.startRun(
                     sessionId,
-                    prompt,
+                    displayPrompt,
                     context.toString(),
                 )
                 activeRuns[requestId] = ActiveRun(sessionId, runId)

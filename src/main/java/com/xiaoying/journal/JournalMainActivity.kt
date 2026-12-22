@@ -90,6 +90,7 @@ import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import kotlinx.coroutines.runBlocking
@@ -97,6 +98,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.security.MessageDigest
 import java.time.Instant
 import java.time.LocalDate
@@ -109,6 +111,7 @@ import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.math.roundToInt
@@ -298,6 +301,15 @@ class JournalMainActivity : FragmentActivity() {
     private var activeReviewUtteranceId = ""
     private var reviewAudioPlayer: MediaPlayer? = null
     private var reviewSpeechGeneration = 0
+    private var yingBackupSpeech: TextToSpeech? = null
+    private var yingBackupSpeechReady = false
+    private var pendingYingBackupSpeech = ""
+    private var activeYingBackupUtteranceId = ""
+    private var yingBackupTtsGeneration = 0L
+    private var yingBackupQwenTts: YingQwenBackupTtsClient? = null
+    private var yingBackupQwenPlayer: MediaPlayer? = null
+    private var yingBackupQwenFile: File? = null
+    private var yingBackupFallbackScript = ""
     private var videoCustomView: android.view.View? = null
     private var videoCustomViewCallback:
         WebChromeClient.CustomViewCallback? = null
@@ -317,6 +329,73 @@ class JournalMainActivity : FragmentActivity() {
     @Volatile private var commandTranscriptionGeneration = 0
     @Volatile private var commandTranscriptionFile: File? = null
     private val recordedPcm = ByteArrayOutputStream()
+    private var yingVoiceSessionClient: YingVoiceClient? = null
+    private var yingVoiceAudioEngine: YingVoiceAudioEngine? = null
+    private val yingVoiceSessionController = YingVoiceSessionController()
+    private val yingVoiceBargeInDetector = YingVoiceBargeInDetector()
+    private val yingVoiceBargeInLock = Any()
+    private val yingVoicePrerollLock = Any()
+    private val yingVoicePreroll = YingPcmPrerollBuffer(maxChunks = 150)
+    private val yingVoiceAssistantSpeaking = AtomicBoolean(false)
+    private val yingVoiceInterruptInFlight = AtomicBoolean(false)
+    private val yingVoiceAudioStarted = AtomicBoolean(false)
+    private val yingVoicePlaybackActive = AtomicBoolean(false)
+    @Volatile private var yingVoiceAecAvailable = false
+    @Volatile private var yingVoicePlaybackPeakRms = 0f
+    @Volatile private var yingVoiceSessionGeneration = 0L
+    @Volatile private var yingVoiceSessionActive = false
+    @Volatile private var yingVoiceDirectQwenActive = false
+    @Volatile private var yingVoiceStartedAtElapsed = 0L
+    @Volatile private var yingVoiceLastActivityAt = 0L
+    private var pendingYingVoiceStart: PendingYingVoiceStart? = null
+    private var yingVoiceWeatherCall: Call? = null
+    private var yingVoiceStoredSessionId = ""
+    private var yingVoiceStoredSurface = "global"
+    private var yingVoicePendingRunId = ""
+    private val yingVoiceIdleRunnable: Runnable = Runnable {
+        val generation = yingVoiceSessionGeneration
+        if (yingVoiceSessionController.state == YingVoiceState.Reconnecting) {
+            mainHandler.postDelayed(yingVoiceIdleRunnable, 5_000L)
+            return@Runnable
+        }
+        if (
+            yingVoiceSessionActive &&
+            generation == yingVoiceSessionGeneration &&
+            SystemClock.elapsedRealtime() - yingVoiceLastActivityAt >=
+            YING_VOICE_IDLE_TIMEOUT_MS
+        ) {
+            failYingVoiceSession(
+                code = "idle_timeout",
+                message = "Voice closed after a quiet pause.",
+                retryable = true,
+                generation = generation,
+            )
+        }
+    }
+    private val yingVoiceMaxSessionRunnable = Runnable {
+        val generation = yingVoiceSessionGeneration
+        if (
+            yingVoiceSessionActive &&
+            generation == yingVoiceSessionGeneration &&
+            SystemClock.elapsedRealtime() - yingVoiceStartedAtElapsed >=
+            YING_VOICE_MAX_SESSION_MS
+        ) {
+            failYingVoiceSession(
+                code = "session_limit",
+                message = "Voice session reached its time limit.",
+                retryable = true,
+                generation = generation,
+            )
+        }
+    }
+
+    private data class PendingYingVoiceStart(
+        val surface: String,
+        val context: String,
+        val allowCloud: Boolean,
+        val conversationId: String,
+        val noteAiAllowed: Boolean,
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -1137,11 +1216,17 @@ class JournalMainActivity : FragmentActivity() {
     }
 
     override fun onStop() {
+        stopYingVoiceSessionInternal(emitClosed = true)
+        stopYingBackupSpeech(emitStopped = false)
         updatePrivacyProtection()
         super.onStop()
     }
 
     override fun onDestroy() {
+        stopYingVoiceSessionInternal(emitClosed = false)
+        stopYingBackupSpeech(emitStopped = false)
+        yingBackupSpeech?.shutdown()
+        yingBackupSpeech = null
         PhoneSemanticRag.unsubscribe(semanticStatusListener)
         mainHandler.removeCallbacksAndMessages(null)
         closeVideoCustomView()
@@ -1442,8 +1527,20 @@ class JournalMainActivity : FragmentActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_AUDIO_PERMISSION) {
+            val pendingVoice = pendingYingVoiceStart
+            pendingYingVoiceStart = null
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-                startRecording()
+                if (pendingVoice != null) {
+                    startYingVoiceSessionInternal(
+                        pendingVoice.surface,
+                        pendingVoice.context,
+                        pendingVoice.allowCloud,
+                        pendingVoice.conversationId,
+                        pendingVoice.noteAiAllowed,
+                    )
+                } else if (yingVoiceActive || commandDictation) {
+                    startRecording()
+                }
             } else {
                 val wasCommandDictation = commandDictation
                 val wasYingVoice = yingVoiceActive
@@ -1467,6 +1564,13 @@ class JournalMainActivity : FragmentActivity() {
                             "error",
                             "Microphone permission is required.",
                         ),
+                    )
+                }
+                if (pendingVoice != null) {
+                    emitYingVoiceError(
+                        code = "permission_denied",
+                        message = "Microphone permission is required for voice.",
+                        retryable = true,
                     )
                 }
             }
@@ -12724,6 +12828,1422 @@ class JournalMainActivity : FragmentActivity() {
         )
     }
 
+    private fun speakYingBackupReply(
+        text: String,
+        allowCloud: Boolean = true,
+    ) {
+        val script = text.trim().takeIf(String::isNotBlank) ?: return
+        stopYingBackupSpeech(emitStopped = false)
+        val generation = yingBackupTtsGeneration
+        yingBackupFallbackScript = script
+        val qwen = if (allowCloud) {
+            runCatching {
+                preferredYingVoiceQwen(JournalSettings.load(this))?.apiKey
+            }.getOrNull()
+        } else {
+            null
+        }
+        if (qwen.isNullOrBlank()) {
+            speakYingBackupReplyLocal(script)
+            return
+        }
+        val client = YingQwenBackupTtsClient(apiKey = qwen)
+        yingBackupQwenTts = client
+        emitYingVoiceEvent(
+            JSONObject()
+                .put("type", "backup_speech_preparing")
+                .put("engine", "qwen-tts")
+                .put("voice", YingQwenBackupTtsClient.DEFAULT_VOICE),
+        )
+        ioExecutor.execute {
+            client.synthesize(script) { result ->
+                mainHandler.post {
+                    if (generation != yingBackupTtsGeneration) return@post
+                    if (yingBackupQwenTts === client) {
+                        yingBackupQwenTts = null
+                    }
+                    result.fold(
+                        onSuccess = { audio ->
+                            playYingBackupQwenAudio(audio, generation)
+                        },
+                        onFailure = {
+                            emitYingVoiceEvent(
+                                JSONObject()
+                                    .put("type", "backup_speech_fallback")
+                                    .put("engine", "device-tts"),
+                            )
+                            speakYingBackupReplyLocal(script)
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    private fun playYingBackupQwenAudio(
+        audio: YingQwenBackupTtsClient.Audio,
+        generation: Long,
+    ) {
+        if (generation != yingBackupTtsGeneration) return
+        releaseYingBackupQwenAudio()
+        val extension = when {
+            "mpeg" in audio.contentType || "mp3" in audio.contentType -> "mp3"
+            "ogg" in audio.contentType -> "ogg"
+            else -> "wav"
+        }
+        val folder = File(cacheDir, "ying-backup-tts").apply {
+            mkdirs()
+        }
+        val file = File(
+            folder,
+            "ying-backup-${System.nanoTime()}.$extension",
+        )
+        runCatching {
+            file.writeBytes(audio.bytes)
+            val player = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(
+                            AudioAttributes.CONTENT_TYPE_SPEECH,
+                        )
+                        .build(),
+                )
+                setDataSource(file.absolutePath)
+                setOnPreparedListener { ready ->
+                    if (generation != yingBackupTtsGeneration) {
+                        releaseYingBackupQwenAudio()
+                        return@setOnPreparedListener
+                    }
+                    ready.start()
+                    emitYingVoiceEvent(
+                        JSONObject()
+                            .put("type", "backup_speaking")
+                            .put("engine", "qwen-tts")
+                            .put(
+                                "voice",
+                                YingQwenBackupTtsClient.DEFAULT_VOICE,
+                            ),
+                    )
+                }
+                setOnCompletionListener {
+                    releaseYingBackupQwenAudio()
+                    if (generation == yingBackupTtsGeneration) {
+                        emitYingVoiceEvent(
+                            JSONObject()
+                                .put("type", "backup_reply_done")
+                                .put("engine", "qwen-tts"),
+                        )
+                    }
+                }
+                setOnErrorListener { _, _, _ ->
+                    releaseYingBackupQwenAudio()
+                    if (generation == yingBackupTtsGeneration) {
+                        emitYingVoiceEvent(
+                            JSONObject()
+                                .put("type", "backup_speech_fallback")
+                                .put("engine", "device-tts"),
+                        )
+                        speakYingBackupReplyLocal(
+                            yingBackupFallbackScript,
+                        )
+                    }
+                    true
+                }
+                prepareAsync()
+            }
+            yingBackupQwenPlayer = player
+            yingBackupQwenFile = file
+        }.onFailure {
+            file.delete()
+            emitYingVoiceEvent(
+                JSONObject()
+                    .put("type", "backup_speech_fallback")
+                    .put("engine", "device-tts"),
+            )
+            speakYingBackupReplyLocal(yingBackupFallbackScript)
+        }
+    }
+
+    private fun releaseYingBackupQwenAudio() {
+        runCatching { yingBackupQwenPlayer?.release() }
+        yingBackupQwenPlayer = null
+        yingBackupQwenFile?.delete()
+        yingBackupQwenFile = null
+    }
+
+    private fun speakYingBackupReplyLocal(text: String) {
+        val script = text.trim().takeIf(String::isNotBlank) ?: return
+        mainHandler.post {
+            if (yingBackupSpeech == null) {
+                pendingYingBackupSpeech = script
+                yingBackupSpeechReady = false
+                emitYingVoiceEvent(
+                    JSONObject().put("type", "backup_speech_preparing"),
+                )
+                val engine = TextToSpeech(this) { status ->
+                    mainHandler.post {
+                        if (status != TextToSpeech.SUCCESS) {
+                            yingBackupSpeechReady = false
+                            pendingYingBackupSpeech = ""
+                            emitYingVoiceEvent(
+                                JSONObject()
+                                    .put("type", "backup_speech_error")
+                                    .put(
+                                        "message",
+                                        "The device speech service is unavailable.",
+                                    ),
+                            )
+                            return@post
+                        }
+                        val pending = pendingYingBackupSpeech
+                        val language = yingBackupSpeech?.setLanguage(
+                            yingBackupLocale(pending),
+                        ) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                        if (
+                            language == TextToSpeech.LANG_MISSING_DATA ||
+                            language == TextToSpeech.LANG_NOT_SUPPORTED
+                        ) {
+                            yingBackupSpeechReady = false
+                            pendingYingBackupSpeech = ""
+                            emitYingVoiceEvent(
+                                JSONObject()
+                                    .put("type", "backup_speech_error")
+                                    .put(
+                                        "message",
+                                        "A device voice for this language is not installed.",
+                                    ),
+                            )
+                            return@post
+                        }
+                        yingBackupSpeech?.setSpeechRate(0.98f)
+                        yingBackupSpeech?.setPitch(1.0f)
+                        yingBackupSpeechReady = true
+                        if (pending.isNotBlank()) {
+                            pendingYingBackupSpeech = ""
+                            speakYingBackupNow(pending)
+                        }
+                    }
+                }
+                engine.setOnUtteranceProgressListener(
+                    object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) {
+                            if (utteranceId == activeYingBackupUtteranceId) {
+                                mainHandler.post {
+                                    emitYingVoiceEvent(
+                                        JSONObject()
+                                            .put("type", "backup_speaking"),
+                                    )
+                                }
+                            }
+                        }
+
+                        override fun onDone(utteranceId: String?) {
+                            if (utteranceId == activeYingBackupUtteranceId) {
+                                activeYingBackupUtteranceId = ""
+                                mainHandler.post {
+                                    emitYingVoiceEvent(
+                                        JSONObject()
+                                            .put("type", "backup_reply_done"),
+                                    )
+                                }
+                            }
+                        }
+
+                        override fun onError(
+                            utteranceId: String?,
+                            errorCode: Int,
+                        ) {
+                            if (utteranceId == activeYingBackupUtteranceId) {
+                                activeYingBackupUtteranceId = ""
+                                mainHandler.post {
+                                    emitYingVoiceEvent(
+                                        JSONObject()
+                                            .put("type", "backup_speech_error")
+                                            .put(
+                                                "message",
+                                                "The backup reply could not be spoken.",
+                                            ),
+                                    )
+                                }
+                            }
+                        }
+
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(utteranceId: String?) {
+                            if (utteranceId == activeYingBackupUtteranceId) {
+                                activeYingBackupUtteranceId = ""
+                                mainHandler.post {
+                                    emitYingVoiceEvent(
+                                        JSONObject()
+                                            .put("type", "backup_speech_error")
+                                            .put(
+                                                "message",
+                                                "The backup reply could not be spoken.",
+                                            ),
+                                    )
+                                }
+                            }
+                        }
+                    },
+                )
+                yingBackupSpeech = engine
+                return@post
+            }
+            if (!yingBackupSpeechReady) {
+                pendingYingBackupSpeech = script
+            } else {
+                speakYingBackupNow(script)
+            }
+        }
+    }
+
+    private fun speakYingBackupNow(script: String) {
+        val engine = yingBackupSpeech ?: return
+        val locale = yingBackupLocale(script)
+        val language = engine.setLanguage(locale)
+        if (
+            language == TextToSpeech.LANG_MISSING_DATA ||
+            language == TextToSpeech.LANG_NOT_SUPPORTED
+        ) {
+            activeYingBackupUtteranceId = ""
+            emitYingVoiceEvent(
+                JSONObject()
+                    .put("type", "backup_speech_error")
+                    .put(
+                        "message",
+                        "A device voice for this language is not installed.",
+                    ),
+            )
+            return
+        }
+        activeYingBackupUtteranceId =
+            "ying-backup-${System.nanoTime()}"
+        val result = engine.speak(
+            script,
+            TextToSpeech.QUEUE_FLUSH,
+            null,
+            activeYingBackupUtteranceId,
+        )
+        if (result == TextToSpeech.ERROR) {
+            activeYingBackupUtteranceId = ""
+            emitYingVoiceEvent(
+                JSONObject()
+                    .put("type", "backup_speech_error")
+                    .put(
+                        "message",
+                        "The backup reply could not be spoken.",
+                    ),
+            )
+        }
+    }
+
+    private fun yingBackupLocale(script: String): Locale =
+        if (Regex("[\\u3400-\\u9fff]").containsMatchIn(script)) {
+            Locale.SIMPLIFIED_CHINESE
+        } else {
+            Locale.ENGLISH
+        }
+
+    private fun stopYingBackupSpeech(emitStopped: Boolean = true) {
+        yingBackupTtsGeneration += 1
+        yingBackupQwenTts?.cancel()
+        yingBackupQwenTts = null
+        releaseYingBackupQwenAudio()
+        yingBackupFallbackScript = ""
+        pendingYingBackupSpeech = ""
+        activeYingBackupUtteranceId = ""
+        runCatching { yingBackupSpeech?.stop() }
+        if (emitStopped) {
+            emitYingVoiceEvent(
+                JSONObject().put("type", "backup_speech_stopped"),
+            )
+        }
+    }
+
+    private fun preferredYingVoiceQwen(
+        settings: JournalSettings,
+    ): JournalModelConnection? =
+        settings.modelProfiles
+            .filter {
+                it.profile.enabled &&
+                    it.profile.provider == JournalModelProvider.QWEN &&
+                    it.apiKey.isNotBlank()
+            }
+            .sortedWith(
+                compareBy<JournalModelConnection> {
+                    if (it.profile.presetId == "qwen") 0 else 1
+                }.thenBy { it.profile.priority },
+            )
+            .firstOrNull()
+
+    private fun yingVoiceBudgetPrefs() =
+        getSharedPreferences("journal-ying-voice-budget", MODE_PRIVATE)
+
+    private fun loadYingVoiceBudget(): YingVoiceDailyBudget {
+        val prefs = yingVoiceBudgetPrefs()
+        return YingVoiceDailyBudget(
+            dayKey = prefs.getString("day_key", "").orEmpty(),
+            usedMs = prefs.getLong("used_ms", 0L).coerceAtLeast(0L),
+        )
+    }
+
+    private fun saveYingVoiceBudget(budget: YingVoiceDailyBudget) {
+        yingVoiceBudgetPrefs().edit()
+            .putString("day_key", budget.dayKey)
+            .putLong("used_ms", budget.usedMs.coerceAtLeast(0L))
+            .apply()
+    }
+
+    private fun yingVoiceDayKey(): String =
+        LocalDate.now(ZoneId.of("Asia/Shanghai")).toString()
+
+    private fun yingVoiceRecentConversationContext(
+        sessionId: String,
+    ): String {
+        if (sessionId.isBlank()) return ""
+        val summary = yingSessionStore.conversationSummary(sessionId)
+            .trim()
+            .take(600)
+        val messages = yingSessionStore.recentConversation(
+            sessionId,
+            YingConversationRollup.RECENT_TURNS,
+        )
+        val lines = mutableListOf<String>()
+        var used = 0
+        for (index in messages.length() - 1 downTo 0) {
+                val item = messages.optJSONObject(index) ?: continue
+                val role = if (item.optString("role") == "user") {
+                    "用户"
+                } else {
+                    "Ying"
+                }
+                val content = item.optString("content")
+                    .replace('\n', ' ')
+                    .trim()
+                    .take(260)
+                if (content.isBlank()) continue
+                val line = "$role：$content"
+                if (used + line.length > 1_150) break
+                lines += line
+                used += line.length + 1
+        }
+        lines.reverse()
+        val sections = buildList {
+            if (summary.isNotBlank()) add(summary)
+            if (lines.isNotEmpty()) {
+                add(
+                    "最近对话（用于保持上下文和指代）：\n" +
+                        lines.joinToString("\n"),
+                )
+            }
+        }
+        return sections.joinToString("\n\n").take(1_800)
+    }
+
+    private fun beginYingVoiceStoredRun(request: String) {
+        val clean = request.trim()
+        if (clean.isBlank()) return
+        if (yingVoicePendingRunId.isNotBlank()) {
+            finishYingVoiceStoredRun(
+                status = "completed",
+                assistantText = "",
+                interrupted = true,
+            )
+        }
+        if (yingVoiceStoredSessionId.isBlank()) {
+            yingVoiceStoredSessionId = yingSessionStore.openSession(
+                requestedSessionId = "",
+                title = "Ying voice",
+                entryId = "",
+            )
+        }
+        val context = JSONObject()
+            .put("surface", yingVoiceStoredSurface)
+            .put("source", "voice")
+            .put("provider", "qwen-audio-realtime")
+        val runId = yingSessionStore.startRun(
+            yingVoiceStoredSessionId,
+            clean,
+            context.toString(),
+        )
+        yingSessionStore.updateRunProgress(
+            runId,
+            "qwen-audio-realtime",
+            1,
+        )
+        yingVoicePendingRunId = runId
+    }
+
+    private fun finishYingVoiceStoredRun(
+        status: String,
+        assistantText: String,
+        interrupted: Boolean = false,
+    ) {
+        val runId = yingVoicePendingRunId
+        if (runId.isBlank()) return
+        val result = JSONObject()
+            .put("message", assistantText.trim())
+            .put("provider", "qwen-audio-realtime")
+            .put("voice", true)
+            .put("interrupted", interrupted)
+        runCatching {
+            yingSessionStore.finishRun(
+                runId,
+                status,
+                result.toString(),
+            )
+        }
+        yingVoicePendingRunId = ""
+    }
+
+    private fun startYingVoiceSession(
+        surface: String,
+        context: String,
+        allowCloud: Boolean,
+        conversationId: String,
+        noteAiAllowed: Boolean,
+    ) {
+        if (yingVoiceSessionActive) return
+        if (recording || yingVoiceActive) {
+            emitYingVoiceError(
+                code = "microphone_busy",
+                message = "The microphone is already in use.",
+                retryable = true,
+            )
+            return
+        }
+        val settings = JournalSettings.load(this)
+        val transportConfigured =
+            preferredYingVoiceQwen(settings) != null
+        if (
+            !YingVoicePrivacyPolicy.allowsCloud(
+                callerAllowsCloud = allowCloud,
+                serverConfigured = transportConfigured,
+                globalAiEnabled = settings.aiEnabled,
+                cloudConsent = settings.yingCloudConsent,
+                noteAiAllowed = noteAiAllowed,
+            )
+        ) {
+            when {
+                !noteAiAllowed -> emitYingVoiceError(
+                    code = "note_private",
+                    message = "Voice is unavailable for this private note.",
+                    retryable = true,
+                )
+                !allowCloud ||
+                    !settings.aiEnabled ||
+                    !settings.yingCloudConsent -> emitYingVoiceError(
+                        code = "cloud_disabled",
+                        message = "Cloud voice is off for this note.",
+                        retryable = true,
+                    )
+                else -> emitYingVoiceError(
+                    code = "server_unconfigured",
+                    message = "Configure a Qwen API key before using Ying voice.",
+                    retryable = true,
+                )
+            }
+            return
+        }
+        if (
+            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingYingVoiceStart = PendingYingVoiceStart(
+                surface = surface,
+                context = context,
+                allowCloud = allowCloud,
+                conversationId = conversationId,
+                noteAiAllowed = noteAiAllowed,
+            )
+            requestPermissions(
+                arrayOf(android.Manifest.permission.RECORD_AUDIO),
+                REQUEST_AUDIO_PERMISSION,
+            )
+            return
+        }
+        startYingVoiceSessionInternal(
+            surface,
+            context,
+            allowCloud,
+            conversationId,
+            noteAiAllowed,
+        )
+    }
+
+    private fun startYingVoiceSessionInternal(
+        surface: String,
+        context: String,
+        allowCloud: Boolean,
+        conversationId: String,
+        noteAiAllowed: Boolean,
+    ) {
+        val settings = JournalSettings.load(this)
+        val qwenConnection = preferredYingVoiceQwen(settings)
+        val transportConfigured =
+            qwenConnection != null
+        if (
+            !YingVoicePrivacyPolicy.allowsCloud(
+                callerAllowsCloud = allowCloud,
+                serverConfigured = transportConfigured,
+                globalAiEnabled = settings.aiEnabled,
+                cloudConsent = settings.yingCloudConsent,
+                noteAiAllowed = noteAiAllowed,
+            )
+        ) {
+            emitYingVoiceError(
+                code = if (!noteAiAllowed) {
+                    "note_private"
+                } else {
+                    if (!transportConfigured) {
+                        "server_unconfigured"
+                    } else {
+                        "cloud_disabled"
+                    }
+                },
+                message = if (!noteAiAllowed) {
+                    "Voice is unavailable for this private note."
+                } else {
+                    if (!transportConfigured) {
+                        "Configure a Qwen API key before using Ying voice."
+                    } else {
+                        "Cloud voice is off for this note."
+                    }
+                },
+                retryable = true,
+            )
+            return
+        }
+        val activeQwen = qwenConnection ?: return
+        val cleanSurface = surface.trim().takeIf { it == "post" } ?: "global"
+        val cleanContext = context.trim().take(2_000)
+        val cleanConversation = conversationId.trim().ifBlank {
+            UUID.randomUUID().toString()
+        }
+        yingVoiceStoredSessionId = yingSessionStore.openSession(
+            requestedSessionId = cleanConversation,
+            title = "Ying voice",
+            entryId = "",
+        )
+        yingVoiceStoredSurface = cleanSurface
+        yingVoiceDirectQwenActive = true
+        yingVoicePendingRunId = ""
+        val today = yingVoiceDayKey()
+        val budget = loadYingVoiceBudget().rollover(today)
+        if (!budget.allowsStart(YING_VOICE_DAILY_LIMIT_MS)) {
+            emitYingVoiceError(
+                code = "quota_exhausted",
+                message = "Daily Ying voice time is used up.",
+                retryable = false,
+            )
+            return
+        }
+        saveYingVoiceBudget(budget)
+        val generation = yingVoiceSessionController.beginSession()
+        yingVoiceSessionGeneration = generation
+        yingVoiceSessionActive = true
+        yingVoiceAecAvailable = false
+        yingVoiceAssistantSpeaking.set(false)
+        yingVoiceInterruptInFlight.set(false)
+        yingVoiceAudioStarted.set(false)
+        yingVoicePlaybackActive.set(false)
+        yingVoiceStartedAtElapsed = SystemClock.elapsedRealtime()
+        yingVoiceLastActivityAt = yingVoiceStartedAtElapsed
+        mainHandler.removeCallbacks(yingVoiceIdleRunnable)
+        mainHandler.removeCallbacks(yingVoiceMaxSessionRunnable)
+        mainHandler.postDelayed(
+            yingVoiceIdleRunnable,
+            YING_VOICE_IDLE_TIMEOUT_MS,
+        )
+        mainHandler.postDelayed(
+            yingVoiceMaxSessionRunnable,
+            YING_VOICE_MAX_SESSION_MS,
+        )
+        synchronized(yingVoiceBargeInLock) {
+            yingVoiceBargeInDetector.reset()
+        }
+        val transportStarted = AtomicBoolean(false)
+        lateinit var weatherTimeout: Runnable
+        fun launchTransport(weatherContext: String) {
+            fun currentTransportContext(): String {
+                val recent = yingVoiceRecentConversationContext(
+                    yingVoiceStoredSessionId,
+                )
+                val memoryQuery = if (cleanSurface == "post") {
+                    ""
+                } else {
+                    recent.takeLast(900)
+                }
+                val longTerm = runCatching {
+                    YingVoiceContext.formatLongTerm(
+                        yingPersonalContextStore.contextFor(
+                            memoryQuery,
+                            emptySet(),
+                        ),
+                    )
+                }.getOrDefault("")
+                return YingVoiceContext.assembleTransport(
+                    recent = recent,
+                    current = cleanContext,
+                    longTerm = longTerm,
+                    weather = weatherContext,
+                )
+            }
+            val transportListener = object : YingVoiceClient.Listener {
+                override fun onOpen() {
+                    mainHandler.post {
+                        if (
+                            generation != yingVoiceSessionGeneration ||
+                            !yingVoiceSessionActive
+                        ) {
+                            return@post
+                        }
+                        val connected =
+                            this@JournalMainActivity.yingVoiceSessionClient
+                        if (connected == null) {
+                            failYingVoiceSession(
+                                code = "connection_failed",
+                                message = "Ying voice could not start.",
+                                retryable = true,
+                                generation = generation,
+                            )
+                            return@post
+                        }
+                        ioExecutor.execute {
+                            val context = runCatching {
+                                currentTransportContext()
+                            }.getOrDefault("")
+                            mainHandler.post {
+                                if (
+                                    generation !=
+                                    yingVoiceSessionGeneration ||
+                                    !yingVoiceSessionActive ||
+                                    yingVoiceSessionClient !== connected
+                                ) {
+                                    return@post
+                                }
+                                if (
+                                    !connected.sendStart(
+                                        conversationId = cleanConversation,
+                                        surface = cleanSurface,
+                                        context = context,
+                                        allowCloud = allowCloud,
+                                    )
+                                ) {
+                                    failYingVoiceSession(
+                                        code = "connection_failed",
+                                        message = "Ying voice could not start.",
+                                        retryable = true,
+                                        generation = generation,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                override fun onEvent(event: YingVoiceEvent) {
+                    mainHandler.post {
+                        handleYingVoiceEvent(event, generation)
+                    }
+                }
+
+                override fun onClosed() {
+                    mainHandler.post {
+                        if (
+                            generation == yingVoiceSessionGeneration &&
+                            yingVoiceSessionActive
+                        ) {
+                            stopYingVoiceSessionInternal(emitClosed = true)
+                        }
+                    }
+                }
+
+                override fun onFailure(message: String) {
+                    mainHandler.post {
+                        failYingVoiceSession(
+                            code = "connection_failed",
+                            message = message.ifBlank {
+                                "Ying voice connection failed."
+                            },
+                            retryable = true,
+                            generation = generation,
+                        )
+                    }
+                }
+            }
+        val client: YingVoiceClient = YingDirectQwenVoiceClient(
+            apiKey = activeQwen.apiKey,
+            listener = transportListener,
+        )
+        val engine = YingVoiceAudioEngine(
+            applicationContext,
+            object : YingVoiceAudioEngine.Listener {
+                override fun onPcm16k(pcm: ByteArray, rms: Float) {
+                    if (
+                        generation != yingVoiceSessionGeneration ||
+                        !yingVoiceSessionActive
+                    ) {
+                        return
+                    }
+                    val activeClient =
+                        this@JournalMainActivity.yingVoiceSessionClient
+                    if (!yingVoicePlaybackActive.get()) {
+                        activeClient?.sendAudio(pcm)
+                        return
+                    }
+                    synchronized(yingVoicePrerollLock) {
+                        yingVoicePreroll.append(pcm)
+                    }
+                    if (rms > yingVoicePlaybackPeakRms) {
+                        yingVoicePlaybackPeakRms = rms
+                    }
+                    if (
+                        !yingVoiceAssistantSpeaking.get() ||
+                        !YingVoiceAudioPolicy.allowsAutomaticBargeIn(
+                            yingVoiceAecAvailable,
+                        )
+                    ) {
+                        return
+                    }
+                    val triggered = synchronized(yingVoiceBargeInLock) {
+                        yingVoiceBargeInDetector.feed(
+                            level = rms,
+                            nowMs = SystemClock.elapsedRealtime(),
+                        )
+                    }
+                    if (
+                        triggered &&
+                        yingVoiceInterruptInFlight.compareAndSet(
+                            false,
+                            true,
+                        )
+                    ) {
+                        Log.d(
+                            "YingVoice",
+                            "automatic barge rms=$rms " +
+                                "threshold=${yingVoiceBargeInDetector.activeThreshold}",
+                        )
+                        mainHandler.post {
+                            try {
+                                interruptYingVoiceSessionInternal(
+                                    generation,
+                                    automatic = true,
+                                )
+                            } finally {
+                                yingVoiceInterruptInFlight.set(false)
+                            }
+                        }
+                    }
+                }
+
+                override fun onPlaybackDrained() {
+                    mainHandler.post {
+                        if (generation == yingVoiceSessionGeneration) {
+                            yingVoicePlaybackActive.set(false)
+                            yingVoiceAssistantSpeaking.set(false)
+                            Log.d("YingVoice", "playback gate open")
+                            Log.d(
+                                "YingVoice",
+                                "playback peak=${yingVoicePlaybackPeakRms} " +
+                                    "echoFloor=${yingVoiceBargeInDetector.calibratedEchoFloor} " +
+                                    "threshold=${yingVoiceBargeInDetector.activeThreshold}",
+                            )
+                            synchronized(yingVoicePrerollLock) {
+                                yingVoicePreroll.clear()
+                            }
+                            synchronized(yingVoiceBargeInLock) {
+                                yingVoiceBargeInDetector.reset()
+                            }
+                            if (
+                                yingVoiceSessionController.state !=
+                                YingVoiceState.Reconnecting
+                            ) {
+                                emitYingVoiceEvent(
+                                    JSONObject()
+                                        .put("type", "playback_done")
+                                        .put("state", "listening"),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                override fun onPlaybackStarted() {
+                    mainHandler.post {
+                        if (
+                            generation == yingVoiceSessionGeneration &&
+                            yingVoiceSessionActive
+                        ) {
+                            synchronized(yingVoiceBargeInLock) {
+                                yingVoiceBargeInDetector
+                                    .beginAssistantSpeech(
+                                        SystemClock.elapsedRealtime(),
+                                    )
+                            }
+                            yingVoicePlaybackPeakRms = 0f
+                        }
+                    }
+                }
+
+                override fun onAudioFocusLost() {
+                    mainHandler.post {
+                        failYingVoiceSession(
+                            code = "audio_focus_lost",
+                            message = "Voice paused because audio focus changed.",
+                            retryable = true,
+                            generation = generation,
+                        )
+                    }
+                }
+
+                override fun onError(message: String) {
+                    mainHandler.post {
+                        failYingVoiceSession(
+                            code = "audio_unavailable",
+                            message = message.ifBlank {
+                                "Ying voice audio failed."
+                            },
+                            retryable = true,
+                            generation = generation,
+                        )
+                    }
+                }
+            },
+        )
+        yingVoiceSessionClient = client
+        yingVoiceAudioEngine = engine
+        if (!client.connect()) {
+            failYingVoiceSession(
+                code = "connection_failed",
+                message = "Ying voice is unavailable.",
+                retryable = true,
+                generation = generation,
+            )
+        }
+        }
+        weatherTimeout = Runnable {
+            if (
+                generation == yingVoiceSessionGeneration &&
+                yingVoiceSessionActive &&
+                transportStarted.compareAndSet(false, true)
+            ) {
+                yingVoiceWeatherCall?.cancel()
+                yingVoiceWeatherCall = null
+                launchTransport(
+                    "手机天气服务本次未及时返回实时预报。" +
+                        "用户问天气时说明暂时没有取到实时天气，" +
+                        "请稍后再问；不要建议打开手机自带天气 App，" +
+                        "也不要编造天气。",
+                )
+            }
+        }
+        mainHandler.postDelayed(
+            weatherTimeout,
+            YING_VOICE_WEATHER_TIMEOUT_MS,
+        )
+        yingVoiceWeatherCall = fetchYingVoiceForecast { result ->
+            mainHandler.post {
+                mainHandler.removeCallbacks(weatherTimeout)
+                if (
+                    generation != yingVoiceSessionGeneration ||
+                    !yingVoiceSessionActive
+                ) {
+                    return@post
+                }
+                yingVoiceWeatherCall = null
+                if (transportStarted.compareAndSet(false, true)) {
+                    val weatherContext = result.getOrNull()
+                        ?.voiceContext()
+                        ?: (
+                            "手机天气服务本次未返回实时预报。" +
+                                "用户问天气时说明暂时没有取到实时天气，" +
+                                "请稍后再问；不要建议打开手机自带天气 App，" +
+                                "也不要编造天气。"
+                            )
+                    launchTransport(weatherContext)
+                }
+            }
+        }
+    }
+
+    private fun startYingVoiceAudio(generation: Long) {
+        if (
+            generation != yingVoiceSessionGeneration ||
+            !yingVoiceSessionActive ||
+            !yingVoiceAudioStarted.compareAndSet(false, true)
+        ) {
+            return
+        }
+        val engine = yingVoiceAudioEngine
+        if (engine == null || !engine.startSession()) {
+            failYingVoiceSession(
+                code = "audio_unavailable",
+                message = "Could not start the microphone.",
+                retryable = true,
+                generation = generation,
+            )
+            return
+        }
+        yingVoiceAecAvailable = engine.diagnostics?.aecEnabled == true
+        val diagnostics = engine.diagnostics
+        emitYingVoiceEvent(
+            JSONObject()
+                .put("type", "diagnostics")
+                .put("aec_available", diagnostics?.aecAvailable == true)
+                .put("aec_enabled", diagnostics?.aecEnabled == true)
+                .put(
+                    "noise_suppressor",
+                    diagnostics?.noiseSuppressorEnabled == true,
+                )
+                .put("gain_control", diagnostics?.gainControlEnabled == true)
+                .put("source", diagnostics?.source.orEmpty()),
+        )
+    }
+
+    private fun interruptYingVoiceSession() {
+        interruptYingVoiceSessionInternal(
+            generation = yingVoiceSessionGeneration,
+            automatic = false,
+        )
+    }
+
+    private fun interruptYingVoiceSessionInternal(
+        generation: Long,
+        automatic: Boolean,
+    ) {
+        if (
+            generation != yingVoiceSessionGeneration ||
+            !yingVoiceSessionActive
+        ) {
+            return
+        }
+        val state = yingVoiceSessionController.state
+        if (
+            state != YingVoiceState.Speaking &&
+            state != YingVoiceState.Thinking &&
+            !yingVoicePlaybackActive.get()
+        ) {
+            return
+        }
+        val engine = yingVoiceAudioEngine
+        val playedMs = engine?.playedMs() ?: 0
+        val preroll = synchronized(yingVoicePrerollLock) {
+            yingVoicePreroll.drain()
+        }
+        engine?.flushPlayback()
+        yingVoiceAssistantSpeaking.set(false)
+        yingVoicePlaybackActive.set(false)
+        synchronized(yingVoiceBargeInLock) {
+            yingVoiceBargeInDetector.reset()
+        }
+        yingVoiceSessionController.onLocalBargeIn(generation)
+        val client = yingVoiceSessionClient
+        client?.sendCancel(playedMs)
+        preroll.forEach { client?.sendAudio(it) }
+        emitYingVoiceEvent(
+            JSONObject()
+                .put("type", "canceled")
+                .put("played_ms", playedMs.coerceAtLeast(0))
+                .put("automatic", automatic)
+                .put("local", true)
+                .put("state", yingVoiceStateName()),
+        )
+    }
+
+    private fun handleYingVoiceEvent(
+        event: YingVoiceEvent,
+        generation: Long,
+    ) {
+        if (
+            generation != yingVoiceSessionGeneration ||
+            !yingVoiceSessionActive
+        ) {
+            return
+        }
+        yingVoiceLastActivityAt = SystemClock.elapsedRealtime()
+        mainHandler.removeCallbacks(yingVoiceIdleRunnable)
+        mainHandler.postDelayed(
+            yingVoiceIdleRunnable,
+            YING_VOICE_IDLE_TIMEOUT_MS,
+        )
+        if (!yingVoiceSessionController.apply(event, generation)) return
+        Log.d(
+            "YingVoice",
+            "event=${event::class.simpleName} state=${yingVoiceStateName()}",
+        )
+        when (event) {
+            is YingVoiceEvent.Ready -> {
+                emitYingVoiceEvent(
+                    JSONObject()
+                        .put("type", "ready")
+                        .put("provider", event.provider)
+                        .put("model", event.model)
+                        .put("state", yingVoiceStateName()),
+                )
+                startYingVoiceAudio(generation)
+            }
+            YingVoiceEvent.Listening -> {
+                markYingVoicePlaybackIdle()
+                emitYingVoiceEvent(
+                    JSONObject().put("type", "listening"),
+                )
+            }
+            is YingVoiceEvent.Reconnecting -> {
+                yingVoiceAudioEngine?.flushPlayback()
+                markYingVoicePlaybackIdle()
+                emitYingVoiceEvent(
+                    JSONObject()
+                        .put("type", "reconnecting")
+                        .put("attempt", event.attempt)
+                        .put("max_attempts", event.maxAttempts)
+                        .put("state", yingVoiceStateName()),
+                )
+            }
+            is YingVoiceEvent.AsrPartial -> {
+                emitYingVoiceEvent(
+                    JSONObject()
+                        .put("type", "asr_partial")
+                        .put("text", event.text),
+                )
+            }
+            is YingVoiceEvent.AsrFinal -> {
+                val route = if (yingVoiceDirectQwenActive) {
+                    YingVoiceRoute.Conversation
+                } else {
+                    YingVoiceActionGate.route(event.text)
+                }
+                if (route is YingVoiceRoute.Conversation) {
+                    beginYingVoiceStoredRun(event.text)
+                } else {
+                    finishYingVoiceStoredRun(
+                        status = "completed",
+                        assistantText = "",
+                        interrupted = true,
+                    )
+                }
+                emitYingVoiceEvent(
+                    JSONObject()
+                        .put("type", "asr_final")
+                        .put("text", event.text)
+                        .put("final", true)
+                        .put(
+                            "journal_action",
+                            route is YingVoiceRoute.JournalAction,
+                        ),
+                )
+            }
+            YingVoiceEvent.Thinking -> {
+                emitYingVoiceEvent(
+                    JSONObject().put("type", "thinking"),
+                )
+            }
+            is YingVoiceEvent.ReplyDelta -> {
+                emitYingVoiceEvent(
+                    JSONObject()
+                        .put("type", "reply_delta")
+                        .put("text", event.text),
+                )
+            }
+            is YingVoiceEvent.AudioChunk -> {
+                if (yingVoicePlaybackActive.compareAndSet(false, true)) {
+                    Log.d("YingVoice", "playback gate closed")
+                }
+                yingVoiceAudioEngine?.enqueuePcm24k(event.pcm24k)
+            }
+            YingVoiceEvent.Speaking -> {
+                yingVoiceAssistantSpeaking.set(true)
+                synchronized(yingVoiceBargeInLock) {
+                    yingVoiceBargeInDetector.reset()
+                }
+                emitYingVoiceEvent(
+                    JSONObject().put("type", "speaking"),
+                )
+            }
+            is YingVoiceEvent.Canceled -> {
+                finishYingVoiceStoredRun(
+                    status = "completed",
+                    assistantText = "",
+                    interrupted = true,
+                )
+                markYingVoicePlaybackIdle()
+                yingVoiceAudioEngine?.flushPlayback()
+                emitYingVoiceEvent(
+                    JSONObject()
+                        .put("type", "canceled")
+                        .put("played_ms", event.playedMs.coerceAtLeast(0))
+                        .put("automatic", false)
+                        .put("local", false)
+                        .put("state", yingVoiceStateName()),
+                )
+            }
+            is YingVoiceEvent.ReplyDone -> {
+                finishYingVoiceStoredRun(
+                    status = "completed",
+                    assistantText = event.text,
+                )
+                yingVoiceAudioEngine?.finishPlayback()
+                if (!yingVoicePlaybackActive.get()) {
+                    markYingVoicePlaybackIdle()
+                }
+                emitYingVoiceEvent(
+                    JSONObject()
+                        .put("type", "reply_done")
+                        .put("text", event.text)
+                        .put("final", true)
+                        .put("audio_pending", yingVoicePlaybackActive.get())
+                        .put("state", yingVoiceStateName()),
+                )
+            }
+            is YingVoiceEvent.ToolRequest -> {
+                if (event.name == "get_device_weather") {
+                    handleYingVoiceWeatherTool(event, generation)
+                } else {
+                    emitYingVoiceEvent(
+                        JSONObject()
+                            .put("type", "tool_request")
+                            .put("call_id", event.callId)
+                            .put("name", event.name)
+                            .put("arguments", event.arguments),
+                    )
+                }
+            }
+            is YingVoiceEvent.Error -> {
+                failYingVoiceSession(
+                    code = event.code,
+                    message = event.message,
+                    retryable = event.retryable,
+                    generation = generation,
+                )
+            }
+            is YingVoiceEvent.Unknown -> {
+                if (
+                    event.type == "speech_started" &&
+                    !yingVoicePlaybackActive.get()
+                ) {
+                    emitYingVoiceEvent(
+                        JSONObject().put("type", "speech_started"),
+                    )
+                    if (
+                        yingVoiceSessionController.state ==
+                        YingVoiceState.Speaking
+                    ) {
+                        interruptYingVoiceSessionInternal(
+                            generation,
+                            automatic = true,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun handleYingVoiceWeatherTool(
+        event: YingVoiceEvent.ToolRequest,
+        generation: Long,
+    ) {
+        val dayOffset = event.arguments
+            .optInt("day_offset", 1)
+            .coerceIn(0, 1)
+        fetchYingVoiceForecast { result ->
+            mainHandler.post {
+                if (
+                    generation != yingVoiceSessionGeneration ||
+                    !yingVoiceSessionActive
+                ) {
+                    return@post
+                }
+                val output = result.fold(
+                    onSuccess = { forecast ->
+                        val day = if (dayOffset == 0) {
+                            forecast.today
+                        } else {
+                            forecast.tomorrow
+                        }
+                        JSONObject()
+                            .put("ok", true)
+                            .put("location", forecast.locationName)
+                            .put("day_offset", dayOffset)
+                            .put("date", day.date)
+                            .put("condition", day.conditionText)
+                            .put(
+                                "temperature_min_c",
+                                day.temperatureMinC,
+                            )
+                            .put(
+                                "temperature_max_c",
+                                day.temperatureMaxC,
+                            )
+                            .put("provider", forecast.provider)
+                    },
+                    onFailure = { error ->
+                        JSONObject()
+                            .put("ok", false)
+                            .put(
+                                "error",
+                                "实时天气暂时不可用",
+                            )
+                            .put(
+                                "detail",
+                                error.message.orEmpty().take(160),
+                            )
+                    },
+                ).toString()
+                val sent = yingVoiceSessionClient
+                    ?.sendToolResult(event.callId, output) == true
+                if (!sent) {
+                    failYingVoiceSession(
+                        code = "tool_result_failed",
+                        message = "Ying could not return the weather result.",
+                        retryable = true,
+                        generation = generation,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun fetchYingVoiceForecast(
+        callback: (Result<JournalWeatherForecast>) -> Unit,
+    ): Call? {
+        val settings = JournalSettings.load(this)
+        val latitude = settings.weatherLatitude
+        val longitude = settings.weatherLongitude
+        if (
+            latitude == null ||
+            longitude == null ||
+            !settings.weatherConfigured
+        ) {
+            callback(
+                Result.failure(
+                    IOException("Weather location is not configured."),
+                ),
+            )
+            return null
+        }
+        return weatherClient.fetchForecast(
+            latitude,
+            longitude,
+            settings.weatherLocationName,
+            callback,
+        )
+    }
+
+    private fun markYingVoicePlaybackIdle() {
+        yingVoiceAssistantSpeaking.set(false)
+        yingVoicePlaybackActive.set(false)
+        synchronized(yingVoicePrerollLock) {
+            yingVoicePreroll.clear()
+        }
+        synchronized(yingVoiceBargeInLock) {
+            yingVoiceBargeInDetector.reset()
+        }
+    }
+
+    private fun failYingVoiceSession(
+        code: String,
+        message: String,
+        retryable: Boolean,
+        generation: Long,
+    ) {
+        if (
+            generation != yingVoiceSessionGeneration ||
+            !yingVoiceSessionActive
+        ) {
+            return
+        }
+        yingVoiceSessionController.apply(
+            YingVoiceEvent.Error(
+                code = code,
+                message = message,
+                retryable = retryable,
+            ),
+            generation,
+        )
+        emitYingVoiceError(code, message, retryable)
+        finishYingVoiceStoredRun(
+            status = "error",
+            assistantText = "",
+        )
+        stopYingVoiceSessionInternal(emitClosed = false)
+    }
+
+    private fun emitYingVoiceError(
+        code: String,
+        message: String,
+        retryable: Boolean,
+    ) {
+        emitYingVoiceEvent(
+            JSONObject()
+                .put("type", "error")
+                .put("code", code)
+                .put("message", message)
+                .put("retryable", retryable),
+        )
+    }
+
+    private fun emitYingVoiceEvent(payload: JSONObject) {
+        emit("onYingVoiceEvent", payload)
+    }
+
+    private fun yingVoiceStateName(): String =
+        yingVoiceSessionController.state.name.lowercase(Locale.ROOT)
+
+    private fun stopYingVoiceSessionInternal(emitClosed: Boolean) {
+        finishYingVoiceStoredRun(
+            status = "completed",
+            assistantText = "",
+            interrupted = true,
+        )
+        yingVoiceWeatherCall?.cancel()
+        yingVoiceWeatherCall = null
+        val wasActive =
+            yingVoiceSessionActive ||
+                yingVoiceSessionClient != null ||
+                yingVoiceAudioEngine != null
+        if (wasActive && yingVoiceStartedAtElapsed > 0L) {
+            val today = yingVoiceDayKey()
+            val elapsed = (
+                SystemClock.elapsedRealtime() - yingVoiceStartedAtElapsed
+                ).coerceAtLeast(0L)
+            saveYingVoiceBudget(
+                loadYingVoiceBudget().record(
+                    dayKey = today,
+                    elapsedMs = elapsed,
+                    limitMs = YING_VOICE_DAILY_LIMIT_MS,
+                ),
+            )
+        }
+        yingVoiceStartedAtElapsed = 0L
+        yingVoiceStoredSessionId = ""
+        yingVoiceStoredSurface = "global"
+        yingVoicePendingRunId = ""
+        yingVoiceSessionActive = false
+        yingVoiceDirectQwenActive = false
+        pendingYingVoiceStart = null
+        yingVoiceSessionGeneration += 1
+        yingVoiceSessionController.stop()
+        yingVoiceAssistantSpeaking.set(false)
+        yingVoiceInterruptInFlight.set(false)
+        yingVoiceAudioStarted.set(false)
+        yingVoicePlaybackActive.set(false)
+        mainHandler.removeCallbacks(yingVoiceIdleRunnable)
+        mainHandler.removeCallbacks(yingVoiceMaxSessionRunnable)
+        synchronized(yingVoiceBargeInLock) {
+            yingVoiceBargeInDetector.reset()
+        }
+        val client = yingVoiceSessionClient
+        val engine = yingVoiceAudioEngine
+        yingVoiceSessionClient = null
+        yingVoiceAudioEngine = null
+        client?.disconnect(graceful = true)
+        runCatching { engine?.stopSession() }
+        if (emitClosed && wasActive) {
+            emitYingVoiceEvent(JSONObject().put("type", "closed"))
+        }
+    }
+
     private fun localTimelinePayload(): JSONObject {
         val settings = JournalSettings.load(this)
         val syncPending =
@@ -16642,6 +18162,104 @@ class JournalMainActivity : FragmentActivity() {
         }
 
         @JavascriptInterface
+        fun startYingVoiceSession(
+            surface: String,
+            context: String,
+            allowCloud: Boolean,
+            conversationId: String,
+            noteAiAllowed: Boolean,
+        ) {
+            mainHandler.post {
+                this@JournalMainActivity.startYingVoiceSession(
+                    surface,
+                    context,
+                    allowCloud,
+                    conversationId,
+                    noteAiAllowed,
+                )
+            }
+        }
+
+        @JavascriptInterface
+        fun interruptYingVoiceSession() {
+            mainHandler.post {
+                this@JournalMainActivity.interruptYingVoiceSession()
+            }
+        }
+
+        @JavascriptInterface
+        fun touchYingVoiceSession(): Boolean {
+            val active = yingVoiceSessionActive
+            mainHandler.post {
+                if (!yingVoiceSessionActive) return@post
+                yingVoiceLastActivityAt = SystemClock.elapsedRealtime()
+                mainHandler.removeCallbacks(yingVoiceIdleRunnable)
+                mainHandler.postDelayed(
+                    yingVoiceIdleRunnable,
+                    YING_VOICE_IDLE_TIMEOUT_MS,
+                )
+            }
+            return active
+        }
+
+        @JavascriptInterface
+        fun speakYingBackupReply(
+            text: String,
+            allowCloud: Boolean,
+        ): Boolean {
+            if (text.isBlank()) return false
+            this@JournalMainActivity.speakYingBackupReply(
+                text,
+                allowCloud,
+            )
+            return true
+        }
+
+        @JavascriptInterface
+        fun stopYingBackupSpeech() {
+            mainHandler.post {
+                this@JournalMainActivity.stopYingBackupSpeech()
+            }
+        }
+
+        @JavascriptInterface
+        fun sendYingVoiceToolResult(callId: String, output: String): Boolean {
+            val accepted = yingVoiceSessionActive &&
+                yingVoiceSessionClient != null
+            mainHandler.post {
+                val generation = yingVoiceSessionGeneration
+                if (
+                    generation != yingVoiceSessionGeneration ||
+                    !yingVoiceSessionActive
+                ) {
+                    return@post
+                }
+                val client = yingVoiceSessionClient ?: return@post
+                if (client.sendToolResult(callId.trim(), output)) return@post
+                failYingVoiceSession(
+                    code = "tool_result_failed",
+                    message = "Ying could not return the journal result.",
+                    retryable = true,
+                    generation = generation,
+                )
+            }
+            return accepted
+        }
+
+        @JavascriptInterface
+        fun stopYingVoiceSession() {
+            mainHandler.post {
+                this@JournalMainActivity.stopYingVoiceSessionInternal(
+                    emitClosed = true,
+                )
+            }
+        }
+
+        @JavascriptInterface
+        fun isYingVoiceSessionActive(): Boolean =
+            yingVoiceSessionActive
+
+        @JavascriptInterface
         fun listYingSessions(): String =
             this@JournalMainActivity.yingSessionStore
                 .listSessions()
@@ -18695,5 +20313,9 @@ class JournalMainActivity : FragmentActivity() {
         private const val AI_IMAGE_TARGET_BYTES = 6 * 1024 * 1024
         private const val IMAGE_VIEWER_MAX_EDGE = 2048
         private const val MAX_MEDIA_REFERENCE_SCAN_FILES = 1_000
+        private const val YING_VOICE_IDLE_TIMEOUT_MS = 45_000L
+        private const val YING_VOICE_MAX_SESSION_MS = 300_000L
+        private const val YING_VOICE_DAILY_LIMIT_MS = 30L * 60L * 1_000L
+        private const val YING_VOICE_WEATHER_TIMEOUT_MS = 2_800L
     }
 }

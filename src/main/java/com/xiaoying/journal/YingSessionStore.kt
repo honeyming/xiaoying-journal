@@ -272,7 +272,12 @@ class YingSessionStore(
                 result.put(
                     JSONObject()
                         .put("id", cursor.getString(0))
-                        .put("request", cursor.getString(1))
+                        .put(
+                            "request",
+                            YingRequestDisplay.sanitize(
+                                cursor.getString(1),
+                            ),
+                        )
                         .put("status", cursor.getString(2))
                         .put("result", parseObject(cursor.getString(3)))
                         .put("provider", cursor.getString(4))
@@ -361,6 +366,7 @@ class YingSessionStore(
                 val sessionId = cursor.getString(0)
                 if (!seen.add(sessionId)) continue
                 val request = cursor.getString(4)
+                val displayRequest = YingRequestDisplay.sanitize(request)
                 val parsed = parseObject(cursor.getString(5))
                 val response = parsed.optString("message")
                 val summary = cursor.getString(8).orEmpty()
@@ -370,7 +376,7 @@ class YingSessionStore(
                         .put("title", cursor.getString(1))
                         .put("updatedAt", cursor.getLong(2))
                         .put("runId", cursor.getString(3))
-                        .put("request", request.take(2_000))
+                        .put("request", displayRequest.take(2_000))
                         .put("response", response.take(2_000))
                         .put("provider", cursor.getString(6))
                         .put("status", cursor.getString(7))
@@ -379,7 +385,7 @@ class YingSessionStore(
                             "snippet",
                             YingSessionSearch.snippet(
                                 clean,
-                                listOf(summary, request, response)
+                                listOf(summary, displayRequest, response)
                                     .filter(String::isNotBlank)
                                     .joinToString("\n"),
                             ),
@@ -432,7 +438,12 @@ class YingSessionStore(
                 val stored = parseObject(cursor.getString(2))
                 result = JSONObject()
                     .put("sessionId", cursor.getString(0))
-                    .put("request", cursor.getString(1))
+                    .put(
+                        "request",
+                        YingRequestDisplay.sanitize(
+                            cursor.getString(1),
+                        ),
+                    )
                     .put("response", stored.optString("message"))
                     .put("status", cursor.getString(3))
             }
@@ -461,7 +472,9 @@ class YingSessionStore(
             arrayOf(sessionId),
         ).use { cursor ->
             if (cursor.moveToFirst()) {
-                goal = cursor.getString(0)
+                goal = YingRequestDisplay.sanitize(
+                    cursor.getString(0),
+                )
                 answer = parseObject(cursor.getString(1))
                     .optString("message")
             }
@@ -567,7 +580,12 @@ class YingSessionStore(
         ).use { cursor ->
             while (cursor.moveToNext()) {
                 runs += JSONObject()
-                    .put("request", cursor.getString(0))
+                    .put(
+                        "request",
+                        YingRequestDisplay.sanitize(
+                            cursor.getString(0),
+                        ),
+                    )
                     .put("result", parseObject(cursor.getString(1)))
             }
         }
@@ -654,7 +672,9 @@ class YingSessionStore(
                         .put("sessionId", cursor.getString(1))
                         .put(
                             "request",
-                            cursor.getString(2).take(300),
+                            YingRequestDisplay.sanitize(
+                                cursor.getString(2),
+                            ).take(300),
                         )
                         .put(
                             "retrievalQuery",
@@ -695,7 +715,9 @@ class YingSessionStore(
             while (cursor.moveToNext()) {
                 val result = parseObject(cursor.getString(1))
                 turns += YingConversationRollup.Turn(
-                    request = cursor.getString(0),
+                    request = YingRequestDisplay.sanitize(
+                        cursor.getString(0),
+                    ),
                     response = result.optString("message"),
                 )
             }

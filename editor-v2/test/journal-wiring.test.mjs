@@ -293,6 +293,13 @@ const yingCoordinatorSource = await readFile(
   ),
   "utf8",
 );
+const yingSessionStoreSource = await readFile(
+  new URL(
+    "../../src/main/java/com/xiaoying/journal/YingSessionStore.kt",
+    import.meta.url,
+  ),
+  "utf8",
+);
 const yingAgentLoopSource = await readFile(
   new URL(
     "../../src/main/java/com/xiaoying/journal/YingAgentLoop.kt",
@@ -856,11 +863,32 @@ test("keeps the first timeline title left aligned in Markdown and HTML", () => {
 test("keeps Ying result text inside the panel without horizontal scrolling", () => {
   assert.match(
     html,
-    /\.ying-result\{[\s\S]*?max-width:100%;[\s\S]*?overflow-x:hidden/,
+    /\.ying-result\{[\s\S]*?max-width:100%;[\s\S]*?overflow-x:clip/,
   );
   assert.match(
     html,
     /\.ying-chat-turn li\{[\s\S]*?overflow-wrap:anywhere;word-break:break-word/,
+  );
+  assert.match(
+    html,
+    /\.ying-chat-turn\{[\s\S]*?grid-template-columns:minmax\(0,1fr\)/,
+  );
+  assert.match(
+    html,
+    /\.ying-chat-turn p,\.ying-chat-turn \[data-ying-chat-copy\]\{[\s\S]*?white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word/,
+  );
+  assert.match(
+    html,
+    /\.ying-result \.memory-answer\{[\s\S]*?overflow-wrap:anywhere;word-break:break-word/,
+  );
+  assert.match(html, /displayPrompt:String\(prompt\|\|""\)\.trim\(\)/);
+  assert.match(
+    yingCoordinatorSource,
+    /YingRequestDisplay\.sanitize\(/,
+  );
+  assert.match(
+    yingSessionStoreSource,
+    /YingRequestDisplay\.sanitize\(/,
   );
 });
 
@@ -2594,6 +2622,165 @@ test("adds voice dictation to the shared Ying input", () => {
   assert.match(activitySource, /JSONObject\(\)\.put\("text", text\)/);
 });
 
+test("adds an explicit full-duplex Ying voice session without auto-listening", () => {
+  assert.match(html, /id="yingVoiceSession"/);
+  assert.match(html, /id="yingVoiceSessionLabel">Voice</);
+  assert.match(html, /data-mode="idle"/);
+  assert.match(html, /id="yingVoiceMode"/);
+  assert.match(
+    html,
+    /id="yingVoiceAction"[\s\S]{0,160}data-mode="attach"/,
+  );
+  assert.match(html, /native\.startYingVoiceSession/);
+  assert.match(html, /native\.interruptYingVoiceSession/);
+  assert.match(html, /native\.stopYingVoiceSession/);
+  assert.match(html, /onYingVoiceEvent:function/);
+  assert.match(html, /function handleYingVoiceEvent/);
+  assert.match(
+    html,
+    /type==="speech_started"[\s\S]*?yingVoiceUserTurn=null;[\s\S]*?yingVoiceAssistantTurn=null/,
+  );
+  assert.match(html, /event\.journal_action===true/);
+  assert.match(
+    html,
+    /event\.journal_action===true[\s\S]*?submitYingPrompt\(prompt,true\)/,
+  );
+  assert.match(html, /function stopYingVoiceSession/);
+  assert.match(
+    html,
+    /renderYingEditorQuickActions\(\s*next\.page!=="telegram"/,
+  );
+  assert.match(html, /function yingHasEditablePostTarget\(\)/);
+  assert.match(html, /event\.audio_pending===true/);
+  assert.match(html, /if\(event\.local===true\)/);
+  assert.match(activitySource, /\.put\("local",\s*true\)/);
+  assert.match(html, /speaking:"Interrupt"/);
+  assert.match(html, /type==="playback_done"/);
+  assert.match(html, /function updateYingVoiceModeButton\(\)/);
+  assert.match(html, /yingVoiceAutoClose/);
+  assert.match(
+    html,
+    /type==="playback_done"[\s\S]*?if\(yingVoiceAutoClose&&!yingVoiceKeepOpenForAction\)\{\s*stopYingVoiceSession\(\)/,
+  );
+  assert.match(
+    html,
+    /function updateYingComposer\(\)[\s\S]*?\$\("yingVoiceAction"\)\.dataset\.mode="attach"/,
+  );
+  assert.match(
+    html,
+    /function updateYingComposer\(\)[\s\S]*?\$\("yingSend"\)\.disabled=/,
+  );
+  assert.match(
+    html,
+    /\$\("yingVoiceSession"\)\.onclick=function\(\)\{\s*if\(yingVoiceFallbackSpeaking\)[\s\S]*?if\(yingVoiceRecording\)/,
+  );
+  assert.match(html, /Speaking · tap to interrupt/);
+  assert.match(
+    html,
+    /if\(yingVoiceSessionActive&&native\.stopYingVoiceSession\)/,
+  );
+  const voiceHandlerStart = html.indexOf("function handleYingVoiceEvent");
+  const voiceHandlerEnd = html.indexOf(
+    "function appendYingInline",
+    voiceHandlerStart,
+  );
+  const voiceHandlerSource = html.slice(
+    voiceHandlerStart,
+    voiceHandlerEnd,
+  );
+  assert.ok(voiceHandlerStart >= 0 && voiceHandlerEnd > voiceHandlerStart);
+  assert.doesNotMatch(voiceHandlerSource, /\.applyCommand\(/);
+  assert.match(
+    activitySource,
+    /fun startYingVoiceSession\([\s\S]*?allowCloud: Boolean,[\s\S]*?conversationId: String/,
+  );
+  assert.match(activitySource, /fun interruptYingVoiceSession\(\)/);
+  assert.match(activitySource, /fun stopYingVoiceSession\(\)/);
+  assert.match(activitySource, /emit\("onYingVoiceEvent"/);
+  assert.doesNotMatch(activitySource, /YingVoiceSessionClient\(/);
+  assert.match(activitySource, /YingDirectQwenVoiceClient\(/);
+  assert.match(activitySource, /preferredYingVoiceQwen\(/);
+  assert.match(activitySource, /YingVoiceAudioEngine\(/);
+  assert.match(activitySource, /YingVoiceBargeInDetector\(/);
+  assert.match(activitySource, /weatherClient\.fetchForecast/);
+  assert.match(activitySource, /voiceContext\(\)/);
+  assert.match(activitySource, /YING_VOICE_WEATHER_TIMEOUT_MS/);
+  assert.match(activitySource, /yingSessionStore\.startRun/);
+  assert.match(activitySource, /yingSessionStore\.finishRun/);
+  assert.match(activitySource, /yingSessionStore\.recentConversation/);
+  assert.match(activitySource, /conversationSummary\(/);
+  assert.match(activitySource, /YingConversationRollup\.RECENT_TURNS/);
+  assert.match(activitySource, /YingVoiceContext\.formatLongTerm/);
+  assert.match(activitySource, /YingVoiceContext\.assembleTransport/);
+  assert.match(
+    yingAgentLoopSource,
+    /page != "editor" && page != "timeline-post"/,
+  );
+  assert.match(html, /rememberYingSession\(conversationId\)/);
+  assert.match(activitySource, /handleYingVoiceWeatherTool/);
+  assert.match(activitySource, /sendToolResult/);
+  assert.match(html, /yingVoiceLastUserText/);
+  assert.match(html, /event\.name\|\|""\)==="ying_journal_action"/);
+  assert.match(html, /function handleYingVoiceToolRequest/);
+  assert.match(html, /operation==="apply"/);
+  assert.match(html, /operation==="undo"/);
+  assert.match(html, /operation==="dismiss"/);
+  assert.match(html, /native\.sendYingVoiceToolResult/);
+  assert.match(html, /keepVoice:true/);
+  assert.match(html, /voiceTool:true/);
+  assert.match(html, /if\(voiceTool\)\{\s*runRequest\.quickAction=true/);
+  assert.match(html, /function completeYingVoicePlan/);
+  assert.match(html, /quality_issues:qualityIssues/);
+  assert.match(html, /quality_ready:/);
+  assert.match(html, /function startYingVoiceToolKeepAlive/);
+  assert.match(html, /native\.touchYingVoiceSession/);
+  assert.match(html, /function startYingVoiceBackupTurn/);
+  assert.match(html, /function rememberYingVoiceFallback/);
+  assert.match(html, /Online voice limit reached\. Switching to backup voice\./);
+  assert.match(
+    html,
+    /Online voice is not configured\. Using local dictation\./,
+  );
+  assert.match(
+    html,
+    /code==="note_private"\|\|\s*code==="cloud_disabled"\|\|\s*code==="server_unconfigured"/,
+  );
+  assert.match(
+    html,
+    /submitYingPrompt\(text,yingVoiceFallbackCloudAllowed,\{\s*skipUserTurn:true/,
+  );
+  assert.match(html, /function finishYingVoiceBackupReply/);
+  assert.match(html, /native\.speakYingBackupReply/);
+  assert.match(html, /native\.stopYingBackupSpeech/);
+  assert.match(html, /type==="backup_reply_done"/);
+  assert.match(html, /type==="backup_speech_error"/);
+  assert.match(html, /event\.engine==="qwen-tts"/);
+  assert.match(html, /type==="backup_speech_fallback"/);
+  assert.match(activitySource, /fun sendYingVoiceToolResult/);
+  assert.match(activitySource, /fun touchYingVoiceSession/);
+  assert.match(activitySource, /fun speakYingBackupReply/);
+  assert.match(activitySource, /fun stopYingBackupSpeech/);
+  assert.match(activitySource, /yingBackupSpeech/);
+  assert.match(activitySource, /backup_reply_done/);
+  assert.match(activitySource, /YingQwenBackupTtsClient\(/);
+  assert.match(activitySource, /\.put\("engine", "qwen-tts"\)/);
+  assert.match(activitySource, /type", "backup_speech_fallback"/);
+  assert.match(activitySource, /yingVoiceDirectQwenActive/);
+  assert.match(activitySource, /YingVoiceRoute\.Conversation/);
+  assert.match(activitySource, /YingVoiceEvent\.Reconnecting/);
+  assert.match(activitySource, /\.put\("type", "reconnecting"\)/);
+  assert.match(html, /type==="reconnecting"/);
+  assert.match(html, /reconnecting:"Cancel"/);
+  assert.match(activitySource, /onStop\(\)[\s\S]*?stopYingVoiceSession/);
+  assert.match(activitySource, /onDestroy\(\)[\s\S]*?stopYingVoiceSession/);
+  assert.match(
+    html,
+    /function syncYingVoiceSessionWithNative\(\)/,
+  );
+  assert.match(html, /document\.addEventListener\("visibilitychange"/);
+  assert.match(activitySource, /fun isYingVoiceSessionActive\(\): Boolean/);
+});
+
 test("shows attachment-only Ying turns after sending", () => {
   assert.match(html, /function renderYingUserAttachments\(/);
   assert.match(
@@ -2778,7 +2965,10 @@ test("adds lightweight editor AI actions and vocabulary tag suggestions", () => 
   assert.match(html, /window\.XiaoyingEditorV2\.suggestTags/);
   assert.match(html, /timelineEntry[\s\S]*?editorV2State\.tags\|\|\[\]/);
   assert.match(html, /function addYingEditorSuggestedTag\(/);
-  assert.match(html, /next\.page==="editor"\|\|next\.page==="timeline-post"/);
+  assert.match(
+    html,
+    /renderYingEditorQuickActions\(\s*next\.page!=="telegram"/,
+  );
   assert.doesNotMatch(html, /class="ying-quick-label"/);
   assert.match(html, /function renderYingTimelineSuggestions\(/);
   assert.match(html, /function applyYingTimelineSuggestion\(/);
@@ -2958,7 +3148,7 @@ test("lets the owner apply only selected parts of a Ying plan", () => {
   assert.match(html, /function resetYingPlanToOriginal\(/);
   assert.match(
     html,
-    /editorSourceHtml:String\([\s\S]*?snapshot&&\(snapshot\.planHtml\|\|snapshot\.pageHtml\)\|\|html/,
+    /editorSourceHtml:String\([\s\S]*?snapshot&&\(snapshot\.planHtml\|\|snapshot\.pageHtml\)\|\|snapshotSource/,
   );
   assert.match(html, /window\.XiaoyingEditorV2\.planCommand\(/);
   assert.match(html, /appendYingPlanPresetControls\(\s*timelineDiff/);
@@ -3501,7 +3691,7 @@ test("gates Ying cloud context and keeps a local path", () => {
   assert.match(html, /native\.getYingCloudConsent\(/);
   assert.match(html, /native\.setYingCloudConsent\(/);
   assert.match(html, /cloud:!!cloud/);
-  assert.match(html, /function submitYingPrompt\(prompt,cloud\)/);
+  assert.match(html, /function submitYingPrompt\(prompt,cloud,options\)/);
   assert.match(html, /provider:yingProvider/);
 });
 
@@ -4236,8 +4426,11 @@ test("opens timeline Ying from a read-only post snapshot", () => {
   assert.match(source, /page:"timeline-post"/);
   assert.match(
     source,
-    /editorSourceHtml:String\([\s\S]*?snapshot&&\(snapshot\.planHtml\|\|snapshot\.pageHtml\)\|\|html/,
+    /editorSourceHtml:String\([\s\S]*?snapshot&&\(snapshot\.planHtml\|\|snapshot\.pageHtml\)\|\|snapshotSource/,
   );
+  assert.match(source, /var snapshotSource=html/);
+  assert.match(source, /ensureBlockIdsInHtml\(\s*html\s*\)/);
+  assert.match(source, /buildAiSnapshot\(\s*snapshotSource,\s*snapshotOptions\s*\)/);
   assert.doesNotMatch(source, /openEditorV2\(entry\)/);
   assert.match(html, /function applyYingPlanToTimelinePost/);
   assert.match(html, /applyToPost\.textContent="Apply edit"/);
@@ -4253,6 +4446,10 @@ test("opens timeline Ying from a read-only post snapshot", () => {
   assert.match(
     html,
     /var timelinePageSource=window\.XiaoyingEditorV2\.expandSnippetHtml\([\s\S]*?if\(noteCanvasIsPageSource\(timelinePageSource\)\)\{[\s\S]*?pageEditor:true,[\s\S]*?applyEditorV2AiPlan\(\)/,
+  );
+  assert.match(
+    html,
+    /var beforeHtml=editorV2State\.api\.getHtml\(\);[\s\S]*?var snapshot=editorV2AiSnapshot\(\);[\s\S]*?activePlan=yingRemapTimelinePlanToSnapshot\([\s\S]*?editorV2State\.api\.previewCommand\(/,
   );
   assert.match(
     html,

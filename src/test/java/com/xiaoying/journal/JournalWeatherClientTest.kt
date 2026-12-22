@@ -78,4 +78,34 @@ class JournalWeatherClientTest {
         }
         assertTrue(failure is IOException)
     }
+
+    @Test
+    fun parsesTodayAndTomorrowForRealtimeYingContext() {
+        val forecast = JournalWeatherClient.parseForecast(
+            JSONObject(
+                """
+                {
+                  "current": {
+                    "time": "2026-12-22T20:10",
+                    "temperature_2m": 1.4,
+                    "weather_code": 0
+                  },
+                  "daily": {
+                    "time": ["2026-12-22", "2026-12-23"],
+                    "weather_code": [0, 71],
+                    "temperature_2m_min": [-5.2, -7.1],
+                    "temperature_2m_max": [3.6, -1.2]
+                  }
+                }
+                """.trimIndent(),
+            ),
+            "示例城市",
+        )
+
+        assertEquals("晴", forecast.currentConditionText)
+        assertEquals("2026-12-23", forecast.tomorrow.date)
+        assertEquals("下雪", forecast.tomorrow.conditionText)
+        assertTrue(forecast.voiceContext().contains("示例城市"))
+        assertTrue(forecast.voiceContext().contains("明天"))
+    }
 }

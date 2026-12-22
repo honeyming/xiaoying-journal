@@ -930,11 +930,13 @@ class YingAgentLoop(
                 !EDITOR_PLAN_ONLY_REQUEST_REGEX.containsMatchIn(prompt)
 
         private fun editorRuntimeDirective(context: JSONObject): String {
-            if (context.optString("page") != "editor") return ""
+            val page = context.optString("page")
+            if (page != "editor" && page != "timeline-post") return ""
             val snapshot = context.optJSONObject("editorSnapshot") ?: return ""
             if (snapshot.length() == 0) return ""
             val scope = if (
-                context.optString("postScope") == "current-post"
+                context.optString("postScope") == "current-post" ||
+                    page == "timeline-post"
             ) {
                 "This editor Y request is scoped to the open post only. " +
                     "Work from currentPost and editorSnapshot. Do not search " +

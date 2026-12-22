@@ -4302,20 +4302,27 @@
       width:52px;background:var(--pink)
     }
     .ying-chat-turn{
-      display:grid;gap:4px;margin:9px 0;padding:7px 2px;
+      display:grid;grid-template-columns:minmax(0,1fr);gap:4px;
+      min-width:0;max-width:100%;margin:9px 0;padding:7px 2px;
       border-radius:12px;background:transparent
     }
     .ying-chat-turn.user{
-      width:fit-content;max-width:88%;margin-left:auto;
+      width:fit-content;min-width:0;max-width:88%;
+      margin-left:auto;justify-self:end;
       padding:8px 11px;background:var(--pink-field)
     }
+    .ying-chat-turn>*{
+      min-width:0;max-width:100%
+    }
     .ying-chat-turn strong{
+      display:block;min-width:0;max-width:100%;
       color:var(--muted);font-size:9px;letter-spacing:.06em;
       text-transform:uppercase
     }
-    .ying-chat-turn p{
+    .ying-chat-turn p,.ying-chat-turn [data-ying-chat-copy]{
       margin:0;color:var(--text);font-size:13px;line-height:1.55;
-      white-space:pre-wrap;overflow-wrap:anywhere
+      min-width:0;max-width:100%;
+      white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word
     }
     .ying-chat-turn.assistant p{white-space:normal}
     .ying-chat-attachments{
@@ -4342,7 +4349,8 @@
     }
     .ying-chat-turn .ying-rich-heading{
       margin:8px 0 2px;color:var(--text);font-size:13px;
-      font-weight:760;line-height:1.45
+      font-weight:760;line-height:1.45;
+      overflow-wrap:anywhere;word-break:break-word
     }
     .ying-rich-text{white-space:normal}
     .ying-chat-turn ul,.ying-chat-turn ol{
@@ -4531,8 +4539,62 @@
     .ying-circle-button[data-mode="recording"]{color:var(--pink)}
     .ying-circle-button[data-mode="send"]{color:var(--pink)}
     .ying-circle-button:active{transform:scale(.94);color:var(--pink)}
+    .ying-circle-button:disabled{
+      opacity:.34;transform:none;color:var(--muted)
+    }
     .ying-circle-button:focus-visible{
       outline:2px solid var(--pink);outline-offset:2px
+    }
+    .ying-session-button{
+      position:relative;display:flex;align-items:center;justify-content:center;
+      gap:6px;width:auto;min-width:86px;padding:0 12px 0 8px;
+      border-radius:999px;color:var(--control-ink);
+      transition:color .16s ease,background-color .16s ease
+    }
+    .ying-session-button svg.ying-session-icon{
+      display:block;width:24px;height:24px;flex:none
+    }
+    .ying-session-button span{
+      font-size:12px;font-weight:650;line-height:1;white-space:nowrap
+    }
+    .ying-session-button::after{
+      content:"";position:absolute;left:24px;top:8px;width:6px;height:6px;
+      border-radius:50%;background:currentColor;opacity:0;transform:scale(.5);
+      transition:opacity .16s ease,transform .16s ease
+    }
+    .ying-session-button[data-mode="connecting"],
+    .ying-session-button[data-mode="listening"],
+    .ying-session-button[data-mode="thinking"],
+    .ying-session-button[data-mode="speaking"]{
+      background:var(--pink-field);color:var(--pink)
+    }
+    .ying-session-button[data-mode="error"]{
+      background:var(--control-bg);color:var(--danger)
+    }
+    .ying-session-button[data-mode="connecting"]::after,
+    .ying-session-button[data-mode="listening"]::after,
+    .ying-session-button[data-mode="thinking"]::after,
+    .ying-session-button[data-mode="speaking"]::after,
+    .ying-session-button[data-mode="reconnecting"]::after,
+    .ying-session-button[data-mode="error"]::after{
+      opacity:.9;transform:scale(1)
+    }
+    .ying-session-button[data-mode="listening"] .ying-session-icon,
+    .ying-session-button[data-mode="thinking"] .ying-session-icon,
+    .ying-session-button[data-mode="speaking"] .ying-session-icon,
+    .ying-session-button[data-mode="connecting"] .ying-session-icon,
+    .ying-session-button[data-mode="reconnecting"] .ying-session-icon{
+      animation:ying-voice-breathe 1.65s ease-in-out infinite
+    }
+    @keyframes ying-voice-breathe{
+      0%,100%{transform:scale(.94);opacity:.72}
+      50%{transform:scale(1);opacity:1}
+    }
+    @media(prefers-reduced-motion:reduce){
+      .ying-session-button,.ying-session-button::after,
+      .ying-session-button .ying-session-icon{
+        animation:none!important;transition:none!important
+      }
     }
     .ying-attachments{
       display:flex;gap:6px;overflow-x:auto;padding:1px 0 3px;
@@ -4600,10 +4662,21 @@
       display:none;align-items:center;min-height:16px;padding:0 5px
     }
     .ying-send-row.has-status{display:flex}
+    .ying-send-row:has(.ying-run-status:not([hidden])){display:flex}
     .ying-run-status{
       color:var(--muted);font-size:10px
     }
     .ying-run-status[hidden]{display:none}
+    .ying-voice-mode{
+      margin-left:auto;min-height:26px;padding:0 9px;
+      border:1px solid var(--line);border-radius:999px;
+      background:transparent;color:var(--muted);
+      font:inherit;font-size:11px;line-height:1
+    }
+    .ying-voice-mode:active{
+      background:var(--pink-field);color:var(--pink)
+    }
+    .ying-voice-mode[hidden]{display:none}
     .ying-timeline{
       flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;
       overscroll-behavior:contain;
@@ -4619,6 +4692,7 @@
       width:28px;height:28px;display:grid;place-items:center;border-radius:50%;
       background:var(--pink-field);color:var(--pink);font-size:11px;font-weight:800
     }
+    .ying-step>div{min-width:0;max-width:100%}
     .ying-step strong{display:block;font-size:12px}
     .ying-step p,.ying-step pre{
       margin:3px 0 0;color:var(--muted);font-size:12px;line-height:1.5;
@@ -4626,10 +4700,18 @@
     }
     .ying-result{
       padding:13px;border:1px solid var(--line);border-radius:14px;
-      max-width:100%;min-width:0;overflow-x:hidden;
+      max-width:100%;min-width:0;overflow-x:clip;
       background:var(--control-bg)
     }
-    .ying-result .memory-answer{font-size:14px}
+    .ying-result .memory-answer{
+      min-width:0;max-width:100%;font-size:14px;
+      overflow-wrap:anywhere;word-break:break-word
+    }
+    .ying-result p,.ying-result li,.ying-result pre,
+    .ying-result .memory-answer,.ying-plan-source{
+      overflow-wrap:anywhere;word-break:break-word
+    }
+    .ying-result pre{max-width:100%;white-space:pre-wrap}
     .ying-change-groups{display:grid;gap:5px;margin-top:10px}
     .ying-change-group{
       display:grid;grid-template-columns:58px minmax(0,1fr);gap:7px;
@@ -4909,7 +4991,11 @@
       background:var(--pink);color:var(--send-ink);font-size:13px;font-weight:750
     }
     .memory-save-note:disabled{opacity:.55}
-    .memory-answer{white-space:pre-wrap;font-size:14px;line-height:1.62}
+    .memory-answer{
+      min-width:0;max-width:100%;white-space:pre-wrap;
+      font-size:14px;line-height:1.62;
+      overflow-wrap:anywhere;word-break:break-word
+    }
     .memory-group{margin-top:12px}
     .memory-group>strong{display:block;margin-bottom:6px;font-size:13px}
     .memory-source-label{
@@ -10204,16 +10290,22 @@
               </svg>
             </button>
             <div class="ying-input-actions">
-              <button class="ying-circle-button" id="yingVoiceAction"
-                      data-mode="voice"
-                      type="button" aria-label="Record a voice request">
-                <svg class="ying-voice-icon" viewBox="0 0 24 24" fill="none"
-                     stroke="currentColor" stroke-width="1.2"
-                     stroke-linecap="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="9.2"></circle>
-                  <circle cx="9.5" cy="12" r="1" fill="currentColor" stroke="none"></circle>
-                  <path d="M11.3 9.9a3 3 0 0 1 0 4.2M13.2 8.3a5.4 5.4 0 0 1 0 7.4"></path>
+              <button class="ying-circle-button ying-session-button"
+                      id="yingVoiceSession" data-mode="idle"
+                      type="button"
+                      aria-label="Start Ying voice conversation">
+                <svg class="ying-session-icon" viewBox="0 0 24 24"
+                     fill="none" stroke="currentColor" stroke-width="1.25"
+                     stroke-linecap="round" stroke-linejoin="round"
+                     aria-hidden="true">
+                  <path d="M12 3.6c1.8 1.4 3.3 3 4.4 4.8 1.3 2.1 1.1 4-.6 5.7-1.2 1.2-2.4 2.7-3.5 4.7-1-2-2.3-3.5-3.5-4.7-1.7-1.7-1.9-3.6-.6-5.7C9 6.6 10.4 5 12 3.6Z"></path>
+                  <path d="M9.4 10.3c.9.8 1.8 1.2 2.6 1.2s1.7-.4 2.6-1.2M9.5 12.8c.8.5 1.6.8 2.5.8s1.7-.3 2.5-.8"></path>
                 </svg>
+                <span id="yingVoiceSessionLabel">Voice</span>
+              </button>
+              <button class="ying-circle-button" id="yingVoiceAction"
+                      data-mode="attach"
+                      type="button" aria-label="Add attachment">
                 <svg class="ying-plus-icon" viewBox="0 0 24 24" fill="none"
                      stroke="currentColor" stroke-width="1.15"
                      stroke-linecap="round" aria-hidden="true">
@@ -10222,7 +10314,8 @@
                 </svg>
               </button>
               <button class="ying-circle-button ying-send-button" id="yingSend"
-                      type="button" data-mode="attach" aria-label="Add attachment">
+                      type="button" data-mode="send" aria-label="Send to Ying"
+                      disabled>
                 <svg class="ying-add-icon" viewBox="0 0 24 24" fill="none"
                      stroke="currentColor" stroke-width="1.15"
                      stroke-linecap="round" aria-hidden="true">
@@ -10293,6 +10386,10 @@
         </div>
         <div class="ying-send-row">
           <span class="ying-run-status" id="yingRunStatus" hidden></span>
+          <button class="ying-voice-mode" id="yingVoiceMode"
+                  type="button" aria-label="Voice session mode" hidden>
+            Auto-close
+          </button>
         </div>
       </div>
     </div>
@@ -12190,6 +12287,31 @@
   var yingWorkspaceRefreshTimer = 0;
   var yingAttachments = [];
   var yingVoiceRecording = false;
+  var yingVoiceSessionActive = false;
+  var yingVoiceSessionState = "idle";
+  var yingVoiceUserTurn = null;
+  var yingVoiceAssistantTurn = null;
+  var yingVoiceAssistantText = "";
+  var yingVoiceLastUserText = "";
+  var yingVoiceToolPending = null;
+  var yingVoicePlanBridge = null;
+  var yingVoiceKeepOpenForAction = false;
+  var yingVoiceToolKeepAliveTimer = 0;
+  var yingVoiceFallbackMode = false;
+  var yingVoiceFallbackPersistent = false;
+  var yingVoiceFallbackTransient = false;
+  var yingVoiceFallbackSpeaking = false;
+  var yingVoiceFallbackCloudAllowed = true;
+  var yingVoiceFallbackSpeakPending = false;
+  var yingVoicePendingConsent = false;
+  var yingVoiceErrorTimer = 0;
+  var yingVoiceAudioDiagnostics = {};
+  var yingVoiceAutoClose = true;
+  try{
+    yingVoiceAutoClose=
+      localStorage.getItem("xiaoying-ying-voice-auto-close")!=="0";
+  }catch(error){}
+  refreshYingVoiceFallbackState();
   var yingStyleCaptureRequestId = "";
   var yingContextRequest = {};
   var yingEditorPolishTarget = "";
@@ -17163,17 +17285,13 @@
     var hasText=!!(input&&input.value.trim());
     var hasFiles=yingAttachments.length>0;
     var running=!!yingRequestId;
-    $("yingVoiceAction").dataset.mode=
-      running?"voice":(hasText||hasFiles?"attach":"voice");
-    $("yingSend").dataset.mode=
-      running?"stop":(hasText||hasFiles?"send":"attach");
-    $("yingVoiceAction").setAttribute(
-      "aria-label",
-      hasText||hasFiles?"Add attachment":"Record a voice request"
-    );
+    $("yingVoiceAction").dataset.mode="attach";
+    $("yingVoiceAction").setAttribute("aria-label","Add attachment");
+    $("yingSend").dataset.mode=running?"stop":"send";
+    $("yingSend").disabled=!running&&!hasText&&!hasFiles;
     $("yingSend").setAttribute(
       "aria-label",
-      running?"Stop Ying":(hasText||hasFiles?"Send to Ying":"Add attachment")
+      running?"Stop Ying":"Send to Ying"
     );
     updateYingInputHeight();
   }
@@ -17224,12 +17342,14 @@
     journalAiEnabled=!!enabled;
     var toggle=$("journalAiEnabled");
     if(toggle)toggle.checked=journalAiEnabled;
+    if(!journalAiEnabled&&yingVoiceSessionActive)stopYingVoiceSession();
     if(native.setJournalAiEnabled){
       native.setJournalAiEnabled(journalAiEnabled);
     }
   }
   function setYingCloudPreference(enabled){
     yingCloudConsent=!!enabled;
+    if(!yingCloudConsent&&yingVoiceSessionActive)stopYingVoiceSession();
     if(native.setYingCloudConsent){
       native.setYingCloudConsent(yingCloudConsent);
     }
@@ -17318,6 +17438,7 @@
     var label=document.createElement("strong");
     label.textContent=role==="user"?"You":"Ying";
     var copy=document.createElement("div");
+    copy.setAttribute("data-ying-chat-copy","true");
     if(content){
       if(role==="user")copy.textContent=content;
       else renderYingRichText(copy,content);
@@ -17331,6 +17452,816 @@
       renderYingDraftCards(draftItems,turn);
     }
     $("yingOutput").appendChild(turn);
+    return turn;
+  }
+  function yingVoiceSessionIsActiveState(state){
+    return state==="connecting"||
+      state==="listening"||
+      state==="thinking"||
+      state==="speaking"||
+      state==="reconnecting";
+  }
+  function yingVoiceFallbackDayKey(){
+    return new Date(Date.now()+8*60*60*1000)
+      .toISOString()
+      .slice(0,10);
+  }
+  function refreshYingVoiceFallbackState(){
+    yingVoiceFallbackTransient=false;
+    yingVoiceFallbackSpeaking=false;
+    yingVoiceFallbackSpeakPending=false;
+    yingVoiceFallbackPersistent=false;
+    yingVoiceFallbackCloudAllowed=true;
+    try{
+      if(
+        localStorage.getItem("xiaoying-ying-backup-voice-day")===
+        yingVoiceFallbackDayKey()
+      ){
+        yingVoiceFallbackPersistent=true;
+        yingVoiceFallbackCloudAllowed=
+          localStorage.getItem("xiaoying-ying-backup-voice-cloud")!=="0";
+      }
+    }catch(error){}
+  }
+  function yingVoiceFallbackAvailable(){
+    return yingVoiceFallbackPersistent||yingVoiceFallbackTransient;
+  }
+  function rememberYingVoiceFallback(code,cloudAllowed){
+    yingVoiceFallbackCloudAllowed=cloudAllowed!==false;
+    if(
+      code==="quota_exhausted"||
+      code==="server_unconfigured"
+    ){
+      yingVoiceFallbackPersistent=true;
+      try{
+        localStorage.setItem(
+          "xiaoying-ying-backup-voice-day",
+          yingVoiceFallbackDayKey()
+        );
+        localStorage.setItem(
+          "xiaoying-ying-backup-voice-cloud",
+          yingVoiceFallbackCloudAllowed?"1":"0"
+        );
+      }catch(error){}
+    }else{
+      yingVoiceFallbackTransient=true;
+    }
+  }
+  function setYingLocalVoiceButton(mode,label){
+    var button=$("yingVoiceSession");
+    if(!button||yingVoiceSessionActive)return;
+    var next=String(mode||"idle");
+    button.dataset.mode=next;
+    button.setAttribute(
+      "aria-label",
+      String(label||"Start Ying voice conversation")
+    );
+    button.setAttribute(
+      "aria-pressed",
+      next==="idle"?"false":"true"
+    );
+    var visible=$("yingVoiceSessionLabel");
+    if(visible){
+      visible.textContent=next==="listening"
+        ?"Stop"
+        :(next==="thinking"
+          ?(yingVoiceFallbackMode?"Thinking":"Transcribing")
+          :(next==="speaking"
+            ?"Stop"
+            :(yingVoiceFallbackAvailable()?"Talk":"Voice")));
+    }
+  }
+  function updateYingVoiceModeButton(){
+    var button=$("yingVoiceMode");
+    if(!button)return;
+    button.hidden=!yingVoiceSessionActive;
+    button.textContent=yingVoiceAutoClose?"Auto-close":"Stay open";
+    button.setAttribute(
+      "aria-label",
+      yingVoiceAutoClose
+        ?"Auto-close after one reply. Switch to stay open."
+        :"Stay open for more replies. Switch to auto-close."
+    );
+    button.setAttribute(
+      "aria-pressed",
+      yingVoiceAutoClose?"false":"true"
+    );
+  }
+  function setYingVoiceSessionState(state,status){
+    var next=String(state||"idle");
+    yingVoiceSessionState=next;
+    yingVoiceSessionActive=yingVoiceSessionIsActiveState(next);
+    updateYingVoiceModeButton();
+    var button=$("yingVoiceSession");
+    if(button){
+      var labels={
+        idle:"Start Ying voice conversation",
+        connecting:"Cancel Ying voice connection",
+        listening:"End Ying voice conversation",
+        thinking:"Interrupt Ying",
+        speaking:"Interrupt Ying",
+        reconnecting:"Cancel Ying voice connection",
+        error:"Start Ying voice conversation"
+      };
+      var visibleLabels={
+        idle:"Voice",
+        connecting:"Cancel",
+        listening:"Stop",
+        thinking:"Interrupt",
+        speaking:"Interrupt",
+        reconnecting:"Cancel",
+        error:"Voice"
+      };
+      button.dataset.mode=next;
+      button.setAttribute(
+        "aria-label",
+        labels[next]||labels.idle
+      );
+      var visible=$("yingVoiceSessionLabel");
+      if(visible){
+        visible.textContent=visibleLabels[next]||visibleLabels.idle;
+      }
+      button.setAttribute(
+        "aria-pressed",
+        yingVoiceSessionActive?"true":"false"
+      );
+    }
+    if(status!==undefined){
+      var runStatus=$("yingRunStatus");
+      var text=String(status||"");
+      runStatus.hidden=!text;
+      runStatus.textContent=text;
+    }
+    if(next==="idle"&&!yingRequestId){
+      $("yingRunStatus").hidden=true;
+      $("yingRunStatus").textContent="";
+    }
+  }
+  function resetYingVoiceSessionUi(){
+    clearTimeout(yingVoiceErrorTimer);
+    yingVoiceErrorTimer=0;
+    yingVoiceUserTurn=null;
+    yingVoiceAssistantTurn=null;
+    yingVoiceAssistantText="";
+    yingVoiceLastUserText="";
+    clearInterval(yingVoiceToolKeepAliveTimer);
+    yingVoiceToolKeepAliveTimer=0;
+    yingVoiceToolPending=null;
+    yingVoicePlanBridge=null;
+    yingVoiceKeepOpenForAction=false;
+    yingVoiceAudioDiagnostics={};
+    yingVoiceSessionActive=false;
+    setYingVoiceSessionState("idle","");
+  }
+  function stopYingVoiceSession(){
+    if(yingVoiceFallbackSpeaking&&native.stopYingBackupSpeech){
+      native.stopYingBackupSpeech();
+      yingVoiceFallbackSpeaking=false;
+      yingVoiceFallbackSpeakPending=false;
+    }
+    if(yingVoiceSessionActive&&native.stopYingVoiceSession){
+      native.stopYingVoiceSession();
+    }else if(
+      yingVoiceSessionState!=="idle"&&
+      native.stopYingVoiceSession
+    ){
+      native.stopYingVoiceSession();
+    }
+    resetYingVoiceSessionUi();
+  }
+  function syncYingVoiceSessionWithNative(){
+    if(!native.isYingVoiceSessionActive)return;
+    if(yingVoiceSessionActive&&!native.isYingVoiceSessionActive()){
+      resetYingVoiceSessionUi();
+    }
+  }
+  document.addEventListener("visibilitychange",function(){
+    if(!document.hidden)syncYingVoiceSessionWithNative();
+  });
+  window.addEventListener("focus",syncYingVoiceSessionWithNative);
+  function yingChatTurnCopy(turn){
+    return turn&&turn.querySelector
+      ?turn.querySelector("[data-ying-chat-copy]")
+      :null;
+  }
+  function updateYingVoiceUserTurn(text){
+    var value=String(text||"").trim();
+    if(!value)return;
+    if(!yingVoiceUserTurn||!yingVoiceUserTurn.isConnected){
+      yingVoiceUserTurn=appendYingChatTurn("user",value)||null;
+    }else{
+      var copy=yingChatTurnCopy(yingVoiceUserTurn);
+      if(copy)copy.textContent=value;
+    }
+    $("yingOutput").scrollTop=$("yingOutput").scrollHeight;
+  }
+  function updateYingVoiceAssistantTurn(text,final){
+    var value=String(text||"");
+    if(final){
+      if(value)yingVoiceAssistantText=value;
+    }else{
+      yingVoiceAssistantText+=value;
+    }
+    if(!yingVoiceAssistantText)return;
+    if(!yingVoiceAssistantTurn||!yingVoiceAssistantTurn.isConnected){
+      yingVoiceAssistantTurn=appendYingChatTurn(
+        "assistant",
+        yingVoiceAssistantText
+      )||null;
+    }
+    var copy=yingChatTurnCopy(yingVoiceAssistantTurn);
+    if(copy){
+      if(final)renderYingRichText(copy,yingVoiceAssistantText);
+      else copy.textContent=yingVoiceAssistantText;
+    }
+    $("yingOutput").scrollTop=$("yingOutput").scrollHeight;
+  }
+  function yingVoiceErrorMessage(payload){
+    var code=String(payload&&payload.code||"");
+    if(code==="permission_denied"){
+      return "Microphone permission is required for voice.";
+    }
+    if(code==="quota_exhausted"){
+      return "Online voice limit reached. Switching to backup voice.";
+    }
+    if(code==="cloud_disabled"){
+      return "Cloud voice is off. Using local dictation.";
+    }
+    if(code==="note_private"){
+      return "Voice is unavailable for this private note. Using local dictation.";
+    }
+    if(code==="server_unconfigured"){
+      return "Online voice is not configured. Using local dictation.";
+    }
+    if(
+      code==="provider_unavailable"||
+      code==="connection_failed"
+    ){
+      return "Online voice is unavailable. Using backup voice.";
+    }
+    if(code==="audio_focus_lost"){
+      return "Voice stopped because audio focus changed.";
+    }
+    if(code==="audio_unavailable"||code==="microphone_busy"){
+      return String(payload&&payload.message||
+        "Ying voice audio is unavailable.");
+    }
+    if(code==="session_limit"){
+      return "Voice session ended at the time limit.";
+    }
+    if(code==="idle_timeout"){
+      return "Voice closed after a quiet pause.";
+    }
+    return String(
+      payload&&payload.message||"Ying voice stopped."
+    );
+  }
+  function handleYingVoiceFailure(payload){
+    var code=String(payload&&payload.code||"");
+    var message=yingVoiceErrorMessage(payload);
+    var canFallback=[
+      "cloud_disabled",
+      "note_private",
+      "quota_exhausted",
+      "provider_unavailable",
+      "connection_failed",
+      "server_unconfigured"
+    ].indexOf(code)>=0;
+    resetYingVoiceSessionUi();
+    showToast(message);
+    if(
+      canFallback&&
+      $("yingOverlay")&&
+      !$("yingOverlay").hidden&&
+      !yingVoiceRecording
+    ){
+      if(
+        code==="note_private"||
+        code==="cloud_disabled"||
+        code==="server_unconfigured"
+      ){
+        startYingVoice();
+        return;
+      }
+      rememberYingVoiceFallback(
+        code,
+        yingCloudConsent&&code!=="cloud_disabled"
+      );
+      startYingVoiceBackupTurn();
+      return;
+    }
+    setYingVoiceSessionState("error",message);
+    yingVoiceErrorTimer=setTimeout(function(){
+      if(yingVoiceSessionState!=="error")return;
+      setYingVoiceSessionState("idle","");
+    },2400);
+  }
+  function stopYingVoiceToolKeepAlive(){
+    clearInterval(yingVoiceToolKeepAliveTimer);
+    yingVoiceToolKeepAliveTimer=0;
+  }
+  function startYingVoiceToolKeepAlive(){
+    stopYingVoiceToolKeepAlive();
+    if(!native.touchYingVoiceSession)return;
+    native.touchYingVoiceSession();
+    yingVoiceToolKeepAliveTimer=setInterval(function(){
+      if(!yingVoiceSessionActive||!yingVoiceToolPending){
+        stopYingVoiceToolKeepAlive();
+        return;
+      }
+      native.touchYingVoiceSession();
+    },10000);
+  }
+  function sendYingVoiceToolOutput(callId,payload){
+    var clean=String(callId||"").trim();
+    stopYingVoiceToolKeepAlive();
+    yingVoiceToolPending=null;
+    if(!clean||!native.sendYingVoiceToolResult){
+      showToast("Journal review needs the Ying panel.");
+      return false;
+    }
+    var sent=native.sendYingVoiceToolResult(
+      clean,
+      JSON.stringify(payload||{})
+    );
+    if(sent===false){
+      showToast("Ying could not return the journal result.");
+      return false;
+    }
+    return true;
+  }
+  function yingVoicePlanOperation(event){
+    var args=event&&event.arguments&&typeof event.arguments==="object"
+      ?event.arguments
+      :{};
+    var operation=String(args.operation||"").trim().toLowerCase();
+    if(
+      operation==="plan"||
+      operation==="apply"||
+      operation==="undo"||
+      operation==="dismiss"
+    ){
+      return operation;
+    }
+    var transcript=String(
+      args.transcript||yingVoiceLastUserText||""
+    ).trim();
+    if(/(撤销|撤回|恢复原帖|undo|revert)/i.test(transcript)){
+      return "undo";
+    }
+    if(/(不用了|算了|放弃|不要应用|别应用|dismiss|never mind)/i.test(
+      transcript
+    )){
+      return "dismiss";
+    }
+    if(
+      yingVoicePlanBridge&&
+      yingVoicePlanBridge.status==="preview"&&
+      /^(应用|确认应用|就这样|apply|go ahead|do it|confirm)[。.!！]?$/i.test(
+        transcript
+      )
+    ){
+      return "apply";
+    }
+    return "plan";
+  }
+  function yingVoicePlanSummary(plan,payload){
+    var candidates=[
+      plan&&plan.summary,
+      plan&&plan.purpose,
+      payload&&payload.message
+    ];
+    for(var i=0;i<candidates.length;i++){
+      var text=String(candidates[i]||"").trim();
+      if(text)return text.replace(/\s+/g," ").slice(0,700);
+    }
+    return "Ying 已生成可审阅方案。";
+  }
+  function completeYingVoicePlan(payload){
+    var pending=yingVoiceToolPending;
+    if(!pending||pending.operation!=="plan")return;
+    var bridge=yingVoicePlanBridge;
+    if(!bridge||!bridge.applyButton){
+      sendYingVoiceToolOutput(pending.callId,{
+        ok:false,
+        state:"needs_manual_review",
+        preview_ready:false,
+        summary:"没有可直接应用的完整预览。请打开 Ying 文字面板查看具体建议。",
+        next_allowed:["plan","dismiss"]
+      });
+      return;
+    }
+    bridge.status="preview";
+    var plan=bridge.plan||{};
+    var operations=Array.isArray(plan.operations)?plan.operations:[];
+    var quality=editorV2AiPreviewData&&editorV2AiPreviewData.quality;
+    var qualityIssues=Array.isArray(quality&&quality.issues)
+      ?quality.issues
+        .filter(function(item){
+          return item&&item.message;
+        })
+        .slice(0,3)
+        .map(function(item){
+          return {
+            severity:String(item.severity||"note"),
+            message:String(item.message||"").slice(0,240)
+          };
+        })
+      :[];
+    sendYingVoiceToolOutput(pending.callId,{
+      ok:true,
+      state:"preview_ready",
+      preview_ready:true,
+      can_apply:true,
+      can_undo:false,
+      operation_count:operations.length,
+      quality_ready:!quality||!quality.gate||quality.gate.ready!==false,
+      quality_issues:qualityIssues,
+      summary:yingVoicePlanSummary(plan,payload),
+      next_allowed:["apply","plan","dismiss"]
+    });
+  }
+  function failYingVoicePlanTool(message){
+    var pending=yingVoiceToolPending;
+    if(!pending)return;
+    sendYingVoiceToolOutput(pending.callId,{
+      ok:false,
+      state:"failed",
+      preview_ready:false,
+      summary:String(message||"Ying could not prepare this plan.").slice(0,500),
+      next_allowed:["plan","dismiss"]
+    });
+  }
+  function applyYingVoiceToolPlan(event,operation){
+    var callId=String(event&&event.call_id||"").trim();
+    var bridge=yingVoicePlanBridge;
+    if(operation==="dismiss"){
+      if(bridge){
+        bridge.status="dismissed";
+        if(bridge.applyButton)bridge.applyButton.disabled=true;
+      }
+      yingVoiceKeepOpenForAction=false;
+      sendYingVoiceToolOutput(callId,{
+        ok:true,
+        state:"dismissed",
+        applied:false,
+        summary:"没有应用这项修改，原稿保持不变。",
+        next_allowed:[]
+      });
+      return;
+    }
+    if(operation==="undo"){
+      if(!bridge||bridge.status!=="applied"){
+        sendYingVoiceToolOutput(callId,{
+          ok:false,
+          state:bridge?bridge.status:"no_plan",
+          applied:false,
+          summary:"当前没有可撤销的 Ying 应用修改。",
+          next_allowed:["plan","dismiss"]
+        });
+        return;
+      }
+      var undone=undoEditorV2AiCommand();
+      if(undone){
+        bridge.status="undone";
+        yingVoiceKeepOpenForAction=false;
+        sendYingVoiceToolOutput(callId,{
+          ok:true,
+          state:"undone",
+          applied:false,
+          summary:"已撤销刚才应用的修改，原稿已恢复。",
+          next_allowed:[]
+        });
+      }else{
+        sendYingVoiceToolOutput(callId,{
+          ok:false,
+          state:"applied",
+          applied:true,
+          summary:"没有找到可撤销的编辑步骤，请先在编辑器里检查。",
+          next_allowed:["undo","dismiss"]
+        });
+      }
+      return;
+    }
+    if(operation!=="apply"){
+      sendYingVoiceToolOutput(callId,{
+        ok:false,
+        state:"unknown_action",
+        summary:"这项语音控制暂不支持。",
+        next_allowed:["plan","apply","undo","dismiss"]
+      });
+      return;
+    }
+    if(!bridge||bridge.status==="undone"||bridge.status==="dismissed"){
+      sendYingVoiceToolOutput(callId,{
+        ok:false,
+        state:"no_preview",
+        applied:false,
+        summary:"当前没有待应用的预览，请先生成或调整方案。",
+        next_allowed:["plan","dismiss"]
+      });
+      return;
+    }
+    if(bridge.status==="applied"){
+      sendYingVoiceToolOutput(callId,{
+        ok:true,
+        state:"applied",
+        applied:true,
+        needs_send:true,
+        summary:"这项修改已经应用，不需要重复应用。还需要点 Send 才会更新帖子。",
+        next_allowed:["undo","dismiss"]
+      });
+      return;
+    }
+    if(bridge.kind==="timeline-post"){
+      Promise.resolve(
+        applyYingPlanToTimelinePost(
+          bridge.plan,
+          bridge.applyButton,
+          {keepYingOpen:true}
+        )
+      ).then(function(result){
+        if(result&&result.ok){
+          bridge.status="applied";
+          sendYingVoiceToolOutput(callId,{
+            ok:true,
+            state:"applied",
+            applied:true,
+            needs_send:true,
+            summary:"已在编辑器里应用，照片和结构保持不变。还需要点 Send 才会更新帖子。",
+            next_allowed:["undo","dismiss"]
+          });
+        }else{
+          sendYingVoiceToolOutput(callId,{
+            ok:false,
+            state:"preview_ready",
+            applied:false,
+            summary:String(
+              result&&result.error||"这项修改没有应用。"
+            ),
+            next_allowed:["plan","apply","dismiss"]
+          });
+        }
+      });
+      return;
+    }
+    bridge.applyButton.click();
+    var applied=bridge.kind==="editor-page"
+      ?editorV2PageAiApplied===true
+      :!!(
+        editorV2State.api&&
+        editorV2State.api.aiCommandState&&
+        editorV2State.api.aiCommandState().canUndo
+      );
+    if(applied){
+      bridge.status="applied";
+      sendYingVoiceToolOutput(callId,{
+        ok:true,
+        state:"applied",
+        applied:true,
+        needs_send:true,
+        summary:"已在编辑器里应用，照片和结构保持不变。还需要点 Send 才会更新帖子。",
+        next_allowed:["undo","dismiss"]
+      });
+    }else{
+      sendYingVoiceToolOutput(callId,{
+        ok:false,
+        state:"preview_ready",
+        applied:false,
+        summary:"这项修改没有应用，请重新生成或打开 Ying 面板检查。",
+        next_allowed:["plan","apply","dismiss"]
+      });
+    }
+  }
+  function handleYingVoiceToolRequest(event){
+    var args=event&&event.arguments&&typeof event.arguments==="object"
+      ?event.arguments
+      :{};
+    var transcript=String(
+      args.transcript||yingVoiceLastUserText||""
+    ).trim();
+    var operation=yingVoicePlanOperation(event);
+    var callId=String(event&&event.call_id||"").trim();
+    if(
+      operation==="apply"||
+      operation==="undo"||
+      operation==="dismiss"
+    ){
+      applyYingVoiceToolPlan(
+        Object.assign({},event,{call_id:callId}),
+        operation
+      );
+      return;
+    }
+    if(!transcript){
+      sendYingVoiceToolOutput(callId,{
+        ok:false,
+        state:"missing_request",
+        preview_ready:false,
+        summary:"没有听清要修改什么，请再说一次。",
+        next_allowed:["plan","dismiss"]
+      });
+      return;
+    }
+    if(yingRequestId){
+      sendYingVoiceToolOutput(callId,{
+        ok:false,
+        state:"busy",
+        preview_ready:false,
+        summary:"Ying 还在处理上一项请求，请稍后再说。",
+        next_allowed:["plan","dismiss"]
+      });
+      return;
+    }
+    yingVoiceToolPending={
+      callId:callId,
+      operation:"plan",
+      transcript:transcript
+    };
+    yingVoicePlanBridge=null;
+    yingVoiceKeepOpenForAction=true;
+    startYingVoiceToolKeepAlive();
+    setYingVoiceSessionState("thinking","Preparing layout…");
+    submitYingPrompt(transcript,true,{
+      keepVoice:true,
+      voiceTool:true,
+      skipUserTurn:true
+    });
+    if(!yingRequestId)failYingVoicePlanTool(
+      "Ying could not start the journal plan."
+    );
+  }
+  function handleYingVoiceEvent(payload){
+    var event=payload&&typeof payload==="object"?payload:{};
+    var type=String(event.type||"");
+    if(
+      !$("yingOverlay")||
+      $("yingOverlay").hidden
+    ){
+      resetYingVoiceSessionUi();
+      return;
+    }
+    if(type==="diagnostics"){
+      yingVoiceAudioDiagnostics=Object.assign(
+        {},
+        yingVoiceAudioDiagnostics,
+        event
+      );
+      var voiceButton=$("yingVoiceSession");
+      if(voiceButton){
+        voiceButton.dataset.aec=event.aec_enabled===true
+          ?"enabled"
+          :(event.aec_available===true?"unavailable":"none");
+        voiceButton.dataset.audioSource=String(event.source||"");
+      }
+      return;
+    }
+    if(type==="backup_speech_preparing"){
+      yingVoiceFallbackSpeaking=true;
+      yingVoiceFallbackMode=true;
+      setYingLocalVoiceButton("thinking","Preparing backup voice");
+      $("yingRunStatus").hidden=false;
+      $("yingRunStatus").textContent=event.engine==="qwen-tts"
+        ?"Backup voice · preparing Qwen voice…"
+        :"Backup voice · preparing reply…";
+      return;
+    }
+    if(type==="backup_speaking"){
+      yingVoiceFallbackSpeaking=true;
+      yingVoiceFallbackMode=true;
+      setYingLocalVoiceButton("speaking","Stop backup voice reply");
+      $("yingRunStatus").hidden=false;
+      $("yingRunStatus").textContent=event.engine==="qwen-tts"
+        ?"Backup voice · Qwen speaking · tap to stop"
+        :"Backup voice · device voice · tap to stop";
+      return;
+    }
+    if(type==="backup_speech_fallback"){
+      showToast("Online voice unavailable. Using device voice.");
+      $("yingRunStatus").hidden=false;
+      $("yingRunStatus").textContent=
+        "Backup voice · device voice fallback";
+      return;
+    }
+    if(type==="backup_reply_done"||type==="backup_speech_stopped"){
+      yingVoiceFallbackSpeaking=false;
+      yingVoiceFallbackSpeakPending=false;
+      yingVoiceFallbackMode=false;
+      setYingLocalVoiceButton("idle","Start backup voice");
+      $("yingRunStatus").hidden=false;
+      $("yingRunStatus").textContent=
+        type==="backup_reply_done"
+          ?"Backup voice · tap Talk for another turn"
+          :"Backup voice stopped";
+      return;
+    }
+    if(type==="backup_speech_error"){
+      yingVoiceFallbackSpeaking=false;
+      yingVoiceFallbackSpeakPending=false;
+      yingVoiceFallbackMode=false;
+      setYingLocalVoiceButton("idle","Start backup voice");
+      $("yingRunStatus").hidden=false;
+      $("yingRunStatus").textContent="Backup voice · reply shown above";
+      if(event.message)showToast(String(event.message));
+      return;
+    }
+    if(type==="speech_started"){
+      yingVoiceUserTurn=null;
+      yingVoiceAssistantTurn=null;
+      yingVoiceAssistantText="";
+      yingVoiceLastUserText="";
+      setYingVoiceSessionState("listening","Listening…");
+      return;
+    }
+    if(type==="ready"){
+      setYingVoiceSessionState("connecting","Connecting…");
+      return;
+    }
+    if(type==="reconnecting"){
+      setYingVoiceSessionState("reconnecting","Reconnecting…");
+      return;
+    }
+    if(type==="listening"){
+      setYingVoiceSessionState("listening","Listening…");
+      return;
+    }
+    if(type==="asr_partial"){
+      updateYingVoiceUserTurn(event.text);
+      setYingVoiceSessionState("listening","Listening…");
+      return;
+    }
+    if(type==="asr_final"){
+      var transcript=String(event.text||"").trim();
+      yingVoiceLastUserText=transcript;
+      if(event.journal_action===true&&transcript){
+        stopYingVoiceSession();
+        var prompt=transcript;
+        submitYingPrompt(prompt,true);
+        return;
+      }
+      updateYingVoiceUserTurn(transcript);
+      setYingVoiceSessionState("thinking","Thinking…");
+      return;
+    }
+    if(type==="thinking"){
+      setYingVoiceSessionState("thinking","Thinking…");
+      return;
+    }
+    if(type==="speaking"){
+      setYingVoiceSessionState("speaking","Speaking · tap to interrupt");
+      return;
+    }
+    if(type==="reply_delta"){
+      updateYingVoiceAssistantTurn(event.text,false);
+      if(yingVoiceSessionState!=="speaking"){
+        setYingVoiceSessionState("thinking","Thinking…");
+      }
+      return;
+    }
+    if(type==="reply_done"){
+      updateYingVoiceAssistantTurn(event.text,true);
+      if(event.audio_pending===true){
+        setYingVoiceSessionState("speaking","Speaking · tap to interrupt");
+      }else{
+        setYingVoiceSessionState("listening","Listening…");
+        if(yingVoiceAutoClose&&!yingVoiceKeepOpenForAction){
+          stopYingVoiceSession();
+        }
+      }
+      return;
+    }
+    if(type==="playback_done"){
+      setYingVoiceSessionState("listening","Listening…");
+      if(yingVoiceAutoClose&&!yingVoiceKeepOpenForAction){
+        stopYingVoiceSession();
+      }
+      return;
+    }
+    if(type==="canceled"){
+      if(event.local===true){
+        yingVoiceUserTurn=null;
+        yingVoiceAssistantTurn=null;
+        yingVoiceAssistantText="";
+      }
+      setYingVoiceSessionState("listening","Listening…");
+      return;
+    }
+    if(type==="tool_request"){
+      if(String(event.name||"")==="ying_journal_action"){
+        handleYingVoiceToolRequest(event);
+        return;
+      }
+      showToast("Journal edits still need review in Ying's text panel.");
+      setYingVoiceSessionState("listening","Listening…");
+      return;
+    }
+    if(type==="error"){
+      handleYingVoiceFailure(event);
+      return;
+    }
+    if(type==="closed"){
+      resetYingVoiceSessionUi();
+    }
   }
   function appendYingInline(host,value){
     var parts=String(value||"").split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
@@ -17470,6 +18401,9 @@
   }
   function openYing(context){
     yingInsightPending=false;
+    if(yingVoiceSessionActive)stopYingVoiceSession();
+    refreshYingVoiceFallbackState();
+    yingVoicePendingConsent=false;
     var next=Object.assign({page:"timeline"},context||{});
     var targetEntry=String(next.entryId||"")
       ?entryById(String(next.entryId||""))
@@ -17534,13 +18468,20 @@
       next.page==="telegram"?"Telegram chat":"";
     $("yingContextScope").hidden=next.page!=="telegram";
     renderYingEditorQuickActions(
-      next.page==="editor"||next.page==="timeline-post",
+      next.page!=="telegram",
       String(next.selection||"")
     );
     $("yingOverlay").hidden=false;
     $("yingChatView").hidden=false;
     refreshYingCloudConsent();
     refreshJournalAiEnabled();
+    if(
+      yingVoiceFallbackAvailable()&&
+      !yingVoiceSessionActive&&
+      !yingVoiceRecording
+    ){
+      setYingLocalVoiceButton("idle","Start backup voice");
+    }
     if(!journalAiEnabled){
       $("yingPrompt").placeholder=
         "AI is off · local reminders, tasks and actions still work";
@@ -18289,6 +19230,12 @@
       );
     }
   }
+  function yingHasEditablePostTarget(){
+    return yingContextRequest.page==="editor"||
+      yingContextRequest.page==="timeline-post"||
+      !!yingContextRequest.editorSnapshot||
+      !!String(yingContextRequest.entryId||"").trim();
+  }
   function runYingEditorQuickAction(action,styleId,layoutOptions){
     var selectionText=String(yingContextRequest.selection||"");
     if(action==="more-editor-actions"){
@@ -18346,6 +19293,16 @@
       }
       yingLayoutOptionState=currentOptions;
       renderYingEditorQuickActions(true,selectionText);
+      return;
+    }
+    if(
+      !yingHasEditablePostTarget()&&
+      action!=="editorial-prompt"&&
+      action!=="editorial-prompt-edit"&&
+      action!=="more-editor-actions"&&
+      action!=="layout-cancel"
+    ){
+      showToast("Open a post and tap Ying to use layout and polish tools.");
       return;
     }
     if(action==="layout-start"){
@@ -18520,9 +19477,20 @@
         availablePageTemplates:editorV2AiAvailablePageTemplates(),
         pageTemplateGuides:editorV2AiPageTemplateGuides()
       };
+      var snapshotSource=html;
       var snapshot=noteCanvasIsPageSource(html)
         ?editorV2PageAiSnapshot(snapshotOptions,html)
-        :window.XiaoyingEditorV2.buildAiSnapshot(html,snapshotOptions);
+        :(function(){
+          if(typeof window.XiaoyingEditorV2.ensureBlockIdsInHtml==="function"){
+            snapshotSource=window.XiaoyingEditorV2.ensureBlockIdsInHtml(
+              html
+            )||html;
+          }
+          return window.XiaoyingEditorV2.buildAiSnapshot(
+            snapshotSource,
+            snapshotOptions
+          );
+        })();
       snapshot=editorV2WithDesignIntelligence(
         snapshot,
         html,
@@ -18540,7 +19508,7 @@
         editorMode:"readonly",
         editorSnapshot:snapshot,
         editorSourceHtml:String(
-          snapshot&&(snapshot.planHtml||snapshot.pageHtml)||html
+          snapshot&&(snapshot.planHtml||snapshot.pageHtml)||snapshotSource
         ),
         editorThemeId:String(entry.theme_id||"plain")
       });
@@ -18613,14 +19581,15 @@
     if(!operations.length)return plan;
     return Object.assign({},plan,{operations:operations});
   }
-  async function applyYingPlanToTimelinePost(plan,button){
+  async function applyYingPlanToTimelinePost(plan,button,options){
+    var keepYingOpen=!!(options&&options.keepYingOpen);
     var entryId=String(yingContextRequest.entryId||"");
     var entry=entries.find(function(item){
       return String(item.id||"")===entryId;
     });
     if(!entry){
       showToast("This post is no longer available");
-      return;
+      return {ok:false,error:"This post is no longer available."};
     }
     var activePlan=plan;
     if(
@@ -18635,7 +19604,7 @@
       });
       if(!selectedOperations.length){
         showToast("Choose at least one part to apply");
-        return;
+        return {ok:false,error:"Choose at least one part to apply."};
       }
       activePlan=Object.assign({},plan,{
         operations:selectedOperations
@@ -18655,9 +19624,11 @@
         });
     }
     var originalButtonLabel=button?button.textContent:"Apply edit";
-    button.disabled=true;
-    button.textContent="Opening editor…";
-    closeYing();
+    if(button){
+      button.disabled=true;
+      button.textContent="Opening editor…";
+    }
+    if(!keepYingOpen)closeYing();
     try{
       var timelinePageSource=window.XiaoyingEditorV2.expandSnippetHtml(
         String(entry.body_html||"")
@@ -18709,7 +19680,12 @@
           button.textContent="Applied";
         }
         showToast("Applied · Tap Send to publish.");
-        return;
+        return {
+          ok:true,
+          applied:true,
+          needsSend:true,
+          message:"Applied · Tap Send to publish."
+        };
       }
       var opened=await openEditorV2(entry,{loadDraft:false});
       if(!opened||!editorV2State.api){
@@ -18717,6 +19693,11 @@
       }
       var beforeHtml=editorV2State.api.getHtml();
       var snapshot=editorV2AiSnapshot();
+      activePlan=yingRemapTimelinePlanToSnapshot(
+        activePlan,
+        yingContextRequest.editorSnapshot,
+        snapshot
+      );
       var preview=editorV2State.api.previewCommand(
         activePlan,
         {snapshot:snapshot}
@@ -18772,6 +19753,12 @@
       showToast(
         "Applied with media and structure preserved. Tap Send to update."
       );
+      return {
+        ok:true,
+        applied:true,
+        needsSend:true,
+        message:"Applied. Tap Send to update."
+      };
     }catch(error){
       if(button){
         button.disabled=false;
@@ -18782,6 +19769,12 @@
           ?error.message
           :"Could not apply this edit"
       );
+      return {
+        ok:false,
+        error:error&&error.message
+          ?error.message
+          :"Could not apply this edit."
+      };
     }
   }
   function closeYing(){
@@ -18791,8 +19784,19 @@
     editorV2AiResultEdited=new Set();
     editorV2AiResultDirty=false;
     closeYingSearch();
+    if(yingVoiceSessionActive||yingVoiceSessionState!=="idle"){
+      stopYingVoiceSession();
+    }
+    if(yingVoiceFallbackSpeaking&&native.stopYingBackupSpeech){
+      native.stopYingBackupSpeech();
+    }
+    yingVoiceFallbackSpeaking=false;
+    yingVoiceFallbackSpeakPending=false;
+    yingVoiceFallbackMode=false;
+    yingVoicePendingConsent=false;
     if(yingVoiceRecording&&native.cancelYingVoice)native.cancelYingVoice();
     yingVoiceRecording=false;
+    setYingLocalVoiceButton("idle","Start Ying voice conversation");
     saveYingPromptDraft($("yingPrompt").value);
     $("yingOverlay").hidden=true;
     $("yingChatView").hidden=false;
@@ -21425,6 +22429,7 @@
     };
   }
   function renderYingResult(payload){
+    yingVoicePlanBridge=null;
     editorV2AiResultPlan=null;
     editorV2AiResultOriginalPlan=null;
     editorV2AiResultDisabled=new Set();
@@ -21736,6 +22741,12 @@
             applyYingPlanToTimelinePost(stagedPlan,applyToPost);
           };
           actions.appendChild(applyToPost);
+          yingVoicePlanBridge={
+            kind:"timeline-post",
+            plan:stagedPlan,
+            applyButton:applyToPost,
+            status:"preview"
+          };
           if(autoApplyLayout)autoApplyButton=applyToPost;
         }
       }
@@ -21917,6 +22928,13 @@
         };
         actions.appendChild(apply);
         actions.appendChild(undo);
+        yingVoicePlanBridge={
+          kind:pagePlan?"editor-page":"editor",
+          plan:stagedPlan,
+          applyButton:apply,
+          undoButton:undo,
+          status:"preview"
+        };
         }
       }
     }
@@ -22071,6 +23089,53 @@
     );
     setYingRunStatus(true,parts.join(" · "));
   }
+  function yingBackupSpeakableReply(message){
+    var text=String(message||"").trim()
+      .replace(/```[\s\S]*?```/g," code block ")
+      .replace(/!\[[^\]]*\]\([^)]*\)/g," image ")
+      .replace(/\[([^\]]+)\]\([^)]*\)/g,"$1")
+      .replace(/^#{1,6}\s+/gm,"")
+      .replace(/^\s*[-*]\s+/gm,"")
+      .replace(/[*_`>#]/g,"")
+      .replace(/\s+/g," ")
+      .trim();
+    if(text.length<=420)return text;
+    var cut=text.slice(0,420);
+    var sentence=Math.max(
+      cut.lastIndexOf("。"),
+      cut.lastIndexOf("！"),
+      cut.lastIndexOf("？"),
+      cut.lastIndexOf(". "),
+      cut.lastIndexOf("! "),
+      cut.lastIndexOf("? ")
+    );
+    if(sentence>=160)return cut.slice(0,sentence+1).trim();
+    return cut.trimEnd()+"…";
+  }
+  function finishYingVoiceBackupReply(message){
+    if(!yingVoiceFallbackSpeakPending)return;
+    yingVoiceFallbackSpeakPending=false;
+    var speech=yingBackupSpeakableReply(message)||
+      "Ying finished. The result is shown above.";
+    yingVoiceFallbackSpeaking=true;
+    yingVoiceFallbackMode=true;
+    setYingLocalVoiceButton("thinking","Preparing backup voice");
+    $("yingRunStatus").hidden=false;
+    $("yingRunStatus").textContent="Backup voice · preparing reply…";
+    if(
+      !native.speakYingBackupReply||
+      !native.speakYingBackupReply(
+        speech,
+        yingVoiceFallbackCloudAllowed
+      )
+    ){
+      yingVoiceFallbackSpeaking=false;
+      yingVoiceFallbackMode=false;
+      setYingLocalVoiceButton("idle","Start backup voice");
+      $("yingRunStatus").hidden=false;
+      $("yingRunStatus").textContent="Backup voice · reply shown above";
+    }
+  }
   function handleYingEvent(payload){
     var type=String(payload.type||"");
     if(type==="started"){
@@ -22117,6 +23182,8 @@
       finishYingRequest();
       setYingPanelSize("compact");
       showToast("Ying stopped");
+      failYingVoicePlanTool("已停止生成方案。");
+      finishYingVoiceBackupReply("Ying stopped.");
       return;
     }
     if(type==="error"){
@@ -22126,6 +23193,10 @@
         message:payload.message||"Ying failed.",
         citations:[]
       });
+      failYingVoicePlanTool(payload.message||"Ying could not prepare this plan.");
+      finishYingVoiceBackupReply(
+        payload.message||"Ying could not finish this request."
+      );
       return;
     }
     if(type==="result"){
@@ -22139,10 +23210,18 @@
         ?payload.contextCitations
         :[];
       renderYingResult(payload);
+      completeYingVoicePlan(payload);
+      if(yingVoiceFallbackSpeakPending){
+        finishYingVoiceBackupReply(payload.message||"");
+      }
     }
   }
-  function submitYingPrompt(prompt,cloud){
+  function submitYingPrompt(prompt,cloud,options){
+    var voiceTool=!!(options&&options.voiceTool);
     if(yingRequestId)return;
+    if(yingVoiceSessionActive&&!(options&&options.keepVoice)){
+      stopYingVoiceSession();
+    }
     if(!native.startYingRun){
       renderYingResult({message:"Ying is unavailable in this build.",citations:[]});
       return;
@@ -22182,7 +23261,9 @@
         size:Number(file.size)||0
       };
     });
-    appendYingChatTurn("user",prompt,requestAttachments);
+    if(!(options&&options.skipUserTurn)){
+      appendYingChatTurn("user",prompt,requestAttachments);
+    }
     setYingPanelSize("work");
     updateYingComposer();
     setYingRunStatus(true);
@@ -22193,6 +23274,7 @@
     var runRequest=Object.assign({},yingContextRequest,{
         sessionId:yingSessionId,
         prompt:prompt,
+        displayPrompt:String(prompt||"").trim(),
         cloud:!!cloud,
         provider:yingProvider,
         projectId:yingProjectId,
@@ -22217,7 +23299,7 @@
         outline:true,
         quote:true,
         polish:true,
-        autoApply:true
+        autoApply:!voiceTool
       });
       yingContextRequest.oneClickLayout=true;
       yingContextRequest.layoutOptions=beautifyOptions;
@@ -22324,6 +23406,25 @@
     if(requestedInsight){
       runRequest.taskMode=YING_INSIGHT_TASK_MODE;
     }
+    if(voiceTool){
+      runRequest.quickAction=true;
+      delete yingContextRequest.autoApplyPolish;
+      delete runRequest.autoApplyPolish;
+      if(yingContextRequest.layoutOptions){
+        yingContextRequest.layoutOptions=Object.assign(
+          {},
+          yingContextRequest.layoutOptions,
+          {autoApply:false}
+        );
+      }
+      if(runRequest.layoutOptions){
+        runRequest.layoutOptions=Object.assign(
+          {},
+          runRequest.layoutOptions,
+          {autoApply:false}
+        );
+      }
+    }
     delete yingContextRequest.skillIds;
     if(requestedBeautify){
       yingPolishRetryPrompt=String(prompt||"");
@@ -22342,6 +23443,7 @@
       $("yingPrompt").focus();
       return;
     }
+    if(yingVoiceSessionActive)stopYingVoiceSession();
     var selectedModel=yingModelCatalog.find(function(model){
       return String(model.id||"")===String(yingProvider||"");
     });
@@ -40205,23 +41307,74 @@
     onYingVoiceTranscript:function(raw){
       var payload=JSON.parse(raw||"{}");
       if(payload.status==="transcribing"){
-        setYingRunStatus(true,"Transcribing…");
+        yingVoiceRecording=false;
+        setYingLocalVoiceButton(
+          "thinking",
+          yingVoiceFallbackMode
+            ?"Transcribing backup voice"
+            :"Transcribing recording"
+        );
+        $("yingRunStatus").hidden=false;
+        $("yingRunStatus").textContent=yingVoiceFallbackMode
+          ?"Backup voice · transcribing locally…"
+          :"Transcribing…";
         return;
       }
+      var backupTurn=yingVoiceFallbackMode;
       yingVoiceRecording=false;
+      setYingLocalVoiceButton(
+        "idle",
+        backupTurn
+          ?"Start backup voice"
+          :"Start Ying voice conversation"
+      );
       updateYingComposer();
-      setYingRunStatus(false,"");
+      $("yingRunStatus").hidden=true;
+      $("yingRunStatus").textContent="";
       if(payload.error){
+        if(backupTurn){
+          yingVoiceFallbackMode=false;
+          setYingLocalVoiceButton("idle","Start backup voice");
+          $("yingRunStatus").hidden=false;
+          $("yingRunStatus").textContent="Backup voice could not hear that";
+        }
         showToast(String(payload.error));
         return;
       }
       var text=String(payload.text||"").trim();
-      if(!text)return;
+      if(!text){
+        if(backupTurn)yingVoiceFallbackMode=false;
+        return;
+      }
+      if(backupTurn){
+        yingVoiceFallbackSpeakPending=true;
+        appendYingChatTurn("user",text);
+        setYingLocalVoiceButton("thinking","Backup voice thinking");
+        $("yingRunStatus").hidden=false;
+        $("yingRunStatus").textContent="Backup voice · thinking…";
+        updateYingComposer();
+        submitYingPrompt(text,yingVoiceFallbackCloudAllowed,{
+          skipUserTurn:true
+        });
+        if(!yingRequestId){
+          yingVoiceFallbackSpeakPending=false;
+          yingVoiceFallbackMode=false;
+          setYingLocalVoiceButton("idle","Start backup voice");
+          $("yingRunStatus").hidden=false;
+          $("yingRunStatus").textContent="Backup voice is unavailable";
+        }
+        return;
+      }
+      yingVoiceFallbackMode=false;
       var input=$("yingPrompt");
       var current=input.value.trim();
       input.value=current?current+"\n"+text:text;
       updateYingComposer();
       input.focus();
+    },
+    onYingVoiceEvent:function(raw){
+      var payload=JSON.parse(raw||"{}");
+      handleYingVoiceEvent(payload);
     },
     onJournalTasks:function(raw){
       var payload=JSON.parse(raw);
@@ -45378,15 +46531,16 @@
       $("editorV2AiUndo").disabled=true;
       $("editorV2AiStatus").textContent="";
       showToast("AI edit undone");
-      return;
+      return true;
     }
     if(
       !editorV2State.api||
       !editorV2State.api.undoLastAiCommand()
-    )return;
+    )return false;
     $("editorV2AiUndo").disabled=true;
     $("editorV2AiStatus").textContent="";
     showToast("AI edit undone");
+    return true;
   }
   function openEditorV2PolishForSelection(){
     if(!editorV2State.api)return;
@@ -54425,7 +55579,73 @@
     $("yingModelButton").setAttribute("aria-expanded","false");
     $("yingAttachmentMenu").hidden=!$("yingAttachmentMenu").hidden;
   }
-  function startYingVoice(){
+  function startYingVoiceSession(){
+    if(!native.startYingVoiceSession){
+      startYingVoice();
+      return;
+    }
+    if(yingRequestId){
+      showToast("Wait for Ying to finish this reply.");
+      return;
+    }
+    if(yingVoiceRecording){
+      showToast("Finish voice input first.");
+      return;
+    }
+    if(yingVoiceFallbackAvailable()){
+      startYingVoiceBackupTurn();
+      return;
+    }
+    if(!journalAiEnabled){
+      startYingVoice();
+      return;
+    }
+    if(!yingCloudConsent){
+      yingVoicePendingConsent=true;
+      showYingCloudConsent(true);
+      return;
+    }
+    var voiceEntryId=String(yingContextRequest.entryId||"");
+    var voiceEntry=voiceEntryId&&typeof entryById==="function"
+      ?entryById(voiceEntryId)
+      :null;
+    var noteAiAllowed=yingContextRequest.aiExcluded!==true&&
+      !journalEntryAiExcluded(voiceEntry);
+    if(!noteAiAllowed){
+      showToast("Voice is unavailable for this private note.");
+      startYingVoice();
+      return;
+    }
+    yingVoicePendingConsent=false;
+    showYingCloudConsent(false);
+    closeYingMenus();
+    yingVoiceUserTurn=null;
+    yingVoiceAssistantTurn=null;
+    yingVoiceAssistantText="";
+    yingVoiceToolPending=null;
+    yingVoicePlanBridge=null;
+    yingVoiceKeepOpenForAction=false;
+    var surface=
+      yingContextRequest.page==="editor"||
+      yingContextRequest.page==="timeline-post"
+        ?"post"
+        :"global";
+    var context=String(yingContextRequest.selection||"").trim();
+    var conversationId=String(yingSessionId||"").trim()||
+      "voice-"+Date.now().toString(36)+"-"+
+      Math.random().toString(36).slice(2,10);
+    rememberYingSession(conversationId);
+    setYingVoiceSessionState("connecting","Connecting…");
+    native.startYingVoiceSession(
+      surface,
+      context,
+      true,
+      conversationId,
+      noteAiAllowed
+    );
+  }
+  function beginYingVoiceInput(backup){
+    if(yingVoiceSessionActive)stopYingVoiceSession();
     if(yingVoiceRecording){
       if(native.finishYingVoice)native.finishYingVoice();
       return;
@@ -54436,16 +55656,60 @@
     }
     closeYingMenus();
     yingVoiceRecording=true;
-    $("yingVoiceAction").dataset.mode="recording";
-    setYingRunStatus(true,"Listening…");
+    yingVoiceFallbackMode=!!backup;
+    setYingLocalVoiceButton(
+      "listening",
+      backup?"Finish backup voice":"Finish local dictation"
+    );
+    $("yingRunStatus").hidden=false;
+    $("yingRunStatus").textContent=backup
+      ?"Backup voice · listening · tap to finish"
+      :"Offline dictation · tap to finish";
     native.startYingVoice();
   }
-  $("yingVoiceAction").onclick=function(){
-    if(this.dataset.mode==="attach"){
-      openYingAttachmentMenu();
+  function startYingVoice(){
+    beginYingVoiceInput(false);
+  }
+  function startYingVoiceBackupTurn(){
+    beginYingVoiceInput(true);
+  }
+  $("yingVoiceMode").onclick=function(){
+    yingVoiceAutoClose=!yingVoiceAutoClose;
+    try{
+      localStorage.setItem(
+        "xiaoying-ying-voice-auto-close",
+        yingVoiceAutoClose?"1":"0"
+      );
+    }catch(error){}
+    updateYingVoiceModeButton();
+  };
+  $("yingVoiceSession").onclick=function(){
+    if(yingVoiceFallbackSpeaking){
+      if(native.stopYingBackupSpeech)native.stopYingBackupSpeech();
       return;
     }
-    startYingVoice();
+    if(yingVoiceRecording){
+      if(native.finishYingVoice)native.finishYingVoice();
+      return;
+    }
+    if(yingVoiceSessionActive){
+      if(
+        yingVoiceSessionState==="thinking"||
+        yingVoiceSessionState==="speaking"
+      ){
+        if(native.interruptYingVoiceSession){
+          native.interruptYingVoiceSession();
+        }
+        setYingVoiceSessionState("listening","Listening…");
+      }else{
+        stopYingVoiceSession();
+      }
+      return;
+    }
+    startYingVoiceSession();
+  };
+  $("yingVoiceAction").onclick=function(){
+    openYingAttachmentMenu();
   };
   $("yingSend").onclick=function(){
     if(this.dataset.mode==="stop"){
@@ -54521,10 +55785,20 @@
   $("yingCloudAllow").onclick=function(){
     setYingCloudPreference(true);
     showYingCloudConsent(false);
+    if(yingVoicePendingConsent){
+      yingVoicePendingConsent=false;
+      startYingVoiceSession();
+      return;
+    }
     if($("yingPrompt").value.trim())sendYingPrompt();
   };
   $("yingCloudLocal").onclick=function(){
     showYingCloudConsent(false);
+    if(yingVoicePendingConsent){
+      yingVoicePendingConsent=false;
+      startYingVoice();
+      return;
+    }
     renderYingResult({
       kind:"error",
       message:
