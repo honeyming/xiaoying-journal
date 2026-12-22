@@ -1,0 +1,75 @@
+name: Bug report / 问题反馈
+description: Report a reproducible Android app problem without sharing private journal data.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请勿上传真实日记正文、私人照片/语音、同步 token、API key 或备份文件。
+        Do not paste private journal text, personal media, sync tokens, API keys, or backup files.
+        请先移除截图中的个人信息。 Remove personal information from screenshots first.
+  - type: input
+    id: version
+    attributes:
+      label: App version / 应用版本
+      placeholder: "例如 0.3.8"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version / 机型与系统版本
+      placeholder: "例如 Samsung SM-F9660, Android 16"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area / 问题区域
+      options:
+        - Timeline / 时间线
+        - Write or Edit / 写作或编辑
+        - Media / 图片与视频
+        - Ying or AI / Ying 或 AI
+        - Sync or backup / 同步或备份
+        - Appearance / 外观设置
+        - Other / 其他
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      description: Use synthetic example text when possible. 尽量用合成示例文本。
+      placeholder: "1. Open...\n2. Tap...\n3. Observe..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result / 预期结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result / 实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: frequency
+    attributes:
+      label: Frequency and recent changes / 出现频率与最近变化
+      description: Does it happen every time? Did it start after an update or setting change? 是否每次出现？是否在更新或修改设置后开始？
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Sanitized screenshots or logs / 脱敏截图或日志
+      description: Optional links or descriptions only. Remove names, photos, tokens, URLs, and private text. 可选，仅填写链接或文字说明；移除姓名、照片、token、URL 和私人文本。
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check / 隐私确认
+      options:
+        - label: I removed private journal content, media, tokens, and API keys from this report. 我已移除真实日记内容、媒体、token 和 API key。
+          required: true

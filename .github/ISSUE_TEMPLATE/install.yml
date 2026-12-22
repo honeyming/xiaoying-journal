@@ -1,0 +1,48 @@
+name: Installation or update help / 安装与更新求助
+description: Get help installing or updating the Android app.
+title: "[Install] "
+body:
+  - type: dropdown
+    id: action
+    attributes:
+      label: What are you trying to do? / 你想做什么？
+      options:
+        - First installation / 首次安装
+        - Update an installed version / 更新已有版本
+        - Restore or move data / 恢复或迁移数据
+        - Build from source / 从源码构建
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App or installer version / 应用或安装包版本
+      placeholder: "例如 0.3.8"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and system / 机型与系统
+      placeholder: "例如 Xiaomi 15, Android 16 / HarmonyOS / ColorOS"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened? / 发生了什么？
+      placeholder: Install blocked, signature mismatch, update check failed, backup restore issue...
+    validations:
+      required: true
+  - type: textarea
+    id: message
+    attributes:
+      label: Exact visible error / 界面上的完整报错
+      description: Copy only the error text. Never include tokens, private URLs, or account credentials. 只复制报错文字，不要包含 token、私人 URL 或账号凭据。
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check / 隐私确认
+      options:
+        - label: I did not attach a private backup, raw journal database, token, or API key. 我未附上私人备份、原始日记数据库、token 或 API key。
+          required: true

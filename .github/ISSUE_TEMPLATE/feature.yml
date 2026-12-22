@@ -1,0 +1,48 @@
+name: Feature request / 功能建议
+description: Suggest a focused improvement to the Android app.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or need / 想解决的问题
+      description: Describe the workflow that feels slow, unclear, or missing. 描述当前不方便或缺失的使用场景。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed improvement / 建议方案
+      description: Explain the smallest useful version. 说明最小、最有用的实现方式。
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered / 考虑过的替代方案
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Primary scope / 主要场景
+      options:
+        - Phone usability / 手机易用性
+        - Writing and editing / 写作与编辑
+        - Local data and backup / 本地数据与备份
+        - Sync / 同步
+        - Ying and local tools / Ying 与本地工具
+        - Accessibility and appearance / 无障碍与外观
+        - Other / 其他
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Privacy or offline constraints / 隐私或离线要求
+      description: This app is phone-first and offline-first. Note any data that must stay local. 应用坚持手机优先、离线优先，请说明必须留在本机的内容。
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Data check / 数据确认
+      options:
+        - label: This request contains no real journal text, personal media, tokens, or API keys. 本建议不包含真实日记、个人媒体、token 或 API key。
+          required: true
