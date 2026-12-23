@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 - 2026-12-23
 
 - Complete the on-device voice workflow: record voice inside Write/Edit,
   pause and resume long recordings, preserve an independent original
