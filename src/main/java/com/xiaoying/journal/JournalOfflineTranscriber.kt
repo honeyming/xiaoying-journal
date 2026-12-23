@@ -5,6 +5,7 @@ import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.Locale
 import java.util.zip.ZipInputStream
 import org.json.JSONObject
 import org.vosk.Model
@@ -20,13 +21,161 @@ object JournalOfflineTranscriber {
     internal data class Recognition(
         val text: String,
         val confidence: Double,
+        val segments: List<JournalVoiceTranscriptSegment> =
+            emptyList(),
     )
+
+    data class Transcription(
+        val text: String,
+        val segments: List<JournalVoiceTranscriptSegment>,
+    )
+
+    class LiveCaption internal constructor(
+        private val model: Model,
+        private val recognizer: Recognizer,
+        private val chinese: Boolean,
+    ) : AutoCloseable {
+        private val committed = mutableListOf<String>()
+        private var closed = false
+
+        @Synchronized
+        fun accept(pcm: ByteArray, length: Int = pcm.size): String {
+            if (closed || length <= 0) return ""
+            val count = minOf(length, pcm.size)
+            if (recognizer.acceptWaveForm(pcm, count)) {
+                appendSegment(resultText(recognizer.result))
+            }
+            val partial = resultText(recognizer.partialResult, "partial")
+            return composeLiveCaption(committed, partial, chinese)
+        }
+
+        @Synchronized
+        fun finish(): String {
+            if (closed) return composeLiveCaption(committed, "", chinese)
+            appendSegment(resultText(recognizer.finalResult))
+            return composeLiveCaption(committed, "", chinese)
+        }
+
+        private fun appendSegment(raw: String) {
+            val segment = normalizeCaption(raw, chinese)
+            if (segment.isNotBlank() && committed.lastOrNull() != segment) {
+                committed.add(segment)
+            }
+        }
+
+        @Synchronized
+        override fun close() {
+            if (closed) return
+            closed = true
+            runCatching { recognizer.close() }
+            runCatching { model.close() }
+        }
+    }
+
+    fun openLiveCaption(
+        context: Context,
+        preferChinese: Boolean = prefersChineseSpeech(),
+    ): LiveCaption {
+        val modelsRoot = File(context.filesDir, "offline-speech-models")
+        val directory = if (preferChinese) {
+            modelDirectory(
+                context,
+                modelsRoot,
+                "cn",
+                MODEL_CN_ASSET,
+                MODEL_CN_VERSION,
+            )
+        } else {
+            modelDirectory(
+                context,
+                modelsRoot,
+                "en",
+                MODEL_EN_ASSET,
+                MODEL_EN_VERSION,
+            )
+        }
+        var model: Model? = null
+        var recognizer: Recognizer? = null
+        return try {
+            model = Model(directory.absolutePath)
+            recognizer = Recognizer(model, SAMPLE_RATE)
+            LiveCaption(model, recognizer, preferChinese)
+        } catch (error: Throwable) {
+            runCatching { recognizer?.close() }
+            runCatching { model?.close() }
+            throw IOException(
+                "Live voice captions are unavailable",
+                error,
+            )
+        }
+    }
+
+    internal fun composeLiveCaption(
+        committed: List<String>,
+        partial: String,
+        chinese: Boolean,
+    ): String {
+        val parts = committed.map { it.trim() }.filter { it.isNotBlank() }
+        val tail = partial.trim()
+        val combined = buildList {
+            addAll(parts)
+            if (tail.isNotBlank() && lastOrNull() != tail) add(tail)
+        }.joinToString(" ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        return normalizeCaption(combined, chinese)
+    }
+
+    internal fun normalizeCaption(
+        raw: String,
+        chinese: Boolean,
+    ): String {
+        val text = raw
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        return if (chinese && text.any(::isCjk)) {
+            text.replace(Regex("\\s+"), "")
+        } else {
+            text
+        }
+    }
+
+    private fun resultText(
+        raw: String,
+        preferredKey: String = "text",
+    ): String {
+        val payload = runCatching { JSONObject(raw) }.getOrNull()
+            ?: return ""
+        val direct = payload.optString(preferredKey).trim()
+        if (direct.isNotBlank()) return direct
+        if (payload.has("text")) return payload.optString("text").trim()
+        val result = payload.optJSONArray("result") ?: return ""
+        return buildList {
+            for (index in 0 until result.length()) {
+                val word = result.optJSONObject(index)
+                    ?.optString("word")
+                    ?.trim()
+                    .orEmpty()
+                if (word.isNotBlank()) add(word)
+            }
+        }.joinToString(" ")
+    }
 
     fun transcribe(
         context: Context,
         audioFile: File,
         shouldCancel: () -> Boolean = { false },
-    ): String {
+    ): String = transcribeDetailed(
+        context,
+        audioFile,
+        shouldCancel,
+    ).text
+
+    fun transcribeDetailed(
+        context: Context,
+        audioFile: File,
+        shouldCancel: () -> Boolean = { false },
+    ): Transcription {
         if (!audioFile.isFile || audioFile.length() <= 0L) {
             throw IOException("Voice note is unavailable")
         }
@@ -72,16 +221,21 @@ object JournalOfflineTranscriber {
         val selected = selectResult(
             chinese ?: Recognition("", 0.0),
             english ?: Recognition("", 0.0),
+            preferChinese = prefersChineseSpeech(),
         )
         if (selected.text.isBlank()) {
             throw IOException("No speech was recognized")
         }
-        return selected.text
+        return Transcription(
+            text = selected.text,
+            segments = selected.segments,
+        )
     }
 
     internal fun selectResult(
         chinese: Recognition,
         english: Recognition,
+        preferChinese: Boolean = false,
     ): Recognition {
         val cnText = chinese.text.trim()
         val enText = english.text.trim()
@@ -104,12 +258,33 @@ object JournalOfflineTranscriber {
             } else {
                 0.0
             }
-        return if (chineseScore >= englishScore) {
+        val chinesePrior = if (
+            preferChinese && chineseCharacters > 0
+        ) {
+            0.18
+        } else {
+            0.0
+        }
+        return if (chineseScore + chinesePrior >= englishScore) {
             chinese.copy(text = cnText)
         } else {
             english.copy(text = enText)
         }
     }
+
+    internal fun prefersChineseSpeech(): Boolean {
+        val locales = android.os.LocaleList.getDefault()
+        return prefersChineseSpeech(
+            (0 until locales.size()).map {
+                locales.get(it).toLanguageTag()
+            },
+        )
+    }
+
+    internal fun prefersChineseSpeech(localeTags: List<String>): Boolean =
+        localeTags.any {
+            Locale.forLanguageTag(it).language.equals("zh", ignoreCase = true)
+        }
 
     internal fun readPcm16Wave(file: File): ByteArray {
         val bytes = file.readBytes()
@@ -167,8 +342,10 @@ object JournalOfflineTranscriber {
         try {
             model = Model(modelDirectory.absolutePath)
             recognizer = Recognizer(model, SAMPLE_RATE)
+            recognizer.setWords(true)
             val words = mutableListOf<String>()
             val confidence = mutableListOf<Double>()
+            val timedWords = mutableListOf<JournalTimedWord>()
             var offset = 0
             while (offset < pcm.size) {
                 if (shouldCancel()) {
@@ -177,7 +354,12 @@ object JournalOfflineTranscriber {
                 val count = minOf(8_192, pcm.size - offset)
                 val chunk = pcm.copyOfRange(offset, offset + count)
                 if (recognizer.acceptWaveForm(chunk, chunk.size)) {
-                    collectResult(recognizer.result, words, confidence)
+                    collectResult(
+                        recognizer.result,
+                        words,
+                        confidence,
+                        timedWords,
+                    )
                 }
                 offset += count
             }
@@ -189,7 +371,12 @@ object JournalOfflineTranscriber {
                 }
                 val count = minOf(8_192, remaining)
                 if (recognizer.acceptWaveForm(silence, count)) {
-                    collectResult(recognizer.result, words, confidence)
+                    collectResult(
+                        recognizer.result,
+                        words,
+                        confidence,
+                        timedWords,
+                    )
                 }
                 remaining -= count
             }
@@ -211,6 +398,25 @@ object JournalOfflineTranscriber {
             return Recognition(
                 text = normalized,
                 confidence = confidence.averageOrZero(),
+                segments = JournalVoiceTranscript.segmentsFromWords(
+                    timedWords,
+                ).ifEmpty {
+                    if (normalized.isBlank()) {
+                        emptyList()
+                    } else {
+                        val durationMs = (
+                            pcm.size.toLong() * 1_000L /
+                                (16_000L * 2L)
+                            )
+                        listOf(
+                            JournalVoiceTranscriptSegment(
+                                startMs = 0L,
+                                endMs = durationMs,
+                                text = normalized,
+                            ),
+                        )
+                    }
+                },
             )
         } finally {
             runCatching { recognizer?.close() }
@@ -222,6 +428,7 @@ object JournalOfflineTranscriber {
         raw: String,
         words: MutableList<String>,
         confidence: MutableList<Double>,
+        timedWords: MutableList<JournalTimedWord>,
     ) {
         val payload = runCatching { JSONObject(raw) }.getOrNull() ?: return
         val result = payload.optJSONArray("result")
@@ -236,11 +443,30 @@ object JournalOfflineTranscriber {
         for (index in 0 until result.length()) {
             val item = result.optJSONObject(index) ?: continue
             val word = item.optString("word").trim()
-            if (word.isNotBlank()) words.add(word)
+            if (word.isNotBlank()) {
+                words.add(word)
+                val start = (
+                    item.optDouble("start", 0.0) * 1_000.0
+                    ).toLong().coerceAtLeast(0L)
+                val end = (
+                    item.optDouble(
+                        "end",
+                        start / 1_000.0,
+                    ) * 1_000.0
+                    ).toLong().coerceAtLeast(start)
+                timedWords.add(
+                    JournalTimedWord(
+                        text = word,
+                        startMs = start,
+                        endMs = end,
+                    ),
+                )
+            }
             if (item.has("conf")) confidence.add(item.optDouble("conf"))
         }
     }
 
+    @Synchronized
     private fun modelDirectory(
         context: Context,
         modelsRoot: File,

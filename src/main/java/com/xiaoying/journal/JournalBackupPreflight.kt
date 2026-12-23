@@ -19,6 +19,8 @@ object JournalBackupPreflight {
         "files/journal-manual-tasks.json" to "tasks",
         "files/journal-media-holds.json" to "media holds",
         "files/journal-post-metadata.json" to "post metadata",
+        "files/journal-voice-transcripts.json" to
+            "original voice transcripts",
         "files/journal-writing-prompts.json" to "writing prompts",
         "files/ying-runtime/mcp/index.json" to "MCP configuration",
         "files/ying-runtime/telegram/delegations.json" to

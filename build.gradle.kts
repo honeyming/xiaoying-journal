@@ -58,6 +58,12 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            pickFirsts += listOf("lib/x86/libonnxruntime.so")
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -90,6 +96,9 @@ dependencies {
     implementation("org.jspecify:jspecify:1.0.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("com.alphacephei:vosk-android:0.3.75")
+    implementation(
+        files("libs/sherpa-onnx-static-link-onnxruntime-2.0.4.aar"),
+    )
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     androidTestImplementation("androidx.test:runner:1.6.2")

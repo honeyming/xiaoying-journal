@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Complete the on-device voice workflow: record voice inside Write/Edit,
+  pause and resume long recordings, preserve an independent original
+  transcript, refine it with optional SenseVoice token timestamps, and keep
+  the original recoverable after editing.
+- Move in-post voice playback, speed, seek, background continuation and
+  lock-screen controls into the foreground playback service, so playback
+  survives leaving, locking or removing the app task.
+
 ## 0.3.8 - 2026-12-21
 
 - Fix Send after editing an existing post when a restored draft carries

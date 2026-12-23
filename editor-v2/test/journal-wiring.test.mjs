@@ -23,6 +23,45 @@ const editorCss = await readFile(
   new URL("../../src/main/assets/journal-editor.css", import.meta.url),
   "utf8",
 );
+const manifest = await readFile(
+  new URL("../../src/main/AndroidManifest.xml", import.meta.url),
+  "utf8",
+);
+const voiceGuardSource = await readFile(
+  new URL(
+    "../../src/main/java/com/xiaoying/journal/JournalVoiceRecordingGuardService.kt",
+    import.meta.url,
+  ),
+  "utf8",
+);
+const offlineTranscriberSource = await readFile(
+  new URL(
+    "../../src/main/java/com/xiaoying/journal/JournalOfflineTranscriber.kt",
+    import.meta.url,
+  ),
+  "utf8",
+);
+const senseVoiceSource = await readFile(
+  new URL(
+    "../../src/main/java/com/xiaoying/journal/JournalSenseVoiceTranscriber.kt",
+    import.meta.url,
+  ),
+  "utf8",
+);
+const playbackServiceSource = await readFile(
+  new URL(
+    "../../src/main/java/com/xiaoying/journal/JournalPlaybackService.kt",
+    import.meta.url,
+  ),
+  "utf8",
+);
+const speechModelManagerSource = await readFile(
+  new URL(
+    "../../src/main/java/com/xiaoying/journal/JournalSpeechModelManager.kt",
+    import.meta.url,
+  ),
+  "utf8",
+);
 const editorSource = await readFile(
   new URL("../src/editor.mjs", import.meta.url),
   "utf8",
@@ -2479,6 +2518,275 @@ test("provides a phone-local global media center", () => {
   assert.match(html, /attentionButton\.hidden=attentionCount===0/);
   assert.match(html, /mediaCenterRole==="attention"/);
   assert.match(html, /includeDeferred:state\.configured===true/);
+});
+
+test("shows live offline captions and inserts reviewed speech as editable text", () => {
+  assert.match(html, /id="voiceLive"/);
+  assert.match(html, /id="voiceReview"/);
+  assert.match(html, /id="voiceReviewInsert"[^>]*>Insert text/);
+  assert.match(html, /id="voiceReviewKeep"[^>]*>Keep audio only/);
+  assert.match(html, /onVoiceCaption:function/);
+  assert.match(html, /function showVoiceTranscript/);
+  assert.match(html, /function insertDraftTranscript/);
+  assert.match(html, /function insertTranscriptIntoPost/);
+  assert.match(html, /editorV2State\.api\.insertSnippetHtml\(html\)/);
+  assert.match(html, /editorV2State\.api\.insertHtml\(html\)/);
+  assert.match(html, /id="transcriptInsert"[^>]*>Insert text/);
+  assert.match(html, /id="transcriptKeep"[^>]*>Keep audio only/);
+  assert.match(html, /if\(!inserted\)throw new Error/);
+  assert.match(html, /Transcript inserted as editable text/);
+  assert.match(html, /native\.stopVoice/);
+  assert.doesNotMatch(
+    html,
+    /function finishHoldToTalk[\s\S]{0,900}native\.finishVoiceMessage/,
+  );
+  assert.match(activitySource, /onVoiceCaption/);
+  assert.match(activitySource, /startLiveVoiceCaptionWorker/);
+  assert.match(activitySource, /JournalOfflineTranscriber\.openLiveCaption/);
+  assert.match(activitySource, /onVoiceTranscriptError/);
+  assert.match(html, /data-draft-audio-toggle="1"/);
+  assert.match(html, /Play recorded voice note/);
+  assert.match(html, /aria-label="Remove recorded voice note"/);
+  assert.match(html, /id="voiceReviewPlay"/);
+  assert.match(html, /id="voiceReviewRefine"[^>]*>Refine/);
+  assert.match(html, /has-voice-review \.draft-voice\{display:none\}/);
+  assert.match(html, /function syncVoiceReviewPlayButton/);
+  assert.match(html, /function syncVoiceReviewRefineButton/);
+  assert.match(html, /onVoiceRefineResult:function/);
+  assert.match(html, /native\.refineVoice/);
+  assert.match(html, /native\.localRefineAvailable/);
+  assert.match(activitySource, /fun refineVoice\(\)/);
+  assert.match(activitySource, /fun localRefineAvailable\(\): Boolean/);
+  assert.match(activitySource, /JournalSenseVoiceTranscriber\.transcribe/);
+  assert.match(activitySource, /onVoiceRefineResult/);
+  assert.match(html, /var draftAudio=event\.target\.closest\("\[data-draft-audio-toggle\]"\)/);
+  assert.match(
+    html,
+    /setComposerMode\("text"\);[\s\S]{0,180}updateComposer\(\);/,
+  );
+  assert.match(html, /Transcript inserted · Tap Send to publish/);
+});
+
+test("records voice directly inside the post editor without replacing earlier clips", () => {
+  assert.match(html, /data-editor-voice-record="true"/);
+  assert.match(html, /function startEditorVoiceRecording/);
+  assert.match(html, /editorV2State\.pendingPickMode="voice"/);
+  assert.match(html, /mode==="voice"[\s\S]{0,80}\?"voice"/);
+  assert.match(html, /native\.startEditorVoice\(\)/);
+  assert.match(html, /native\.stopEditorVoice\(\)/);
+  assert.match(activitySource, /fun startEditorVoice\(\)/);
+  assert.match(activitySource, /fun stopEditorVoice\(\)/);
+  assert.match(activitySource, /JournalVoiceDraftPolicy\.updated/);
+});
+
+test("supports tap-start long recordings with pause, focus recovery and a foreground guard", () => {
+  assert.match(html, /id="voiceRecorderPanel"[^>]*hidden/);
+  assert.match(html, /id="voiceRecorderPause"/);
+  assert.match(html, /id="voiceRecorderFinish"/);
+  assert.match(html, /id="voiceRecorderCancel"/);
+  assert.match(html, /id="voiceLevelFill"/);
+  assert.match(html, /function enterLongVoiceMode/);
+  assert.match(html, /onVoiceRecorderState:function/);
+  assert.match(html, /onVoiceLevel:function/);
+  assert.match(html, /native\.pauseVoice/);
+  assert.match(html, /native\.resumeVoice/);
+  assert.match(html, /native\.finishLongVoice/);
+  assert.match(activitySource, /JournalVoiceRecorderPolicy/);
+  assert.match(activitySource, /ACTION_AUDIO_BECOMING_NOISY/);
+  assert.match(activitySource, /setOnAudioFocusChangeListener/);
+  assert.match(activitySource, /finishVoiceRecordingAutomatically/);
+  assert.match(activitySource, /JournalVoiceRecordingGuardService\.start/);
+  assert.match(manifest, /FOREGROUND_SERVICE_MICROPHONE/);
+  assert.match(manifest, /JournalVoiceRecordingGuardService/);
+  assert.match(manifest, /foregroundServiceType="microphone"/);
+  assert.match(voiceGuardSource, /startForeground/);
+  assert.match(voiceGuardSource, /FOREGROUND_SERVICE_TYPE_MICROPHONE/);
+  assert.match(activitySource, /tailCaptureEndMs/);
+  assert.match(activitySource, /voiceLastAudibleAtMs/);
+  assert.match(activitySource, /voiceStopRequested/);
+});
+
+test("keeps the original transcript separate from edited or refined text", () => {
+  assert.match(html, /id="transcriptOrigin"/);
+  assert.match(html, /id="transcriptResetOriginal"[^>]*>Use original/);
+  assert.match(html, /id="transcriptRefine"[^>]*>Refine with SenseVoice/);
+  assert.match(html, /function showStoredOriginalTranscript/);
+  assert.match(html, /function syncTranscriptOriginalActions/);
+  assert.match(html, /onOriginalTranscript:function/);
+  assert.match(html, /native\.originalTranscript/);
+  assert.match(html, /native\.refineAudio/);
+  assert.match(html, /Original transcript/);
+  assert.match(html, /original transcript kept/);
+  assert.match(activitySource, /JournalVoiceTranscriptStore/);
+  assert.match(activitySource, /saveOriginalVoiceTranscript/);
+  assert.match(activitySource, /fun originalTranscript\(/);
+  assert.match(activitySource, /fun refineAudio\(/);
+  assert.match(activitySource, /onOriginalTranscript/);
+  assert.match(activitySource, /deleteVoiceTranscriptsForEntry/);
+  assert.match(activitySource, /JournalVoiceTranscriptCleanup/);
+  assert.match(activitySource, /JournalMediaFiles\.sha256/);
+});
+
+test("makes Ying transcript cleanup an explicit preview-first choice", () => {
+  assert.match(html, /id="transcriptYing"/);
+  assert.match(html, /data-transcript-ying="original">Original/);
+  assert.match(html, /data-transcript-ying="light">Light cleanup/);
+  assert.match(html, /data-transcript-ying="polished">Polished/);
+  assert.match(
+    html,
+    /data-transcript-ying="details">Title · tags · summary/,
+  );
+  assert.match(html, /function transcriptYingPrompt/);
+  assert.match(html, /function chooseTranscriptYing/);
+  assert.match(html, /不要调用工具或自动替换正文/);
+  assert.match(html, /不确定的专名、数字或术语保留原样/);
+  assert.match(html, /suggestedPrompt:prompt,[\s\S]{0,80}forcePrompt:true/);
+  assert.match(html, /review before Ying changes/);
+});
+
+test("aligns timestamped transcript segments with voice playback", () => {
+  assert.match(html, /function renderTranscriptSegments/);
+  assert.match(html, /data-transcript-seek-ms/);
+  assert.match(html, /\.transcript-segment\.active/);
+  assert.match(html, /native\.playLocalAudioAt/);
+  assert.match(html, /native\.playAttachmentAt/);
+  assert.match(html, /transcriptActiveSegmentIndex/);
+  assert.match(activitySource, /transcribeDetailed/);
+  assert.match(offlineTranscriberSource, /setWords\(true\)/);
+  assert.match(senseVoiceSource, /transcribeDetailed/);
+  assert.match(senseVoiceSource, /result\.tokens/);
+  assert.match(senseVoiceSource, /result\.timestamps/);
+  assert.match(senseVoiceSource, /segmentsFromSenseVoice/);
+  assert.match(activitySource, /voiceSegmentsJson/);
+  assert.match(html, /transcriptDisplaySegments/);
+  assert.match(activitySource, /fun playAttachmentAt\(/);
+  assert.match(activitySource, /fun playLocalAudioAt\(/);
+  assert.match(activitySource, /startPositionMs/);
+});
+
+test("completes voice playback with speed seek background controls and resume", () => {
+  assert.match(html, /class="audio-inline-player"/);
+  assert.match(html, /data-audio-seek/);
+  assert.match(html, /data-audio-skip="-10000"/);
+  assert.match(html, /data-audio-skip="10000"/);
+  assert.match(html, /data-audio-speed/);
+  assert.match(html, /function nextAudioSpeed/);
+  assert.match(html, /native\.skipAudio/);
+  assert.match(html, /native\.setAudioPlaybackSpeed/);
+  assert.match(html, /is-player-open/);
+  assert.match(activitySource, /JournalPlaybackRules/);
+  assert.match(activitySource, /setJournalPlaybackSpeed/);
+  assert.match(activitySource, /JournalPlaybackRemote\.play/);
+  assert.match(activitySource, /JournalPlaybackRemote\.pause/);
+  assert.match(activitySource, /JournalPlaybackRemote\.resume/);
+  assert.match(activitySource, /JournalPlaybackRemote\.seek/);
+  assert.match(activitySource, /JournalPlaybackRemote\.skip/);
+  assert.match(activitySource, /JournalPlaybackRemote\.setSpeed/);
+  assert.match(activitySource, /JournalPlaybackRemote\.stop/);
+  assert.match(activitySource, /syncPlaybackFromService/);
+  assert.doesNotMatch(activitySource, /private var journalPlayer: MediaPlayer/);
+  assert.doesNotMatch(activitySource, /releaseJournalPlayer/);
+  assert.doesNotMatch(activitySource, /JournalPlaybackService\.shutdown/);
+  assert.match(manifest, /FOREGROUND_SERVICE_MEDIA_PLAYBACK/);
+  assert.match(manifest, /JournalPlaybackService/);
+  assert.match(manifest, /foregroundServiceType="mediaPlayback"/);
+  assert.match(manifest, /android:stopWithTask="false"/);
+  assert.match(playbackServiceSource, /private var player: MediaPlayer\?/);
+  assert.match(playbackServiceSource, /MediaPlayer\(\)/);
+  assert.match(playbackServiceSource, /setDataSource/);
+  assert.match(playbackServiceSource, /prepareAsync/);
+  assert.match(playbackServiceSource, /setOnPreparedListener/);
+  assert.match(playbackServiceSource, /setOnCompletionListener/);
+  assert.match(playbackServiceSource, /fun pausePlayback/);
+  assert.match(playbackServiceSource, /fun resumePlayback/);
+  assert.match(playbackServiceSource, /fun seekPlayback/);
+  assert.match(playbackServiceSource, /fun stopPlayback/);
+  assert.match(playbackServiceSource, /savedPlaybackPosition/);
+  assert.match(playbackServiceSource, /rememberPlaybackPosition/);
+  assert.match(playbackServiceSource, /registerService/);
+  assert.match(playbackServiceSource, /dispatchProgress/);
+  assert.match(playbackServiceSource, /MediaSession/);
+  assert.match(playbackServiceSource, /Notification\.MediaStyle/);
+  assert.match(playbackServiceSource, /FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK/);
+  assert.match(playbackServiceSource, /CONTROL_REWIND/);
+  assert.match(playbackServiceSource, /CONTROL_FORWARD/);
+});
+
+test("manages SenseVoice on the phone with verification and Wi-Fi control", () => {
+  assert.match(html, /id="speechModelsGroup"/);
+  assert.match(html, /id="speechModelStatus"/);
+  assert.match(html, /id="speechModelProgress"/);
+  assert.match(html, /id="speechModelWifiOnly"/);
+  assert.match(html, /id="speechModelDownload"/);
+  assert.match(html, /id="speechModelCancel"/);
+  assert.match(html, /id="speechModelDelete"/);
+  assert.match(html, /function renderSpeechModelState/);
+  assert.match(html, /onSpeechModelState:function/);
+  assert.match(html, /native\.downloadSpeechModel/);
+  assert.match(html, /native\.cancelSpeechModelDownload/);
+  assert.match(html, /native\.deleteSpeechModel/);
+  assert.match(html, /native\.setSpeechModelWifiOnly/);
+  assert.match(activitySource, /speechModelManager\.startDownload/);
+  assert.match(activitySource, /speechModelManager\.delete/);
+  assert.match(activitySource, /fun reconcileSpeechModel/);
+  assert.match(speechModelManagerSource, /isOnWifi/);
+  assert.match(speechModelManagerSource, /SHA-256 validation failed/);
+  assert.match(speechModelManagerSource, /StandardCopyOption\.ATOMIC_MOVE/);
+  assert.match(speechModelManagerSource, /cancelDownload/);
+});
+
+test("plays the visible voice collection as one compact queue", () => {
+  assert.match(html, /id="voiceQueue"/);
+  assert.match(html, /id="voiceQueuePrevious"/);
+  assert.match(html, /id="voiceQueuePlay"/);
+  assert.match(html, /id="voiceQueueNext"/);
+  assert.match(html, /id="voiceQueueSeek"/);
+  assert.match(html, /function renderVoiceQueue/);
+  assert.match(html, /XiaoyingMediaCenter\.voiceQueue/);
+  assert.match(html, /function toggleVoiceQueuePlayback/);
+  assert.match(html, /native\.pauseAudio/);
+  assert.match(html, /native\.resumeAudio/);
+  assert.match(html, /native\.seekAudio/);
+  assert.match(html, /onPlaybackProgress:function/);
+  assert.match(activitySource, /fun pauseAudio\(\)/);
+  assert.match(activitySource, /fun resumeAudio\(\)/);
+  assert.match(activitySource, /fun seekAudio\(positionMs: Double\)/);
+  assert.match(activitySource, /onPlaybackProgress/);
+  assert.match(
+    activitySource,
+    /File\(filesDir, "journal-media"\)\.canonicalFile/,
+  );
+  assert.match(
+    activitySource,
+    /File\(filesDir, "journal-media-objects"\)\.canonicalFile/,
+  );
+  assert.match(html, /voiceQueueRetryId/);
+  assert.match(html, /native\.playAttachment\(String\(activeVoice\.id\)\)/);
+});
+
+test("keeps voice actions flat and shows real duration instead of Voice", () => {
+  assert.match(
+    html,
+    /\.audio-actions\{padding:4px;border-radius:14px\}/,
+  );
+  assert.match(
+    html,
+    /\.audio-action\{[\s\S]*?min-height:44px;gap:3px/,
+  );
+  assert.match(html, /clickedAudio===activeAudioMenu/);
+  assert.match(html, /event\.stopImmediatePropagation\(\)/);
+  assert.match(html, /closeAudioActions\(\);\s*\},true\);/);
+  assert.match(
+    html,
+    /\(voiceFile\?"--:--":""\)/,
+  );
+  assert.match(html, /data-voice-note="1"/);
+  assert.match(html, /data-duration-pending="1"/);
+  assert.match(html, /function hydrateVoiceDurations/);
+  assert.match(html, /updateAudioDuration\(audioKey\.slice\(6\),duration\)/);
+  assert.match(html, /\$\("audioDeleteDescription"\)\.textContent=""/);
+  assert.match(html, /\$\("audioDeleteDescription"\)\.hidden=true/);
+  assert.match(html, /\$\("audioDeleteConfirm"\)\.textContent="Delete"/);
 });
 
 test("uses the concise Select label", () => {

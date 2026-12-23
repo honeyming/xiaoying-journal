@@ -1547,6 +1547,23 @@
       flex:1;min-width:0;min-height:44px;border:0;background:transparent;color:inherit;
       display:flex;align-items:center;gap:10px;padding:0 5px 0 2px;text-align:left
     }
+    .audio-attachment{max-width:min(340px,100%)}
+    .audio-inline-player{
+      display:none;grid-template-columns:44px minmax(0,1fr) 44px 48px;
+      gap:5px;align-items:center;margin-top:5px
+    }
+    .audio-attachment.is-player-open .audio-inline-player{display:grid}
+    .audio-inline-skip,.audio-inline-speed{
+      min-height:44px;padding:0;border:1px solid var(--line);border-radius:10px;
+      background:var(--panel);color:var(--text);font:inherit;font-size:11px;font-weight:700
+    }
+    .audio-inline-speed{color:var(--pink);border-color:var(--pink);background:var(--pink-field)}
+    .audio-inline-track{min-width:0}
+    .audio-inline-track input{width:100%;height:28px;margin:0;accent-color:var(--pink)}
+    .audio-inline-track span{
+      display:block;margin-top:-3px;color:var(--muted);font-size:10px;
+      font-variant-numeric:tabular-nums;white-space:nowrap
+    }
     .audio-favorite-mark{
       display:none;position:absolute;right:-4px;top:-5px;width:20px;height:20px;
       border-radius:50%;background:var(--pink);color:var(--audio-control-ink);
@@ -1581,6 +1598,12 @@
     .audio-action[data-audio-action=delete],
     .file-action[data-file-action=delete]{color:var(--danger)}
     .audio-action.active,.file-action.active{color:var(--pink)}
+    .audio-actions{padding:4px;border-radius:14px}
+    .audio-action{
+      width:62px;min-height:44px;gap:3px;padding:4px 2px;
+      border-radius:9px;font-size:11px
+    }
+    .audio-action svg{width:17px;height:17px}
     .file-attachment.favorited{border-color:var(--pink)}
     .file-attachment.selected{outline:2px solid var(--pink);outline-offset:2px}
     .file-action{width:62px}
@@ -1881,11 +1904,102 @@
     .draft-file-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .draft-file-meta{display:block;margin-top:3px;color:var(--muted);font-size:11px}
     .draft-file.audio{background:var(--pink-field);color:var(--pink)}
+    .draft-file.audio.loading{opacity:.68}
+    .draft-file.audio.playing{border-color:var(--pink)}
+    .draft-voice{position:relative;flex:none}
+    .draft-voice-remove{
+      position:absolute;top:-5px;right:-5px;width:24px;height:24px;
+      border:1px solid rgba(255,255,255,.34);border-radius:50%;
+      background:rgba(20,15,17,.78);color:#fff;display:grid;place-items:center;
+      padding:0;font-size:16px;line-height:1
+    }
+    .draft-voice-remove:active{background:var(--danger);color:var(--bg)}
+    .draft-voice .draft-file{width:152px;min-height:52px;padding:8px 10px}
+    .composer.has-voice-review .draft-voice{display:none}
+    .composer.has-voice-review .draft-files.voice-only{display:none}
     .voice-actions{display:flex;padding:0 1px 8px}
     .voice-actions button{
       height:34px;border:0;border-radius:9px;background:var(--pink-field);
       color:var(--pink);padding:0 13px;font-size:13px
     }
+    .voice-live[hidden],.voice-review[hidden]{display:none}
+    .voice-live{
+      margin:0 2px 8px;padding:2px 0 2px 10px;
+      border-left:2px solid var(--pink);color:var(--muted);
+      font-size:13px;line-height:1.45;overflow:hidden;
+      display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2
+    }
+    .voice-live span{color:var(--text)}
+    .voice-review{
+      margin:0 2px 5px;padding:2px 0 2px 9px;
+      border-left:2px solid var(--pink)
+    }
+    .voice-review-main{
+      display:grid;grid-template-columns:minmax(0,1fr);
+      gap:7px;align-items:center
+    }
+    .voice-review-main.has-play{
+      grid-template-columns:30px minmax(0,1fr)
+    }
+    .voice-review-play{
+      width:30px;height:30px;padding:0;border:1px solid var(--pink);
+      border-radius:50%;background:var(--pink-field);color:var(--pink);
+      display:grid;place-items:center
+    }
+    .voice-review-play[hidden]{display:none}
+    .voice-review-play svg{width:14px;height:14px}
+    .voice-review-text{
+      max-height:35px;overflow:hidden;color:var(--text);
+      font-size:13px;line-height:1.36;white-space:normal;
+      overflow-wrap:anywhere;display:-webkit-box;
+      -webkit-box-orient:vertical;-webkit-line-clamp:2
+    }
+    .voice-review-text.pending{
+      color:var(--muted);font-style:italic
+    }
+    .voice-review-actions{
+      display:flex;flex-wrap:wrap;gap:5px;margin-top:4px
+    }
+    .voice-review-actions[hidden]{display:none}
+    .voice-review-actions button{
+      min-height:30px;padding:0 10px;border:1px solid var(--line);
+      border-radius:999px;background:transparent;color:var(--text);
+      font:inherit;font-size:11px;font-weight:600
+    }
+    .voice-review-actions button[hidden]{display:none}
+    .voice-review-actions button.primary{
+      border-color:var(--pink);background:var(--pink-field);color:var(--pink)
+    }
+    .voice-recorder-panel[hidden]{display:none}
+    .voice-recorder-panel{
+      position:fixed;z-index:96;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));
+      width:min(420px,calc(100vw - 24px));transform:translateX(-50%);
+      padding:12px;border:1px solid var(--line);border-radius:16px;
+      background:var(--panel-2);box-shadow:0 14px 36px rgba(0,0,0,.24);
+      color:var(--text)
+    }
+    .voice-recorder-head{
+      display:flex;align-items:center;justify-content:space-between;gap:10px;
+      font-size:13px;font-weight:700
+    }
+    .voice-recorder-state{color:var(--muted);font-size:11px;font-weight:650}
+    .voice-level{
+      height:6px;margin:10px 0 9px;border-radius:999px;overflow:hidden;
+      background:var(--control-bg)
+    }
+    .voice-level i{
+      display:block;width:0%;height:100%;border-radius:inherit;
+      background:var(--pink);transition:width 80ms linear
+    }
+    .voice-recorder-actions{display:grid;grid-template-columns:1fr 1fr auto;gap:6px}
+    .voice-recorder-actions button{
+      min-height:44px;border:1px solid var(--line);border-radius:10px;
+      background:var(--panel);color:var(--text);font:inherit;font-size:12px;font-weight:700
+    }
+    .voice-recorder-actions button.primary{
+      border-color:var(--pink);background:var(--pink);color:var(--send-ink)
+    }
+    .voice-recorder-actions button.danger{color:var(--danger)}
     .composer-row{
       display:flex;align-items:center;gap:8px;width:100%;min-width:0
     }
@@ -2862,6 +2976,36 @@
     }
     .settings-group[open] summary::after{content:"−"}
     .settings-group-body{padding-top:2px}
+    .speech-models-settings{padding-bottom:4px}
+    .speech-model-row{
+      display:flex;align-items:flex-start;justify-content:space-between;gap:12px
+    }
+    .speech-model-row strong{display:block;color:var(--text);font-size:13px}
+    .speech-model-row span{color:var(--muted);font-size:11px;line-height:1.4}
+    .speech-model-status{
+      flex:none;padding:4px 8px;border-radius:999px;background:var(--control-bg);
+      color:var(--muted);font-weight:700
+    }
+    .speech-model-status.installed{background:var(--pink-field);color:var(--pink)}
+    .speech-model-progress{
+      height:7px;margin:10px 0 7px;border-radius:999px;overflow:hidden;
+      background:var(--control-bg)
+    }
+    .speech-model-progress[hidden]{display:none}
+    .speech-model-progress i{
+      display:block;width:0%;height:100%;background:var(--pink);
+      transition:width 160ms ease
+    }
+    .speech-model-note{margin:8px 0;color:var(--muted);font-size:11px;line-height:1.45}
+    .speech-model-actions{display:flex;gap:7px;margin-top:8px}
+    .speech-model-actions button{
+      flex:1;min-height:42px;border:1px solid var(--line);border-radius:10px;
+      background:var(--panel);color:var(--text);font:inherit;font-size:12px;font-weight:700
+    }
+    .speech-model-actions button:first-child{
+      border-color:var(--pink);background:var(--pink-field);color:var(--pink)
+    }
+    .speech-model-actions button[hidden]{display:none}
     .mcp-access-state{
       display:flex;align-items:center;justify-content:space-between;
       min-height:40px;color:var(--muted);font-size:12px
@@ -3644,6 +3788,52 @@
     .media-center-summary{
       margin:8px 2px 0;color:var(--muted);font-size:11px;line-height:1.45
     }
+    .voice-queue[hidden]{display:none}
+    .voice-queue{
+      margin-top:9px;padding:9px 10px 7px;
+      border:1px solid var(--line);border-radius:12px;
+      background:var(--control-bg)
+    }
+    .voice-queue-main{
+      display:grid;grid-template-columns:36px 42px 36px minmax(0,1fr);
+      gap:6px;align-items:center
+    }
+    .voice-queue-control{
+      width:36px;height:36px;padding:0;border:1px solid var(--line);
+      border-radius:50%;background:transparent;color:var(--text);
+      display:grid;place-items:center;font:inherit
+    }
+    .voice-queue-control svg{width:16px;height:16px}
+    .voice-queue-play{
+      width:42px;height:42px;border-color:var(--pink);
+      background:var(--pink-field);color:var(--pink)
+    }
+    .voice-queue-control:disabled{opacity:.32}
+    .voice-queue-copy{min-width:0;padding-left:2px}
+    .voice-queue-title{
+      display:block;overflow:hidden;text-overflow:ellipsis;
+      white-space:nowrap;font-size:13px;font-weight:650
+    }
+    .voice-queue-meta{
+      display:block;margin-top:2px;color:var(--muted);
+      font-size:11px;line-height:1.3;overflow:hidden;
+      text-overflow:ellipsis;white-space:nowrap
+    }
+    .voice-queue-progress{
+      display:grid;grid-template-columns:34px minmax(0,1fr) 34px;
+      gap:6px;align-items:center;margin-top:5px
+    }
+    .voice-queue-time{
+      color:var(--muted);font-size:11px;line-height:1;
+      font-variant-numeric:tabular-nums
+    }
+    .voice-queue-time:last-child{text-align:right}
+    .voice-queue-progress input{
+      width:100%;height:22px;margin:0;padding:0;
+      accent-color:var(--pink);background:transparent
+    }
+    .media-center-item.is-current{border-color:var(--pink)}
+    .media-center-item.is-current .media-center-name{color:var(--pink)}
     .media-center-notes{
       display:grid;gap:7px;margin-top:8px
     }
@@ -5561,10 +5751,64 @@
       width:36px;height:36px;border:0;border-radius:50%;background:var(--pink-field);
       color:var(--pink);display:grid;place-items:center;font-size:18px
     }
+    .transcript-origin{
+      margin:0;padding:9px 18px 0;color:var(--muted);
+      font-size:11px;font-weight:650
+    }
+    .transcript-origin[hidden]{display:none}
+    .transcript-ying{
+      display:flex;flex-wrap:wrap;align-items:center;gap:6px;
+      padding:10px 18px 0;color:var(--muted);font-size:11px;font-weight:650
+    }
+    .transcript-ying[hidden]{display:none}
+    .transcript-ying>span{color:var(--pink);margin-right:2px}
+    .transcript-ying button{
+      min-height:34px;padding:0 10px;border:1px solid var(--line);
+      border-radius:999px;background:transparent;color:var(--text);
+      font:inherit;font-size:11px;font-weight:650
+    }
     .transcript-text{
       padding:18px;overflow:auto;color:var(--text);font-size:16px;line-height:1.7;
       white-space:pre-wrap;word-break:break-word
     }
+    textarea.transcript-text{
+      width:100%;min-height:150px;margin:0;border:0;border-radius:0;
+      background:transparent;font:inherit;font-size:16px;line-height:1.7;
+      resize:none;outline:0
+    }
+    .transcript-text[hidden]{display:none}
+    .transcript-segment{
+      width:100%;display:grid;grid-template-columns:44px minmax(0,1fr);
+      gap:9px;align-items:start;margin:0 0 5px;padding:8px 9px;
+      border:1px solid transparent;border-radius:10px;background:transparent;
+      color:inherit;text-align:left;font:inherit;line-height:1.65
+    }
+    .transcript-segment:active,
+    .transcript-segment:focus-visible{
+      border-color:var(--pink);background:var(--pink-field);outline:0
+    }
+    .transcript-segment.active{
+      border-color:var(--pink);background:var(--pink-field)
+    }
+    .transcript-segment-time{
+      padding-top:2px;color:var(--pink);font-size:11px;font-weight:700;
+      font-variant-numeric:tabular-nums
+    }
+    .transcript-segment-copy{min-width:0;overflow-wrap:anywhere}
+    .transcript-actions{
+      display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px;
+      padding:0 18px 16px
+    }
+    .transcript-actions[hidden]{display:none}
+    .transcript-actions button{
+      min-height:40px;padding:0 13px;border:1px solid var(--line);
+      border-radius:999px;background:transparent;color:var(--text);
+      font:inherit;font-size:12px;font-weight:650
+    }
+    .transcript-actions button.primary{
+      border-color:var(--pink);background:var(--pink-field);color:var(--pink)
+    }
+    .transcript-actions button:disabled{opacity:.45}
     .delete-card{
       width:min(100%,380px);background:var(--panel-2);border:1px solid var(--line);
       border-radius:22px;padding:22px;box-shadow:0 18px 48px rgba(0,0,0,.28)
@@ -6756,6 +7000,17 @@
       box-shadow:0 1px 4px rgba(0,0,0,.08)
     }
     .post-studio-media-kinds button:disabled{opacity:.55}
+    .post-studio-voice-record{
+      display:flex;gap:5px;margin:0 0 7px
+    }
+    .post-studio-voice-record button{
+      flex:1;min-height:40px;border:1px solid var(--pink);
+      border-radius:9px;background:var(--pink-field);color:var(--pink);
+      font:inherit;font-size:12px;font-weight:750
+    }
+    .post-studio-voice-record button[aria-pressed="true"]{
+      background:var(--pink);color:var(--send-ink)
+    }
     .post-studio-media-layout-label{
       margin:0 0 4px;color:var(--muted);font-size:11px;font-weight:650
     }
@@ -8071,6 +8326,40 @@
   <div class="composer-wrap">
     <div class="composer">
       <div class="status" id="status" role="status" aria-live="polite"></div>
+      <div class="voice-live" id="voiceLive" aria-live="polite" hidden>
+        <span id="voiceLiveText"></span>
+      </div>
+      <div class="voice-review" id="voiceReview" hidden>
+        <div class="voice-review-main" id="voiceReviewMain">
+          <button class="voice-review-play" id="voiceReviewPlay" type="button"
+                  aria-label="Play recorded voice note" hidden>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="m8 5.5 10.5 6.5L8 18.5z"></path>
+            </svg>
+          </button>
+          <div class="voice-review-text pending" id="voiceReviewText"></div>
+        </div>
+        <div class="voice-review-actions" id="voiceReviewActions" hidden>
+          <button class="primary" id="voiceReviewInsert" type="button">Insert text</button>
+          <button id="voiceReviewEdit" type="button">Edit</button>
+          <button id="voiceReviewRefine" type="button" hidden>Refine</button>
+          <button id="voiceReviewKeep" type="button">Keep audio only</button>
+        </div>
+      </div>
+      <div class="voice-recorder-panel" id="voiceRecorderPanel" hidden>
+        <div class="voice-recorder-head">
+          <span id="voiceRecorderTime">00:00</span>
+          <span class="voice-recorder-state" id="voiceRecorderState">Recording</span>
+        </div>
+        <div class="voice-level" aria-hidden="true">
+          <i id="voiceLevelFill"></i>
+        </div>
+        <div class="voice-recorder-actions">
+          <button id="voiceRecorderPause" type="button">Pause</button>
+          <button class="primary" id="voiceRecorderFinish" type="button">Finish</button>
+          <button class="danger" id="voiceRecorderCancel" type="button">Cancel</button>
+        </div>
+      </div>
       <div class="draft-files" id="draftFiles" hidden></div>
       <div class="voice-actions" id="voiceActions" hidden>
         <button id="transcribeButton" type="button">Transcribe</button>
@@ -8390,6 +8679,33 @@
             type="button">Reset appearance</button>
           <button class="appearance-reset" id="appearanceUndoReset"
             type="button" hidden>Undo reset</button>
+        </div>
+      </div>
+    </details>
+    <details class="settings-group" id="speechModelsGroup">
+      <summary>Speech models</summary>
+      <div class="settings-group-body speech-models-settings">
+        <div class="speech-model-row">
+          <div>
+            <strong>SenseVoice</strong>
+            <span id="speechModelDescription">Checking on-device model…</span>
+          </div>
+          <span class="speech-model-status" id="speechModelStatus">Checking</span>
+        </div>
+        <div class="speech-model-progress" id="speechModelProgress" hidden>
+          <i id="speechModelProgressFill"></i>
+        </div>
+        <p class="speech-model-note" id="speechModelNote">
+          High-accuracy transcription stays on this phone. Vosk keeps working without it.
+        </p>
+        <label class="appearance-switch">
+          <span>Download on Wi-Fi only</span>
+          <input id="speechModelWifiOnly" type="checkbox" checked>
+        </label>
+        <div class="speech-model-actions">
+          <button id="speechModelDownload" type="button">Download</button>
+          <button id="speechModelCancel" type="button" hidden>Cancel</button>
+          <button id="speechModelDelete" type="button" hidden>Delete</button>
         </div>
       </div>
     </details>
@@ -10490,6 +10806,43 @@
               aria-pressed="false" hidden>Check</button>
     </div>
     <p class="media-center-summary" id="mediaCenterSummary"></p>
+    <section class="voice-queue" id="voiceQueue" role="region"
+             aria-label="Voice queue" hidden>
+      <div class="voice-queue-main">
+        <button class="voice-queue-control" id="voiceQueuePrevious"
+                type="button" aria-label="Previous voice note">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.8" stroke-linecap="round"
+               stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 6 9 12l6 6"></path>
+          </svg>
+        </button>
+        <button class="voice-queue-control voice-queue-play" id="voiceQueuePlay"
+                type="button" aria-label="Play voice note">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="m8 5.5 10.5 6.5L8 18.5z"></path>
+          </svg>
+        </button>
+        <button class="voice-queue-control" id="voiceQueueNext"
+                type="button" aria-label="Next voice note">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.8" stroke-linecap="round"
+               stroke-linejoin="round" aria-hidden="true">
+            <path d="m9 6 6 6-6 6"></path>
+          </svg>
+        </button>
+        <div class="voice-queue-copy">
+          <strong class="voice-queue-title" id="voiceQueueTitle">Voice</strong>
+          <span class="voice-queue-meta" id="voiceQueueMeta"></span>
+        </div>
+      </div>
+      <div class="voice-queue-progress">
+        <span class="voice-queue-time" id="voiceQueuePosition">0:00</span>
+        <input id="voiceQueueSeek" type="range" min="0" max="1" value="0"
+               step="1" aria-label="Voice progress" disabled>
+        <span class="voice-queue-time" id="voiceQueueDuration">0:00</span>
+      </div>
+    </section>
     <div class="photo-gallery" id="photoGallery"></div>
     <div class="media-center-undo" id="mediaCenterUndo"
          role="status" hidden>
@@ -10505,7 +10858,25 @@
       <strong id="transcriptTitle">Transcript</strong>
       <button class="transcript-close" id="transcriptClose" type="button" aria-label="Close transcript">×</button>
     </div>
+    <p class="transcript-origin" id="transcriptOrigin" hidden></p>
     <div class="transcript-text" id="transcriptText"></div>
+    <textarea class="transcript-text" id="transcriptEditInput" hidden
+              spellcheck="false" aria-label="Edit transcript"></textarea>
+    <div class="transcript-ying" id="transcriptYing" hidden
+         role="group" aria-label="Ying transcript suggestions">
+      <span>Ying</span>
+      <button type="button" data-transcript-ying="original">Original</button>
+      <button type="button" data-transcript-ying="light">Light cleanup</button>
+      <button type="button" data-transcript-ying="polished">Polished</button>
+      <button type="button" data-transcript-ying="details">Title · tags · summary</button>
+    </div>
+    <div class="transcript-actions" id="transcriptActions" hidden>
+      <button id="transcriptKeep" type="button">Keep audio only</button>
+      <button id="transcriptResetOriginal" type="button" hidden>Use original</button>
+      <button id="transcriptRefine" type="button" hidden>Refine with SenseVoice</button>
+      <button id="transcriptEdit" type="button">Edit</button>
+      <button class="primary" id="transcriptInsert" type="button">Insert text</button>
+    </div>
   </div>
 </div>
 <div class="delete-overlay" id="audioDeleteOverlay" hidden>
@@ -11653,6 +12024,15 @@
   var mediaCenterRole = "all";
   var mediaCenterQuery = "";
   var mediaCenterScrollTop = 0;
+  var voiceQueueItems = [];
+  var voiceQueueIndex = -1;
+  var voiceQueueStatus = "idle";
+  var voiceQueuePlaybackId = "";
+  var voiceQueuePositionMs = 0;
+  var voiceQueueDurationMs = 0;
+  var voiceQueueAdvanceTimer = 0;
+  var voiceQueueSeeking = false;
+  var voiceQueueRetryId = "";
   var editorDraftSummaryItems = [];
   var lastTrashedEditorDraftId = "";
   var lastClearedEditorDraftIds = [];
@@ -11683,10 +12063,31 @@
   var holdRecording = false;
   var holdStartedAt = 0;
   var holdTimer = 0;
+  var voiceCapturePending = false;
+  var editorVoiceRecording = false;
+  var voiceRecorderActive = false;
+  var voiceLongRecording = false;
+  var voiceLongPaused = false;
+  var voiceReviewTextValue = "";
+  var voiceReviewTranscribing = false;
+  var voiceReviewRefining = false;
+  var voiceReviewRefined = false;
   var transcribing = false;
   var transcribeWatchdog = 0;
+  var transcriptTarget = null;
+  var transcriptEditableText = "";
+  var transcriptEditing = false;
+  var transcriptOriginalText = "";
+  var transcriptOriginalEngine = "";
+  var transcriptOriginalRequestId = "";
+  var transcriptOriginalSegments = [];
+  var transcriptDisplaySegments = [];
+  var transcriptActiveSegmentIndex = -1;
   var activeAudio = null;
   var activeAudioMenu = null;
+  var audioPlaybackSpeed = 1;
+  var audioDurationCache = Object.create(null);
+  var audioDurationProbes = Object.create(null);
   var activeFileMenu = null;
   var imageViewerState = null;
   var imageViewerScrollY = 0;
@@ -12424,6 +12825,15 @@
   function formatDuration(milliseconds){
     var seconds=Math.max(0,Math.round((Number(milliseconds)||0)/1000));
     return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+  }
+  function audioSpeedLabel(speed){
+    var value=Number(speed)||1;
+    return (Math.round(value*100)/100)+"×";
+  }
+  function nextAudioSpeed(speed){
+    var values=[1,1.25,1.5];
+    var index=values.indexOf(Number(speed));
+    return values[(index+1)%values.length];
   }
   function formatFileSize(bytes){
     var value=Number(bytes)||0;
@@ -13442,20 +13852,38 @@
     if(isAudio(file)){
       var fileName=String(file.file_name||"Audio");
       var voiceFile=/^(voice|语音)\.(wav|m4a|mp3|ogg)$/i.test(fileName);
-      var duration=Number(file.duration_ms)>0
-        ?formatDuration(file.duration_ms)
-        :(voiceFile?"Voice":"");
-      return '<div class="audio-attachment">'+
-        '<div class="audio-message'+(file.pending?" pending":"")+'" data-audio-menu="1" data-audio-key="'+escapeHtml(audioKey(file))+'" data-entry-id="'+escapeHtml(entryId||"")+'" data-attachment-id="'+id+'" data-file-name="'+escapeHtml(file.file_name||"Voice.wav")+'" data-audio-local-path="'+localPath+'" role="group">'+
+      var durationMs=Math.max(0,Number(file.duration_ms)||0);
+      var duration=durationMs>0
+        ?formatDuration(durationMs)
+        :(voiceFile?"--:--":"");
+      var attachmentAudioKey=audioKey(file);
+      return '<div class="audio-attachment" data-audio-attachment-key="'+
+        escapeHtml(attachmentAudioKey)+'">'+
+        '<div class="audio-message'+(file.pending?" pending":"")+'" data-audio-menu="1" data-audio-key="'+escapeHtml(audioKey(file))+'" data-entry-id="'+escapeHtml(entryId||"")+'" data-attachment-id="'+id+'" data-file-name="'+escapeHtml(file.file_name||"Voice.wav")+'" data-audio-local-path="'+localPath+'"'+(voiceFile?' data-voice-note="1" data-duration-ms="'+durationMs+'"':"")+' role="group">'+
           '<button class="audio-play-button" type="button" data-audio-toggle aria-label="'+(voiceFile?"Play voice note":"Play audio")+'">'+
             '<span class="audio-play" aria-hidden="true"></span>'+
           '</button>'+
           '<button class="audio-message-open" type="button" data-audio-open aria-label="Open audio actions">'+
             '<span class="audio-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>'+
             (voiceFile?"":'<span class="audio-title">'+escapeHtml(fileName)+'</span>')+
-            (duration?'<span class="audio-duration">'+duration+'</span>':'')+
+            (duration?'<span class="audio-duration"'+(voiceFile?(durationMs>0?' data-duration-ready="1"':' data-duration-pending="1"'):"")+'>'+duration+'</span>':'')+
           '</button>'+
           '<span class="audio-favorite-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"></path></svg></span>'+
+        '</div>'+
+        '<div class="audio-inline-player" data-audio-inline-player="'+
+          escapeHtml(attachmentAudioKey)+'">'+
+          '<button class="audio-inline-skip" type="button" '+
+            'data-audio-skip="-10000" aria-label="Back 10 seconds">−10</button>'+
+          '<div class="audio-inline-track">'+
+            '<input type="range" min="0" max="1000" step="1" value="0" '+
+              'data-audio-seek aria-label="Voice playback position">'+
+            '<span data-audio-time>0:00 / '+escapeHtml(duration||"0:00")+'</span>'+
+          '</div>'+
+          '<button class="audio-inline-skip" type="button" '+
+            'data-audio-skip="10000" aria-label="Forward 10 seconds">+10</button>'+
+          '<button class="audio-inline-speed" type="button" '+
+            'data-audio-speed aria-label="Playback speed">'+
+            escapeHtml(audioSpeedLabel(audioPlaybackSpeed))+'</button>'+
         '</div>'+
       '</div>';
     }
@@ -26587,6 +27015,203 @@
       '</div>'+
     '</article>';
   }
+  function voiceQueuePlaybackKey(item){
+    if(!item)return "";
+    return item.localPath
+      ?"local:"+String(item.localPath)
+      :String(item.id||"");
+  }
+  function voiceQueueMatchesPlayback(item,id){
+    if(!item||!id)return false;
+    return String(id)===String(item.id||"")||
+      (
+        !!item.localPath&&
+        String(id)==="local:"+String(item.localPath)
+      );
+  }
+  function voiceQueueItemForId(id){
+    var wanted=String(id||"");
+    return voiceQueueItems.find(function(item){
+      return String(item.id||"")===wanted;
+    })||null;
+  }
+  function clearVoiceQueueAdvance(){
+    clearTimeout(voiceQueueAdvanceTimer);
+    voiceQueueAdvanceTimer=0;
+  }
+  function updateVoiceQueueRows(){
+    var activeId=voiceQueueItems[voiceQueueIndex]
+      ?String(voiceQueueItems[voiceQueueIndex].id||"")
+      :"";
+    Array.prototype.forEach.call(
+      document.querySelectorAll(".media-center-item"),
+      function(row){
+        var button=row.querySelector(
+          '[data-media-center-action="open"]'
+        );
+        var id=button
+          ?String(button.getAttribute("data-media-file-id")||"")
+          :"";
+        row.classList.toggle(
+          "is-current",
+          !!activeId&&id===activeId&&voiceQueueStatus!=="idle"
+        );
+      }
+    );
+  }
+  function updateVoiceQueueUi(){
+    var host=$("voiceQueue");
+    if(!host||host.hidden)return;
+    var item=voiceQueueItems[voiceQueueIndex]||null;
+    if(!item){
+      host.hidden=true;
+      return;
+    }
+    var active=voiceQueueStatus==="playing";
+    $("voiceQueueTitle").textContent=item.entryTitle||item.name;
+    $("voiceQueueMeta").textContent=[
+      (voiceQueueIndex+1)+" of "+voiceQueueItems.length,
+      item.date&&item.date!=="Undated"
+        ?photoDateLabel(item.date)
+        :""
+    ].filter(Boolean).join(" · ");
+    var play=$("voiceQueuePlay");
+    play.setAttribute(
+      "aria-label",
+      active?"Pause voice note":"Play voice note"
+    );
+    play.innerHTML=active
+      ?'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z"></path></svg>'
+      :'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m8 5.5 10.5 6.5L8 18.5z"></path></svg>';
+    $("voiceQueuePrevious").disabled=voiceQueueIndex<=0;
+    $("voiceQueueNext").disabled=
+      voiceQueueIndex<0||voiceQueueIndex>=voiceQueueItems.length-1;
+    var duration=Math.max(0,Number(voiceQueueDurationMs)||0);
+    var position=Math.min(
+      Math.max(0,Number(voiceQueuePositionMs)||0),
+      duration||Number.MAX_SAFE_INTEGER
+    );
+    $("voiceQueuePosition").textContent=formatDuration(position);
+    $("voiceQueueDuration").textContent=duration>0
+      ?formatDuration(duration)
+      :"--:--";
+    var seek=$("voiceQueueSeek");
+    seek.disabled=duration<=0||!native.seekAudio;
+    seek.max=String(Math.max(1,duration));
+    if(!voiceQueueSeeking){
+      seek.value=String(duration>0?position:0);
+    }
+    updateVoiceQueueRows();
+  }
+  function stopVoiceQueuePlayback(){
+    clearVoiceQueueAdvance();
+    var wasActive=!!voiceQueuePlaybackId&&
+      voiceQueueStatus!=="idle"&&
+      voiceQueueStatus!=="completed";
+    voiceQueuePlaybackId="";
+    voiceQueueStatus="idle";
+    voiceQueuePositionMs=0;
+    voiceQueueDurationMs=0;
+    voiceQueueSeeking=false;
+    voiceQueueRetryId="";
+    if(wasActive&&native.stopAudio)native.stopAudio();
+    updateVoiceQueueUi();
+  }
+  function playVoiceQueueIndex(index){
+    if(!voiceQueueItems.length)return;
+    if(index<0||index>=voiceQueueItems.length)return;
+    clearVoiceQueueAdvance();
+    var item=voiceQueueItems[index];
+    var playbackId=voiceQueuePlaybackKey(item);
+    voiceQueueIndex=index;
+    voiceQueuePlaybackId=playbackId;
+    voiceQueueStatus="loading";
+    voiceQueueRetryId="";
+    voiceQueuePositionMs=0;
+    voiceQueueDurationMs=Math.max(
+      0,
+      Number(item.file&&item.file.duration_ms)||0
+    );
+    updateVoiceQueueUi();
+    if(item.localPath&&native.playLocalAudio){
+      native.playLocalAudio(item.localPath);
+    }else if(native.playAttachment){
+      native.playAttachment(item.id);
+    }else{
+      voiceQueueStatus="error";
+      showToast("Voice playback is unavailable");
+      updateVoiceQueueUi();
+    }
+  }
+  function toggleVoiceQueuePlayback(){
+    if(voiceQueueStatus==="loading")return;
+    if(voiceQueueStatus==="playing"){
+      if(native.pauseAudio){
+        native.pauseAudio();
+      }else if(native.stopAudio){
+        native.stopAudio();
+      }
+      return;
+    }
+    if(
+      voiceQueueStatus==="paused"&&
+      voiceQueuePlaybackId&&
+      native.resumeAudio
+    ){
+      native.resumeAudio();
+      return;
+    }
+    playVoiceQueueIndex(voiceQueueIndex>=0?voiceQueueIndex:0);
+  }
+  function toggleVoiceQueueItem(item){
+    var index=voiceQueueItems.findIndex(function(candidate){
+      return String(candidate.id||"")===String(item&&item.id||"");
+    });
+    if(index<0)return;
+    if(
+      index===voiceQueueIndex&&
+      voiceQueueMatchesPlayback(item,voiceQueuePlaybackId)
+    ){
+      toggleVoiceQueuePlayback();
+    }else{
+      playVoiceQueueIndex(index);
+    }
+  }
+  function moveVoiceQueue(delta){
+    var next=voiceQueueIndex+delta;
+    if(next<0||next>=voiceQueueItems.length)return;
+    playVoiceQueueIndex(next);
+  }
+  function renderVoiceQueue(allItems,options){
+    var queue=window.XiaoyingMediaCenter.voiceQueue(
+      allItems,
+      mediaCenterQuery,
+      options
+    );
+    voiceQueueItems=queue;
+    var matchedActive=voiceQueuePlaybackId
+      ?queue.findIndex(function(item){
+        return voiceQueueMatchesPlayback(
+          item,
+          voiceQueuePlaybackId
+        );
+      })
+      :-1;
+    if(matchedActive>=0){
+      voiceQueueIndex=matchedActive;
+    }else if(voiceQueuePlaybackId){
+      stopVoiceQueuePlayback();
+    }
+    if(
+      voiceQueueIndex<0||
+      voiceQueueIndex>=voiceQueueItems.length
+    ){
+      voiceQueueIndex=voiceQueueItems.length?0:-1;
+    }
+    var show=mediaCenterRole==="voice"&&voiceQueueItems.length>0;
+    $("voiceQueue").hidden=!show;
+    if(show)updateVoiceQueueUi();
+  }
   function renderMediaCenter(){
     if(!window.XiaoyingMediaCenter)return;
     var allItems=window.XiaoyingMediaCenter.collect(entries);
@@ -26629,10 +27254,17 @@
         :""
     ].filter(Boolean).join(" · ");
     renderMediaCenterFilters(total);
+    renderVoiceQueue(allItems,mediaCheckOptions);
     if(!groups.length){
+      var emptyTitle=mediaCenterRole==="voice"
+        ?"No voice notes yet"
+        :"No matching media";
+      var emptyCopy=mediaCenterRole==="voice"
+        ?"Recorded audio will appear here."
+        :"Try another type or search phrase.";
       $("photoGallery").innerHTML=
-        '<div class="photo-empty"><strong>No matching media</strong>'+
-        '<span>Try another type or search phrase.</span></div>';
+        '<div class="photo-empty"><strong>'+emptyTitle+'</strong>'+
+        '<span>'+emptyCopy+'</span></div>';
       return;
     }
     $("photoGallery").innerHTML=groups.map(function(group){
@@ -26693,6 +27325,12 @@
     renderMediaCenter();
   }
   function closePhotos(){
+    if(
+      voiceQueuePlaybackId||
+      voiceQueueStatus!=="idle"
+    ){
+      stopVoiceQueuePlayback();
+    }
     if(mediaCenterDeleteTimer)undoMediaCenterDelete();
     mediaCenterScrollTop=$("photoGallery").scrollTop||0;
     if(photoGalleryObserver){
@@ -28510,6 +29148,190 @@
     node.classList.add("on");
     setTimeout(function(){node.classList.remove("on")},1800);
   }
+  function hideVoiceLiveCaption(){
+    var host=$("voiceLive");
+    if(host)host.hidden=true;
+    if($("voiceLiveText"))$("voiceLiveText").textContent="";
+  }
+  function draftVoiceFile(){
+    return (draft.files||[]).find(function(file){
+      return file.role==="voice"&&file.path;
+    })||null;
+  }
+  function syncVoiceReviewChrome(){
+    var composer=document.querySelector(".composer");
+    if(composer){
+      composer.classList.toggle(
+        "has-voice-review",
+        !$("voiceReview").hidden
+      );
+    }
+    var host=$("draftFiles");
+    if(host){
+      host.classList.toggle(
+        "voice-only",
+        draft.files.length>0&&draft.files.every(function(file){
+          return file.role==="voice";
+        })
+      );
+    }
+  }
+  function syncVoiceReviewPlayButton(){
+    var button=$("voiceReviewPlay");
+    if(!button)return;
+    var voice=draftVoiceFile();
+    var visible=!$("voiceReview").hidden&&!!voice;
+    button.hidden=!visible;
+    button.classList.remove("loading","playing");
+    button.removeAttribute("data-audio-key");
+    button.removeAttribute("data-audio-local-path");
+    if(visible){
+      var path=String(voice.path||"");
+      button.setAttribute("data-audio-key","local:"+path);
+      button.setAttribute("data-audio-local-path",path);
+    }
+    $("voiceReviewMain").classList.toggle("has-play",visible);
+  }
+  function syncVoiceReviewRefineButton(){
+    var button=$("voiceReviewRefine");
+    if(!button)return;
+    var modelAvailable=
+      typeof native.localRefineAvailable==="function"
+        ?native.localRefineAvailable()===true
+        :state.configured===true;
+    var available=
+      modelAvailable&&
+      !!native.refineVoice&&
+      !voiceReviewTranscribing&&
+      !voiceReviewRefining&&
+      !voiceReviewRefined&&
+      !!voiceReviewTextValue;
+    button.hidden=!available;
+    button.disabled=!available;
+    if(!voiceReviewRefining)button.textContent="Refine";
+  }
+  function showVoiceReviewPending(message){
+    hideVoiceLiveCaption();
+    voiceReviewTranscribing=true;
+    voiceReviewRefining=false;
+    voiceReviewRefined=false;
+    voiceReviewTextValue="";
+    var text=$("voiceReviewText");
+    text.textContent=message||"Finishing transcript…";
+    text.classList.add("pending");
+    $("voiceReviewActions").hidden=true;
+    $("voiceReview").hidden=false;
+    $("voiceActions").hidden=true;
+    syncVoiceReviewChrome();
+    syncVoiceReviewPlayButton();
+    syncVoiceReviewRefineButton();
+  }
+  function hideVoiceReview(){
+    if(
+      (
+        $("voiceReviewPlay").classList.contains("playing")||
+        $("voiceReviewPlay").classList.contains("loading")
+      )&&
+      native.stopAudio
+    ){
+      native.stopAudio();
+    }
+    voiceReviewTranscribing=false;
+    voiceReviewRefining=false;
+    voiceReviewRefined=false;
+    voiceReviewTextValue="";
+    $("voiceReview").hidden=true;
+    $("voiceReviewText").textContent="";
+    $("voiceReviewText").classList.add("pending");
+    $("voiceReviewActions").hidden=true;
+    $("voiceReviewInsert").disabled=false;
+    $("voiceReviewEdit").disabled=false;
+    syncVoiceReviewChrome();
+    syncVoiceReviewPlayButton();
+    syncVoiceReviewRefineButton();
+  }
+  function showVoiceTranscript(text,refined){
+    var clean=String(text||"").trim();
+    transcribing=false;
+    clearTimeout(transcribeWatchdog);
+    transcribeWatchdog=0;
+    if(!clean){
+      showVoiceTranscriptError("No speech was recognized.");
+      return;
+    }
+    voiceReviewTranscribing=false;
+    voiceReviewRefining=false;
+    voiceReviewRefined=refined===true;
+    voiceReviewTextValue=clean;
+    var node=$("voiceReviewText");
+    node.textContent=clean;
+    node.classList.remove("pending");
+    $("voiceReviewActions").hidden=false;
+    $("voiceReviewInsert").disabled=false;
+    $("voiceReviewEdit").disabled=false;
+    $("voiceReview").hidden=false;
+    $("voiceActions").hidden=true;
+    syncVoiceReviewChrome();
+    syncVoiceReviewPlayButton();
+    syncVoiceReviewRefineButton();
+    setStatus("");
+  }
+  function showVoiceTranscriptError(message){
+    transcribing=false;
+    clearTimeout(transcribeWatchdog);
+    transcribeWatchdog=0;
+    voiceReviewTranscribing=false;
+    voiceReviewRefining=false;
+    voiceReviewRefined=false;
+    voiceReviewTextValue="";
+    var node=$("voiceReviewText");
+    node.textContent=String(message||"Voice transcription failed.");
+    node.classList.add("pending");
+    $("voiceReview").hidden=false;
+    $("voiceReviewActions").hidden=false;
+    $("voiceReviewInsert").disabled=true;
+    $("voiceReviewEdit").disabled=true;
+    $("voiceActions").hidden=true;
+    syncVoiceReviewChrome();
+    syncVoiceReviewPlayButton();
+    syncVoiceReviewRefineButton();
+  }
+  function insertDraftTranscript(text,focus){
+    var input=$("textInput");
+    var clean=String(text||"").trim();
+    if(!clean)return false;
+    var current=String(input.value||"");
+    if(current.replace(/\s+/g," ").indexOf(clean.replace(/\s+/g," "))>=0){
+      setComposerMode("text");
+      updateComposer();
+      requestAnimationFrame(function(){
+        if(focus)input.focus();
+      });
+      showToast("Transcript is already in this note");
+      return false;
+    }
+    var editing=document.activeElement===input;
+    var start=editing&&typeof input.selectionStart==="number"
+      ?input.selectionStart:current.length;
+    var end=editing&&typeof input.selectionEnd==="number"
+      ?input.selectionEnd:start;
+    var before=current.slice(0,start);
+    var after=current.slice(end);
+    var prefix=before&&!/\n\s*$/.test(before)?"\n\n":"";
+    var suffix=after&&!/^\s*\n/.test(after)?"\n\n":"";
+    input.value=before+prefix+clean+suffix+after;
+    var cursor=before.length+prefix.length+clean.length;
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+    setComposerMode("text");
+    updateComposer();
+    requestAnimationFrame(function(){
+      if(focus){
+        input.focus();
+        input.setSelectionRange(cursor,cursor);
+      }
+    });
+    return true;
+  }
   function updateComposer(){
     var hasText=$("textInput").value.trim().length>0;
     var hasFiles=draft.files.length>0;
@@ -28536,10 +29358,20 @@
         '</div>';
       }
       if(file.role==="voice"){
-        return '<div class="draft-file audio">'+
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 17.5V6l9-2v11.5"></path><circle cx="6.5" cy="18" r="2.5"></circle><circle cx="15.5" cy="16" r="2.5"></circle></svg>'+
+        var voicePath=String(file.path||"");
+        var voiceKey="local:"+voicePath;
+        return '<div class="draft-voice">'+
+          '<button class="draft-file audio" type="button" '+
+          'data-draft-audio-toggle="1" data-audio-key="'+escapeHtml(voiceKey)+'" '+
+          'data-audio-local-path="'+escapeHtml(voicePath)+'" '+
+          'aria-label="Play recorded voice note">'+
+          '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m8 5.5 10.5 6.5L8 18.5z"></path></svg>'+
           '<span class="draft-file-copy"><span class="draft-file-name">Voice</span>'+
-          '<span class="draft-file-meta">'+formatFileSize(file.size)+'</span></span>'+
+          '<span class="draft-file-meta">'+formatFileSize(file.size)+' · Tap to play</span></span>'+
+          '</button>'+
+          '<button class="draft-voice-remove" type="button" '+
+          'data-remove-draft-file="'+escapeHtml(voicePath)+'" '+
+          'aria-label="Remove recorded voice note">×</button>'+
         '</div>';
       }
       var isMusic=String(file.mimeType||"").startsWith("audio/");
@@ -28559,6 +29391,9 @@
       input.style.height="auto";
       input.style.height=Math.min(input.scrollHeight,96)+"px";
     }
+    syncVoiceReviewChrome();
+    syncVoiceReviewPlayButton();
+    syncVoiceReviewRefineButton();
   }
   function insertComposerNewline(event){
     if(event.key!=="Enter"||event.isComposing)return;
@@ -33178,6 +34013,7 @@
     applyFilePreferences();
     applyTextPreferences();
     restoreActiveAudio();
+    hydrateVoiceDurations($("timeline"));
     timelineScrollRestored=true;
     restoreTimelineScrollMemory(rememberedScroll);
   }
@@ -37254,9 +38090,11 @@
       }else{
         media.push({
           kind:
-            mode==="music"
+            mode==="voice"
+              ?"voice"
+              :(mode==="music"
               ?"music"
-              :(mode==="audio"?"audio":"file"),
+              :(mode==="audio"?"audio":"file")),
           attachmentId:attachmentId,
           label:file.name||"Attachment",
           durationMs:Number(file.durationMs)||0
@@ -38991,10 +39829,82 @@
     );
     if(button)button.classList.add("playing");
   }
+  function updateAudioDuration(path,milliseconds){
+    var localPath=String(path||"");
+    var duration=Math.max(0,Math.round(Number(milliseconds)||0));
+    if(!localPath||duration<=0)return;
+    audioDurationCache[localPath]=duration;
+    Array.prototype.forEach.call(
+      document.querySelectorAll(
+        '.audio-message[data-voice-note="1"]'
+      ),
+      function(message){
+        if(
+          String(message.getAttribute("data-audio-local-path")||"")!==
+          localPath
+        )return;
+        message.setAttribute("data-duration-ms",String(duration));
+        var label=message.querySelector(".audio-duration");
+        if(!label)return;
+        label.textContent=formatDuration(duration);
+        label.removeAttribute("data-duration-pending");
+        label.setAttribute("data-duration-ready","1");
+      }
+    );
+  }
+  function hydrateVoiceDurations(root){
+    var host=root||document;
+    Array.prototype.forEach.call(
+      host.querySelectorAll(
+        '.audio-message[data-voice-note="1"]'
+      ),
+      function(message){
+        var path=String(
+          message.getAttribute("data-audio-local-path")||""
+        );
+        if(!path)return;
+        var cached=Number(audioDurationCache[path])||0;
+        if(cached>0){
+          updateAudioDuration(path,cached);
+          return;
+        }
+        var known=Number(message.getAttribute("data-duration-ms"))||0;
+        if(known>0){
+          updateAudioDuration(path,known);
+          return;
+        }
+        if(audioDurationProbes[path])return;
+        var url=mediaRules.fileUrl(path);
+        if(!url)return;
+        audioDurationProbes[path]=true;
+        var probe=new Audio();
+        var finish=function(duration){
+          probe.onloadedmetadata=null;
+          probe.onerror=null;
+          audioDurationProbes[path]=false;
+          if(duration>0)updateAudioDuration(path,duration);
+        };
+        probe.preload="metadata";
+        probe.onloadedmetadata=function(){
+          var duration=Number.isFinite(probe.duration)
+            ?Math.round(probe.duration*1000):0;
+          finish(duration);
+        };
+        probe.onerror=function(){finish(0)};
+        probe.src=url;
+        probe.load();
+      }
+    );
+  }
   function toggleAudio(button){
     if(button.classList.contains("loading"))return;
     if(button.classList.contains("playing")){
-      if(native.stopAudio)native.stopAudio();
+      if(native.pauseAudio)native.pauseAudio();
+      else if(native.stopAudio)native.stopAudio();
+      return;
+    }
+    if(button.classList.contains("paused")){
+      if(native.resumeAudio)native.resumeAudio();
       return;
     }
     button.classList.add("loading");
@@ -39006,11 +39916,20 @@
     }
   }
   function resetDraft(){
+    if(
+      activeAudio&&
+      String(activeAudio.key||"").indexOf("journal-drafts")>=0&&
+      native.stopAudio
+    ){
+      native.stopAudio();
+    }
     draft={text:"",files:[]};
     $("textInput").value="";
     $("textInput").placeholder="Write something...";
     $("textInput").style.height="";
     $("voiceActions").hidden=true;
+    hideVoiceLiveCaption();
+    hideVoiceReview();
     emojiSelection={start:0,end:0};
     setEmojiPanel(false);
     updateComposer();
@@ -39085,7 +40004,9 @@
     $("micButton").classList.toggle("keyboard-mode",voiceMode);
     $("micButton").setAttribute(
       "aria-label",
-      voiceMode?"Switch to keyboard":"Switch to hold-to-talk"
+      voiceMode
+        ?"Switch to keyboard"
+        :"Switch to hold-to-talk or tap for long recording"
     );
     $("attachMenu").hidden=true;
     setEmojiPanel(false);
@@ -39096,10 +40017,110 @@
       native.hideKeyboard();
     }
   }
+  function showVoiceRecorderPanel(){
+    $("voiceRecorderPanel").hidden=false;
+  }
+  function hideVoiceRecorderPanel(){
+    $("voiceRecorderPanel").hidden=true;
+    $("voiceLevelFill").style.width="0%";
+  }
+  function resetVoiceRecorderButton(){
+    var button=$("holdToTalk");
+    button.classList.remove("holding","long-recording","paused-recording");
+    button.textContent="Hold to talk";
+  }
+  function updateVoiceRecorderUi(payload){
+    var state=String(payload&&payload.state||"");
+    var active=state==="recording"||state==="paused";
+    if(active){
+      voiceRecorderActive=true;
+      voiceLongPaused=state==="paused";
+      if(voiceLongRecording||editorVoiceRecording){
+        showVoiceRecorderPanel();
+        $("voiceRecorderTime").textContent=formatDuration(
+          Math.max(0,Number(payload.elapsedMs)||0)
+        );
+        $("voiceRecorderState").textContent=
+          state==="paused"?"Paused":"Recording";
+        $("voiceRecorderPause").textContent=
+          state==="paused"?"Resume":"Pause";
+        if(state==="paused")$("voiceLevelFill").style.width="0%";
+      }
+    }else if(state==="saved"||state==="idle"){
+      voiceRecorderActive=false;
+      voiceLongPaused=false;
+      hideVoiceRecorderPanel();
+      if(editorVoiceRecording){
+        editorVoiceRecording=false;
+        renderPostStudioMediaPanel();
+      }
+      if(editorV2State.pendingPickMode==="voice"){
+        editorV2State.pendingPickMode="";
+        editorV2State.pendingPickerBasePaths=[];
+        editorV2State.pendingMediaInsertPosition=-1;
+      }
+      voiceLongRecording=false;
+      resetVoiceRecorderButton();
+    }
+  }
+  function enterLongVoiceMode(){
+    holdRecording=false;
+    voiceLongRecording=true;
+    voiceLongPaused=false;
+    clearInterval(holdTimer);
+    holdTimer=0;
+    hideVoiceLiveCaption();
+    hideVoiceReview();
+    var button=$("holdToTalk");
+    button.classList.remove("holding");
+    button.classList.add("long-recording");
+    button.textContent="Tap to finish";
+    showVoiceRecorderPanel();
+    $("voiceRecorderTime").textContent="00:00";
+    $("voiceRecorderState").textContent="Recording";
+    $("voiceRecorderPause").textContent="Pause";
+    setStatus("Long recording. Screen can turn off.");
+  }
+  function finishLongVoiceRecording(){
+    if(editorVoiceRecording){
+      stopEditorVoiceRecording();
+      return;
+    }
+    if(!voiceLongRecording&&!voiceRecorderActive)return;
+    voiceLongRecording=false;
+    voiceCapturePending=true;
+    hideVoiceLiveCaption();
+    hideVoiceRecorderPanel();
+    resetVoiceRecorderButton();
+    showVoiceReviewPending("Finishing transcript…");
+    if(native.finishLongVoice)native.finishLongVoice();
+    else if(native.stopVoice)native.stopVoice();
+  }
+  function cancelLongVoiceRecording(){
+    if(editorVoiceRecording){
+      cancelEditorVoiceRecording();
+      return;
+    }
+    voiceLongRecording=false;
+    voiceCapturePending=false;
+    hideVoiceLiveCaption();
+    hideVoiceRecorderPanel();
+    hideVoiceReview();
+    resetVoiceRecorderButton();
+    setStatus("Recording cancelled.");
+    if(native.cancelVoiceMessage)native.cancelVoiceMessage();
+  }
   function startHoldToTalk(event){
+    if(voiceLongRecording){
+      if(event)event.preventDefault();
+      finishLongVoiceRecording();
+      return;
+    }
     if(composerMode!=="voice"||holdRecording)return;
     if(event)event.preventDefault();
     holdRecording=true;
+    voiceCapturePending=false;
+    hideVoiceReview();
     holdStartedAt=Date.now();
     var button=$("holdToTalk");
     button.classList.add("holding");
@@ -39116,23 +40137,38 @@
   function finishHoldToTalk(event){
     if(!holdRecording)return;
     if(event)event.preventDefault();
+    var heldMs=Date.now()-holdStartedAt;
+    if(
+      heldMs<450&&
+      voiceRecorderActive&&
+      native.pauseVoice&&
+      native.finishLongVoice
+    ){
+      enterLongVoiceMode();
+      return;
+    }
     holdRecording=false;
+    voiceCapturePending=true;
     clearInterval(holdTimer);
     holdTimer=0;
     var button=$("holdToTalk");
     button.classList.remove("holding");
     button.textContent="Hold to talk";
-    setStatus("Voice note saved. It will sync when available.");
-    if(native.finishVoiceMessage)native.finishVoiceMessage();
+    hideVoiceLiveCaption();
+    showVoiceReviewPending("Finishing transcript…");
+    if(native.stopVoice)native.stopVoice();
   }
   function cancelHoldToTalk(){
     if(!holdRecording)return;
     holdRecording=false;
+    voiceCapturePending=false;
     clearInterval(holdTimer);
     holdTimer=0;
     var button=$("holdToTalk");
     button.classList.remove("holding");
     button.textContent="Hold to talk";
+    hideVoiceLiveCaption();
+    hideVoiceReview();
     setStatus("Recording cancelled.");
     if(native.cancelVoiceMessage)native.cancelVoiceMessage();
   }
@@ -39855,6 +40891,29 @@
     activeAudioMenu=null;
     $("audioActions").hidden=true;
   }
+  document.addEventListener("click",function(event){
+    if(
+      !activeAudioMenu||
+      event.target.closest("#audioActions")
+    ){
+      return;
+    }
+    var clickedAudio=event.target.closest("[data-audio-menu]");
+    if(
+      suppressAudioClick&&
+      clickedAudio&&
+      clickedAudio===activeAudioMenu
+    ){
+      suppressAudioClick=false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    suppressAudioClick=false;
+    closeAudioActions();
+  },true);
   function positionFloatingMenu(menu,anchor){
     menu.hidden=false;
     var rect=anchor.getBoundingClientRect();
@@ -40051,8 +41110,9 @@
     pendingDeleteFileWholePost=false;
     pendingDeleteAudio=anchor;
     $("audioDeleteTitle").textContent="Delete this voice note?";
-    $("audioDeleteDescription").textContent="It will be removed from this phone and the synced library. This cannot be undone.";
-    $("audioDeleteConfirm").textContent="Delete now";
+    $("audioDeleteDescription").textContent="";
+    $("audioDeleteDescription").hidden=true;
+    $("audioDeleteConfirm").textContent="Delete";
     $("audioDeleteOverlay").hidden=false;
   }
   function requestDeleteFile(anchor){
@@ -40072,6 +41132,7 @@
     $("audioDeleteDescription").textContent=pendingDeleteFileWholePost
       ?"This post has no text, so deleting its only photo will remove the post."
       :"It will be removed from this phone and the synced library. This cannot be undone.";
+    $("audioDeleteDescription").hidden=false;
     $("audioDeleteConfirm").textContent=pendingDeleteFileWholePost
       ?"Delete post"
       :(isImage?"Delete photo":"Delete now");
@@ -40105,29 +41166,273 @@
     closeAudioActions();
     var id=anchor.getAttribute("data-attachment-id")||"";
     var localPath=anchor.getAttribute("data-audio-local-path")||"";
+    transcriptTarget={
+      entryId:anchor.getAttribute("data-entry-id")||"",
+      attachmentId:id,
+      localPath:localPath
+    };
     if(!native.transcribeAudio){
       setStatus("Voice transcription is not available.",true);
       return;
     }
+    transcriptOriginalText="";
+    transcriptOriginalEngine="";
+    if(native.originalTranscript){
+      var requestId="original-"+Date.now().toString(36)+"-"+
+        Math.random().toString(36).slice(2,8);
+      transcriptOriginalRequestId=requestId;
+      transcribing=true;
+      setStatus("Opening original transcript...");
+      showTranscript("Opening original transcript...",undefined,true);
+      native.originalTranscript(id,localPath,requestId);
+      return;
+    }
+    requestFreshAudioTranscription();
+  }
+  function requestFreshAudioTranscription(){
+    if(!transcriptTarget)return;
+    var id=transcriptTarget.attachmentId||"";
+    var localPath=transcriptTarget.localPath||"";
     transcribing=true;
     setStatus("Transcribing voice...");
-    showTranscript("Transcribing...");
+    showTranscript("Transcribing...",undefined,true);
     clearTimeout(transcribeWatchdog);
     transcribeWatchdog=setTimeout(function(){
       if(!transcribing)return;
       transcribing=false;
-      showTranscript("No transcript arrived. Check the sync service and try again.");
+      showTranscript(
+        "No transcript arrived. Check the sync service and try again.",
+        undefined,
+        true
+      );
     },20_000);
     native.transcribeAudio(id,localPath);
   }
-  function showTranscript(text,title){
+  function currentTranscriptText(){
+    return transcriptEditing
+      ?String($("transcriptEditInput").value||"")
+      :String(transcriptEditableText||"");
+  }
+  function syncTranscriptOriginalActions(){
+    var current=currentTranscriptText().trim();
+    var hasOriginal=!!transcriptOriginalText&&
+      current!==transcriptOriginalText;
+    $("transcriptResetOriginal").hidden=!hasOriginal;
+    var canRefine=!!transcriptOriginalText&&
+      !transcribing&&
+      transcriptTarget&&
+      !!native.refineAudio;
+    $("transcriptRefine").hidden=!canRefine;
+    $("transcriptYing").hidden=
+      !transcriptEditableText||transcribing||!transcriptTarget;
+  }
+  function transcriptAudioKey(){
+    if(!transcriptTarget)return "";
+    return transcriptTarget.localPath
+      ?"local:"+transcriptTarget.localPath
+      :String(transcriptTarget.attachmentId||"");
+  }
+  function renderTranscriptSegments(segments){
+    var node=$("transcriptText");
+    var list=Array.isArray(segments)?segments:[];
+    if(!list.length)return false;
+    node.innerHTML=list.map(function(segment,index){
+      var start=Math.max(0,Math.round(Number(segment.startMs)||0));
+      return '<button class="transcript-segment'+
+        (index===transcriptActiveSegmentIndex?' active':'')+
+        '" type="button" data-transcript-seek-ms="'+start+
+        '" data-transcript-segment-index="'+index+'">'+
+        '<span class="transcript-segment-time">'+
+          formatDuration(start)+
+        '</span><span class="transcript-segment-copy">'+
+          escapeHtml(String(segment.text||""))+
+        '</span></button>';
+    }).join("");
+    return true;
+  }
+  function showStoredOriginalTranscript(text,engine,segments){
+    var clean=String(text||"").trim();
+    transcriptOriginalText=clean;
+    transcriptOriginalEngine=String(engine||"offline");
+    transcriptOriginalSegments=Array.isArray(segments)
+      ?segments.slice()
+      :[];
+    transcriptActiveSegmentIndex=-1;
+    showTranscript(clean,"Original transcript",false);
+    transcriptDisplaySegments=transcriptOriginalSegments.slice();
+    renderTranscriptSegments(transcriptDisplaySegments);
+    $("transcriptOrigin").textContent=
+      "Original "+transcriptOriginalEngine+" · preserved separately";
+    $("transcriptOrigin").hidden=false;
+    syncTranscriptOriginalActions();
+  }
+  function transcriptParagraphsHtml(text){
+    return String(text||"")
+      .split(/\r?\n+/)
+      .map(function(line){return line.trim()})
+      .filter(Boolean)
+      .map(function(line){return "<p>"+escapeHtml(line)+"</p>"})
+      .join("");
+  }
+  function normalizedTranscriptText(value){
+    return String(value||"").replace(/\s+/g,"");
+  }
+  function editorV2ContainsTranscript(text){
+    if(!editorV2State.api||!editorV2State.api.getHtml)return false;
+    var html=String(editorV2State.api.getHtml()||"");
+    var host=document.createElement("div");
+    host.innerHTML=html;
+    return normalizedTranscriptText(host.textContent||"")
+      .indexOf(normalizedTranscriptText(text))>=0;
+  }
+  async function insertTranscriptIntoPost(text,target){
+    var clean=String(text||"").trim();
+    if(!clean)return "empty";
+    if(!editorV2Enabled())throw new Error("Editor is unavailable.");
+    var entry=target&&target.entryId
+      ?entryById(target.entryId)
+      :null;
+    var openedNow=false;
+    if(editorV2State.open){
+      if(
+        entry&&
+        String(editorV2State.entryId||"")!==String(entry.id||"")&&
+        String(editorV2State.clientEntryId||"")!==
+          String(entry.client_entry_id||"")
+      ){
+        throw new Error("Close the open editor before inserting into another post.");
+      }
+    }else{
+      if(!entry)throw new Error("This post is no longer available.");
+      var opened=await openEditorV2(entry,{
+        pageEditor:true,
+        loadDraft:false
+      });
+      if(!opened||!editorV2State.api){
+        throw new Error("Editor could not open.");
+      }
+      openedNow=true;
+    }
+    if(!editorV2State.api)throw new Error("Editor is not ready.");
+    if(editorV2ContainsTranscript(clean))return "duplicate";
+    var html=transcriptParagraphsHtml(clean);
+    if(!html)return "empty";
+    var inserted=openedNow&&editorV2State.api.insertHtml
+      ?editorV2State.api.insertHtml(html)
+      :editorV2State.api.insertSnippetHtml(html);
+    if(!inserted)throw new Error("The transcript could not be inserted.");
+    editorV2State.html=editorV2State.api.getHtml();
+    editorV2State.markdown=editorV2State.api.getMarkdown();
+    scheduleEditorV2Draft();
+    renderEditorV2ContextTools();
+    revealEditorV2ActiveBlock();
+    return "inserted";
+  }
+  async function insertReviewedTranscript(){
+    var text=currentTranscriptText().trim();
+    if(!text)return;
+    var button=$("transcriptInsert");
+    var original=button.textContent;
+    button.disabled=true;
+    button.textContent="Inserting…";
+    try{
+      var result=await insertTranscriptIntoPost(text,transcriptTarget);
+      closeTranscript();
+      if(result==="duplicate"){
+        showToast("Transcript is already in this post");
+      }else if(result==="inserted"){
+        showToast("Transcript inserted as editable text");
+      }
+    }catch(error){
+      button.disabled=false;
+      button.textContent=original;
+      showToast(
+        error&&error.message
+          ?error.message
+          :"Transcript could not be inserted."
+      );
+    }
+  }
+  function transcriptYingPrompt(mode,text){
+    var excerpt=String(text||"").trim().slice(0,1600);
+    var preservation=
+      "先只输出可审阅的整理预览，不要调用工具或自动替换正文；"+
+      "我确认后再应用。保留原意，不添加原文没有的事实。";
+    var homophones=
+      "只修正上下文明确的同音错字；不确定的专名、数字或术语保留原样并标出疑问，不要猜改；保留作者口吻。";
+    if(mode==="light"){
+      return "请轻整理下面这段语音转写：只删除口头语和重复，补标点并自然分段，"+
+        "尽量保留原话。"+homophones+preservation+"\n\n语音转写：\n"+excerpt;
+    }
+    if(mode==="polished"){
+      return "请把下面这段语音转写整理成克制、流畅的成稿版，可调整句式与段落，"+
+        "但不要改变事实、数字和专名。"+homophones+preservation+
+        "\n\n语音转写：\n"+excerpt;
+    }
+    return "请只根据下面这段语音转写，给出一个克制的中文标题建议、2–5 个标签"+
+      "和一句话摘要，并说明各自依据；不要修改正文。"+preservation+
+      "\n\n语音转写：\n"+excerpt;
+  }
+  async function chooseTranscriptYing(mode){
+    if(mode==="original"){
+      $("transcriptResetOriginal").click();
+      return;
+    }
+    var text=currentTranscriptText().trim();
+    var target=transcriptTarget;
+    if(!text||!target)return;
+    var prompt=transcriptYingPrompt(mode,text);
+    try{
+      var result=await insertTranscriptIntoPost(text,target);
+      closeTranscript();
+      openYingForEditor({
+        suggestedPrompt:prompt,
+        forcePrompt:true
+      });
+      if(result==="duplicate"){
+        showToast("Transcript already in this post · review with Ying");
+      }else{
+        showToast("Transcript preserved · review before Ying changes");
+      }
+    }catch(error){
+      showToast(
+        error&&error.message
+          ?error.message
+          :"Ying transcript review could not open."
+      );
+    }
+  }
+  function showTranscript(text,title,loading){
+    var pending=loading===true;
     $("transcriptTitle").textContent=title||"Transcript";
     $("transcriptText").textContent=text||"No text was recognized.";
+    $("transcriptText").hidden=false;
+    $("transcriptEditInput").hidden=true;
+    $("transcriptEditInput").value="";
+    transcriptEditing=false;
+    transcriptEditableText=pending?"":String(text||"").trim();
+    $("transcriptEdit").textContent="Edit";
+    $("transcriptActions").hidden=pending||!transcriptEditableText;
+    $("transcriptInsert").disabled=pending||!transcriptEditableText;
+    $("transcriptOrigin").hidden=true;
+    $("transcriptOrigin").textContent="";
+    transcriptDisplaySegments=[];
+    transcriptActiveSegmentIndex=-1;
+    syncTranscriptOriginalActions();
     $("transcriptOverlay").hidden=false;
   }
   function closeTranscript(){
     clearTimeout(transcribeWatchdog);
     transcribeWatchdog=0;
+    transcriptTarget=null;
+    transcriptEditing=false;
+    transcriptEditableText="";
+    transcriptOriginalText="";
+    transcriptOriginalEngine="";
+    transcriptOriginalRequestId="";
+    transcriptOriginalSegments=[];
+    transcriptDisplaySegments=[];
+    transcriptActiveSegmentIndex=-1;
     $("transcriptOverlay").hidden=true;
   }
 
@@ -40139,6 +41444,11 @@
         payload.offline===true?"offline":"online"
       );
       renderState();
+    },
+    onSpeechModelState:function(raw){
+      try{
+        renderSpeechModelState(JSON.parse(raw||"{}"));
+      }catch(error){}
     },
     onPeerPairingState:function(raw){
       renderPeerPairingState(JSON.parse(raw||"{}"));
@@ -40259,10 +41569,17 @@
       if(draft.text)$("textInput").value=draft.text;
       updateComposer();
       if(draft.files.some(function(file){return file.role==="voice"})){
-        $("voiceActions").hidden=false;
-        setStatus("Voice note ready. Transcribe it or send it now.");
+        if(voiceCapturePending){
+          $("voiceActions").hidden=true;
+          if($("voiceReview").hidden){
+            showVoiceReviewPending("Finishing transcript…");
+          }
+        }else{
+          $("voiceActions").hidden=false;
+        }
       }else{
         $("voiceActions").hidden=true;
+        if(!editorV2State.open)hideVoiceReview();
       }
     },
     onYingWorkspace:function(raw){
@@ -40360,12 +41677,97 @@
       $("yingSkillMarketplaceAction").textContent="Review";
       renderYingSkillMarketplace();
     },
+    onVoiceRecorderState:function(raw){
+      var payload=JSON.parse(raw||"{}");
+      updateVoiceRecorderUi(payload);
+      if(payload.state==="saved"){
+        var transcribePending=voiceCapturePending;
+        holdRecording=false;
+        hideVoiceLiveCaption();
+        resetVoiceRecorderButton();
+        if(!transcribePending){
+          voiceCapturePending=false;
+          hideVoiceReview();
+          var draftVoice=draftVoiceFile();
+          if(draftVoice&&!editorV2State.open){
+            $("voiceActions").hidden=false;
+            updateComposer();
+          }
+        }
+        if(payload.reason){
+          setStatus("Recording saved automatically.");
+        }
+      }
+    },
+    onVoiceLevel:function(raw){
+      var payload=JSON.parse(raw||"{}");
+      if(!voiceRecorderActive||voiceLongPaused)return;
+      var level=Math.max(0,Math.min(1,Number(payload.level)||0));
+      var width=String(Math.max(4,Math.round(level*100)))+"%";
+      $("voiceLevelFill").style.width=width;
+    },
+    onVoiceCaption:function(raw){
+      var payload=JSON.parse(raw||"{}");
+      if(payload.available===false)return;
+      var caption=String(payload.text||"").trim();
+      if(!caption||!holdRecording)return;
+      $("voiceLiveText").textContent=caption;
+      $("voiceLive").hidden=false;
+    },
+    onVoiceTranscriptError:function(raw){
+      var payload=JSON.parse(raw||"{}");
+      showVoiceTranscriptError(
+        payload.message||"Voice transcription failed."
+      );
+    },
+    onVoiceRefineResult:function(raw){
+      var payload=JSON.parse(raw||"{}");
+      voiceReviewRefining=false;
+      if(payload.error){
+        syncVoiceReviewRefineButton();
+        showToast("SenseVoice refine unavailable · local text kept");
+        return;
+      }
+      var refined=String(payload.text||"").trim();
+      if(!refined){
+        syncVoiceReviewRefineButton();
+        showToast("SenseVoice returned no text");
+        return;
+      }
+      showVoiceTranscript(refined,true);
+      showToast("Transcript refined");
+    },
     onTranscript:function(raw){
       var payload=JSON.parse(raw);
-      $("textInput").value=payload.text||"";
+      showVoiceTranscript(payload.text||"",payload.refined===true);
+    },
+    onOriginalTranscript:function(raw){
+      var payload=JSON.parse(raw||"{}");
+      if(
+        payload.requestId&&
+        transcriptOriginalRequestId&&
+        String(payload.requestId)!==transcriptOriginalRequestId
+      )return;
+      if(
+        transcriptTarget&&
+        payload.attachmentId&&
+        String(payload.attachmentId)!==
+          String(transcriptTarget.attachmentId||"")
+      )return;
+      transcriptOriginalRequestId="";
+      if(payload.available===false){
+        requestFreshAudioTranscription();
+        return;
+      }
       transcribing=false;
-      setStatus("Transcript ready. Edit it before sending.");
-      updateComposer();
+      clearTimeout(transcribeWatchdog);
+      transcribeWatchdog=0;
+      setStatus("");
+      showStoredOriginalTranscript(
+        payload.originalText||"",
+        payload.engine||"offline",
+        Array.isArray(payload.segments)?payload.segments:[]
+      );
     },
     onAudioTranscript:function(raw){
       var payload=JSON.parse(raw);
@@ -40373,7 +41775,27 @@
       clearTimeout(transcribeWatchdog);
       transcribeWatchdog=0;
       setStatus("");
-      showTranscript(payload.text||"");
+      showTranscript(
+        payload.text||"",
+        payload.refined===true?"SenseVoice refined":"Transcript",
+        false
+      );
+      var refinedSegments=Array.isArray(payload.segments)
+        ?payload.segments.slice()
+        :[];
+      if(payload.refined===true&&refinedSegments.length){
+        transcriptDisplaySegments=refinedSegments;
+        transcriptActiveSegmentIndex=-1;
+        renderTranscriptSegments(transcriptDisplaySegments);
+      }
+      if(transcriptOriginalText){
+        $("transcriptOrigin").textContent=
+          payload.refined===true
+            ?"SenseVoice refined · original transcript kept"
+            :"Original "+transcriptOriginalEngine+" · preserved separately";
+        $("transcriptOrigin").hidden=false;
+        syncTranscriptOriginalActions();
+      }
     },
     onAttachment:function(raw){
       var payload=JSON.parse(raw);
@@ -41871,8 +43293,10 @@
         '[data-audio-key="'+CSS.escape(audioKey)+'"]'
       );
       if(payload.state==="playing"){
-        activeAudio={key:audioKey};
+        activeAudio={key:audioKey,state:"playing"};
         setStatus("");
+      }else if(payload.state==="paused"&&activeAudio&&activeAudio.key===audioKey){
+        activeAudio.state="paused";
       }else if(
         activeAudio&&
         activeAudio.key===audioKey&&
@@ -41883,9 +43307,128 @@
       if(button){
         button.classList.remove("loading");
         button.classList.toggle("playing",payload.state==="playing");
+        button.classList.toggle("paused",payload.state==="paused");
+        var playerHost=button.closest(".audio-attachment");
+        if(playerHost){
+          playerHost.classList.toggle(
+            "is-player-open",
+            payload.state==="playing"||payload.state==="paused"
+          );
+        }
+      }
+      if(voiceQueuePlaybackId===audioKey){
+        if(payload.state==="loading"){
+          voiceQueueStatus="loading";
+        }else if(payload.state==="playing"){
+          voiceQueueStatus="playing";
+        }else if(payload.state==="paused"){
+          voiceQueueStatus="paused";
+        }else if(payload.state==="completed"){
+          voiceQueueStatus="completed";
+          voiceQueuePositionMs=voiceQueueDurationMs;
+          var finishedId=audioKey;
+          var finishedIndex=voiceQueueIndex;
+          clearVoiceQueueAdvance();
+          voiceQueueAdvanceTimer=setTimeout(function(){
+            if(
+              voiceQueuePlaybackId!==finishedId||
+              voiceQueueStatus!=="completed"||
+              finishedIndex!==voiceQueueIndex
+            )return;
+            if(finishedIndex+1<voiceQueueItems.length){
+              playVoiceQueueIndex(finishedIndex+1);
+            }
+          },420);
+        }else if(payload.state==="stopped"){
+          clearVoiceQueueAdvance();
+          voiceQueuePlaybackId="";
+          voiceQueueStatus="idle";
+          voiceQueuePositionMs=0;
+          voiceQueueDurationMs=0;
+        }else if(payload.state==="error"){
+          clearVoiceQueueAdvance();
+          var activeVoice=voiceQueueItems[voiceQueueIndex]||null;
+          if(
+            activeVoice&&
+            activeVoice.localPath&&
+            activeVoice.id&&
+            !/^local-/.test(String(activeVoice.id))&&
+            native.playAttachment&&
+            voiceQueueRetryId!==String(activeVoice.id)
+          ){
+            voiceQueueRetryId=String(activeVoice.id);
+            voiceQueuePlaybackId=String(activeVoice.id);
+            voiceQueueStatus="loading";
+            updateVoiceQueueUi();
+            native.playAttachment(String(activeVoice.id));
+            return;
+          }
+          voiceQueueStatus="error";
+        }
+        updateVoiceQueueUi();
       }
       if(payload.state==="loading")setStatus("Loading voice note...");
       if(payload.state==="error")setStatus(payload.message||"Voice playback failed.",true);
+    },
+    onPlaybackProgress:function(raw){
+      var payload=JSON.parse(raw);
+      var audioKey=String(payload.id||"");
+      var duration=Math.max(0,Number(payload.durationMs)||0);
+      var position=Math.max(0,Number(payload.positionMs)||0);
+      audioPlaybackSpeed=Number(payload.speed)||audioPlaybackSpeed||1;
+      var inlineHost=document.querySelector(
+        '.audio-attachment[data-audio-attachment-key="'+
+          CSS.escape(audioKey)+'"]'
+      );
+      if(inlineHost){
+        var inlineSeek=inlineHost.querySelector("[data-audio-seek]");
+        var inlineTime=inlineHost.querySelector("[data-audio-time]");
+        if(inlineSeek&&duration>0){
+          inlineSeek.max=String(duration);
+          inlineSeek.value=String(Math.min(position,duration));
+        }
+        if(inlineTime){
+          inlineTime.textContent=
+            formatDuration(position)+" / "+formatDuration(duration);
+        }
+        var inlineSpeed=inlineHost.querySelector("[data-audio-speed]");
+        if(inlineSpeed){
+          inlineSpeed.textContent=audioSpeedLabel(audioPlaybackSpeed);
+        }
+      }
+      if(
+        !$("transcriptOverlay").hidden&&
+        transcriptAudioKey()===audioKey&&
+        transcriptDisplaySegments.length
+      ){
+        var nextSegment=-1;
+        transcriptDisplaySegments.forEach(function(segment,index){
+          var start=Math.max(0,Number(segment.startMs)||0);
+          var end=Math.max(start,Number(segment.endMs)||start);
+          if(position>=start&&position<=end)nextSegment=index;
+        });
+        if(nextSegment!==transcriptActiveSegmentIndex){
+          transcriptActiveSegmentIndex=nextSegment;
+          Array.prototype.forEach.call(
+            document.querySelectorAll(
+              "#transcriptText .transcript-segment"
+            ),
+            function(button,index){
+              button.classList.toggle("active",index===nextSegment);
+            }
+          );
+        }
+      }
+      if(duration>0&&audioKey.indexOf("local:")===0){
+        updateAudioDuration(audioKey.slice(6),duration);
+      }
+      if(!voiceQueuePlaybackId||voiceQueuePlaybackId!==audioKey)return;
+      voiceQueuePositionMs=Math.max(
+        0,
+        Number(payload.positionMs)||0
+      );
+      if(duration>0)voiceQueueDurationMs=duration;
+      updateVoiceQueueUi();
     },
     onSyncStatus:function(raw){
       var payload=JSON.parse(raw);
@@ -41895,11 +43438,21 @@
     onCommand:function(raw){
       var payload=JSON.parse(raw);
       if(payload.command==="recording-started"){
+        voiceRecorderActive=true;
         $("holdToTalk").classList.add("holding");
       }else if(payload.command==="recording-stopped"){
         $("holdToTalk").classList.remove("holding");
+        hideVoiceLiveCaption();
+        if(voiceCapturePending){
+          voiceCapturePending=false;
+          showVoiceReviewPending("Finishing transcript…");
+          if(native.transcribeVoice)native.transcribeVoice();
+        }
       }else if(payload.command==="recording-too-short"){
         $("holdToTalk").classList.remove("holding");
+        voiceCapturePending=false;
+        hideVoiceLiveCaption();
+        hideVoiceReview();
         setStatus("Hold a little longer and try again.",true);
       }else if(payload.command==="voice"){
         setComposerMode("voice");
@@ -41937,7 +43490,7 @@
         transcribing=false;
         clearTimeout(transcribeWatchdog);
         transcribeWatchdog=0;
-        showTranscript(message);
+        showTranscript(message,undefined,true);
       }
       setStatus(message,true);
     },
@@ -42476,6 +44029,16 @@
     }
   };
   $("postStudioMediaTray").onclick=function(event){
+    var voiceRecord=event.target.closest("[data-editor-voice-record]");
+    if(voiceRecord){
+      if(editorVoiceRecording)stopEditorVoiceRecording();
+      else startEditorVoiceRecording();
+      return;
+    }
+    if(event.target.closest("[data-editor-voice-cancel]")){
+      cancelEditorVoiceRecording();
+      return;
+    }
     var kind=event.target.closest("[data-media-kind]");
     if(kind){
       if(kind.disabled)return;
@@ -50946,6 +52509,41 @@
       "[data-media-preset],figure,video"
     )||null;
   }
+  function startEditorVoiceRecording(){
+    if(!editorV2State.open||!native.startEditorVoice){
+      showToast("Voice recording is unavailable in this editor.");
+      return;
+    }
+    editorVoiceRecording=true;
+    editorV2State.pendingPickMode="voice";
+    editorV2State.pendingPickerBasePaths=editorV2State.draftFiles.map(
+      function(file){return String(file&&file.path||"")}
+    );
+    var selection=editorV2State.api&&editorV2State.api.editor
+      ?editorV2State.api.editor.state.selection
+      :null;
+    editorV2State.pendingMediaInsertPosition=selection
+      ?Number(selection.to)
+      :-1;
+    native.startEditorVoice();
+    renderPostStudioMediaPanel();
+    showToast("Recording voice… tap Stop recording when finished");
+  }
+  function stopEditorVoiceRecording(){
+    if(!editorVoiceRecording)return;
+    editorVoiceRecording=false;
+    renderPostStudioMediaPanel();
+    if(native.stopEditorVoice)native.stopEditorVoice();
+  }
+  function cancelEditorVoiceRecording(){
+    if(!editorVoiceRecording)return;
+    editorVoiceRecording=false;
+    editorV2State.pendingPickMode="";
+    editorV2State.pendingPickerBasePaths=[];
+    editorV2State.pendingMediaInsertPosition=-1;
+    renderPostStudioMediaPanel();
+    if(native.cancelEditorVoice)native.cancelEditorVoice();
+  }
   function renderPostStudioMediaPanel(){
     var tray=$("postStudioMediaTray");
     if(!tray)return false;
@@ -50987,6 +52585,15 @@
       ?"Apply layout"
       :(postStudioMediaKind==="video"?"Add video":"Add photos");
     tray.innerHTML=
+      '<div class="post-studio-voice-record">'+
+        '<button type="button" data-editor-voice-record="true" '+
+          'aria-pressed="'+String(editorVoiceRecording)+'">'+
+          (editorVoiceRecording?"Stop recording":"Record voice")+
+        "</button>"+
+        (editorVoiceRecording
+          ?'<button type="button" data-editor-voice-cancel="true">Cancel</button>'
+          :"")+
+      "</div>"+
       '<div class="post-studio-media-kinds" role="group" '+
         'aria-label="Media type">'+
         '<button type="button" data-media-kind="photo" aria-pressed="'+
@@ -54606,6 +56213,38 @@
       }
       return;
     }
+    var draftAudio=event.target.closest("[data-draft-audio-toggle]");
+    if(draftAudio){
+      event.preventDefault();
+      event.stopPropagation();
+      toggleAudio(draftAudio);
+      return;
+    }
+    var audioSkip=event.target.closest("[data-audio-skip]");
+    if(audioSkip){
+      event.preventDefault();
+      event.stopPropagation();
+      if(native.skipAudio){
+        native.skipAudio(Number(audioSkip.getAttribute("data-audio-skip"))||0);
+      }
+      return;
+    }
+    var audioSpeed=event.target.closest("[data-audio-speed]");
+    if(audioSpeed){
+      event.preventDefault();
+      event.stopPropagation();
+      audioPlaybackSpeed=nextAudioSpeed(audioPlaybackSpeed);
+      Array.prototype.forEach.call(
+        document.querySelectorAll("[data-audio-speed]"),
+        function(button){
+          button.textContent=audioSpeedLabel(audioPlaybackSpeed);
+        }
+      );
+      if(native.setAudioPlaybackSpeed){
+        native.setAudioPlaybackSpeed(audioPlaybackSpeed);
+      }
+      return;
+    }
     var playButton=event.target.closest("[data-audio-toggle]");
     if(playButton){
       event.preventDefault();
@@ -54898,6 +56537,96 @@
   $("transcriptOverlay").onclick=function(event){
     if(event.target===this)closeTranscript();
   };
+  $("transcriptKeep").onclick=closeTranscript;
+  $("transcriptEdit").onclick=function(){
+    if(!transcriptEditing){
+      $("transcriptEditInput").value=transcriptEditableText;
+      $("transcriptText").hidden=true;
+      $("transcriptEditInput").hidden=false;
+      transcriptEditing=true;
+      this.textContent="Done";
+      $("transcriptEditInput").focus();
+    }else{
+      transcriptEditableText=String(
+        $("transcriptEditInput").value||""
+      ).trim();
+      $("transcriptText").textContent=transcriptEditableText;
+      transcriptDisplaySegments=[];
+      transcriptActiveSegmentIndex=-1;
+      $("transcriptText").hidden=false;
+      $("transcriptEditInput").hidden=true;
+      transcriptEditing=false;
+      this.textContent="Edit";
+      $("transcriptInsert").disabled=!transcriptEditableText;
+      syncTranscriptOriginalActions();
+    }
+  };
+  $("transcriptResetOriginal").onclick=function(){
+    if(!transcriptOriginalText)return;
+    transcriptEditing=false;
+    $("transcriptEditInput").hidden=true;
+    $("transcriptText").hidden=false;
+    $("transcriptEdit").textContent="Edit";
+    showStoredOriginalTranscript(
+      transcriptOriginalText,
+      transcriptOriginalEngine,
+      transcriptOriginalSegments
+    );
+  };
+  $("transcriptYing").onclick=function(event){
+    var button=event.target.closest("[data-transcript-ying]");
+    if(!button)return;
+    chooseTranscriptYing(
+      button.getAttribute("data-transcript-ying")||""
+    );
+  };
+  $("transcriptText").onclick=function(event){
+    var segment=event.target.closest("[data-transcript-seek-ms]");
+    if(!segment||!transcriptTarget||transcriptEditing)return;
+    var start=Math.max(
+      0,
+      Math.round(Number(segment.getAttribute("data-transcript-seek-ms"))||0)
+    );
+    transcriptActiveSegmentIndex=Number(
+      segment.getAttribute("data-transcript-segment-index")
+    );
+    renderTranscriptSegments(transcriptDisplaySegments);
+    if(
+      transcriptTarget.localPath&&
+      native.playLocalAudioAt
+    ){
+      native.playLocalAudioAt(transcriptTarget.localPath,start);
+    }else if(
+      transcriptTarget.attachmentId&&
+      native.playAttachmentAt
+    ){
+      native.playAttachmentAt(transcriptTarget.attachmentId,start);
+    }else if(
+      transcriptTarget.localPath&&
+      native.playLocalAudio
+    ){
+      native.playLocalAudio(transcriptTarget.localPath);
+      setTimeout(function(){
+        if(native.seekAudio)native.seekAudio(start);
+      },450);
+    }
+  };
+  $("transcriptRefine").onclick=function(){
+    if(!transcriptTarget||!transcriptOriginalText||!native.refineAudio)return;
+    transcribing=true;
+    setStatus("Refining original with SenseVoice...");
+    showTranscript("Refining with SenseVoice…",undefined,true);
+    native.refineAudio(
+      transcriptTarget.attachmentId||"",
+      transcriptTarget.localPath||""
+    );
+  };
+  $("transcriptInsert").onclick=insertReviewedTranscript;
+  document.addEventListener("change",function(event){
+    var seek=event.target.closest&&event.target.closest("[data-audio-seek]");
+    if(!seek||!native.seekAudio)return;
+    native.seekAudio(Number(seek.value)||0);
+  });
   $("audioDeleteCancel").onclick=function(){
     pendingDeleteAudio=null;
     pendingDeleteFileWholePost=false;
@@ -55375,6 +57104,12 @@
   $("photosButton").onclick=openPhotos;
   $("photosClose").onclick=closePhotos;
   $("mediaCenterSearch").addEventListener("input",function(){
+    if(
+      voiceQueuePlaybackId||
+      voiceQueueStatus!=="idle"
+    ){
+      stopVoiceQueuePlayback();
+    }
     mediaCenterQuery=this.value||"";
     mediaCenterScrollTop=0;
     renderMediaCenter();
@@ -55382,6 +57117,12 @@
   $("mediaCenterFilters").addEventListener("click",function(event){
     var button=event.target.closest("[data-media-center-role]");
     if(!button)return;
+    if(
+      voiceQueuePlaybackId||
+      voiceQueueStatus!=="idle"
+    ){
+      stopVoiceQueuePlayback();
+    }
     mediaCenterRole=
       button.getAttribute("data-media-center-role")||"all";
     mediaCenterScrollTop=0;
@@ -55405,6 +57146,13 @@
       if(entry)openEntryFromBrowse(entry);
       return;
     }
+    if(action==="open"){
+      var voiceItem=voiceQueueItemForId(fileId);
+      if(voiceItem&&voiceItem.role==="voice"){
+        toggleVoiceQueueItem(voiceItem);
+        return;
+      }
+    }
     if(action==="delete"){
       managedAttachmentAction("delete",entryId,fileId);
       if(pendingManagedAttachmentDelete){
@@ -55417,6 +57165,31 @@
       entryId,
       fileId
     );
+  });
+  $("voiceQueuePlay").onclick=function(event){
+    event.preventDefault();
+    toggleVoiceQueuePlayback();
+  };
+  $("voiceQueuePrevious").onclick=function(event){
+    event.preventDefault();
+    moveVoiceQueue(-1);
+  };
+  $("voiceQueueNext").onclick=function(event){
+    event.preventDefault();
+    moveVoiceQueue(1);
+  };
+  $("voiceQueueSeek").addEventListener("input",function(){
+    voiceQueueSeeking=true;
+    voiceQueuePositionMs=Math.max(0,Number(this.value)||0);
+    $("voiceQueuePosition").textContent=
+      formatDuration(voiceQueuePositionMs);
+  });
+  $("voiceQueueSeek").addEventListener("change",function(){
+    var position=Math.max(0,Number(this.value)||0);
+    voiceQueuePositionMs=position;
+    voiceQueueSeeking=false;
+    if(native.seekAudio)native.seekAudio(position);
+    updateVoiceQueueUi();
   });
   $("mediaCenterUndoButton").onclick=undoMediaCenterDelete;
   $("photosOverlay").onclick=function(event){
@@ -56048,7 +57821,46 @@
     if(holdRecording)finishHoldToTalk();
   });
   holdButton.addEventListener("contextmenu",function(event){event.preventDefault()});
-  $("transcribeButton").onclick=function(){if(native.transcribeVoice)native.transcribeVoice()};
+  $("voiceRecorderPause").onclick=function(){
+    if(!voiceRecorderActive)return;
+    if(voiceLongPaused){
+      if(native.resumeVoice)native.resumeVoice();
+    }else if(native.pauseVoice){
+      native.pauseVoice();
+    }
+  };
+  $("voiceRecorderFinish").onclick=finishLongVoiceRecording;
+  $("voiceRecorderCancel").onclick=cancelLongVoiceRecording;
+  $("transcribeButton").onclick=function(){
+    showVoiceReviewPending("Finishing transcript…");
+    if(native.transcribeVoice)native.transcribeVoice();
+  };
+  $("voiceReviewPlay").onclick=function(event){
+    event.preventDefault();
+    event.stopPropagation();
+    toggleAudio(this);
+  };
+  $("voiceReviewInsert").onclick=function(){
+    var inserted=insertDraftTranscript(voiceReviewTextValue,false);
+    hideVoiceReview();
+    if(inserted)showToast("Transcript inserted · Tap Send to publish");
+  };
+  $("voiceReviewEdit").onclick=function(){
+    var inserted=insertDraftTranscript(voiceReviewTextValue,true);
+    hideVoiceReview();
+    if(inserted)showToast("Transcript ready · Tap Send to publish");
+  };
+  $("voiceReviewRefine").onclick=function(){
+    if(voiceReviewRefining||!native.refineVoice)return;
+    voiceReviewRefining=true;
+    this.disabled=true;
+    this.textContent="Refining…";
+    native.refineVoice();
+  };
+  $("voiceReviewKeep").onclick=function(){
+    hideVoiceReview();
+    showToast("Voice ready · Tap Send to publish");
+  };
   $("composerAction").onclick=function(){
     if(this.dataset.mode==="send"){
       send();
@@ -58251,6 +60063,110 @@
   };
   renderMcpAccess();
   var phoneServerInfo={running:false,endpoints:[]};
+  var speechModelState={
+    model:"SenseVoice",
+    state:"not_installed",
+    installed:false,
+    installedBytes:0,
+    totalBytes:239549735,
+    progress:0,
+    wifiOnly:true,
+    running:false
+  };
+  function renderSpeechModelState(payload){
+    if(payload&&typeof payload==="object"){
+      speechModelState=Object.assign({},speechModelState,payload);
+    }
+    var state=String(speechModelState.state||"not_installed");
+    var labels={
+      installed:"Installed",
+      not_installed:"Not installed",
+      downloading:"Downloading",
+      verifying:"Verifying",
+      cancelling:"Cancelling",
+      cancelled:"Not installed",
+      needs_repair:"Needs repair",
+      error:"Download failed"
+    };
+    var status=$("speechModelStatus");
+    status.textContent=labels[state]||"Checking";
+    status.classList.toggle("installed",state==="installed");
+    var installed=state==="installed"||
+      speechModelState.installed===true&&
+      state!=="needs_repair"&&state!=="error";
+    var total=Math.max(0,Number(speechModelState.totalBytes)||0);
+    var downloaded=Math.max(
+      0,
+      Number(speechModelState.installedBytes)||0
+    );
+    $("speechModelDescription").textContent=installed
+      ?formatFileSize(downloaded)+" on this phone"
+      :"Optional high-accuracy transcription · "+formatFileSize(total);
+    var progress=Math.max(
+      0,
+      Math.min(100,Number(speechModelState.progress)||0)
+    );
+    $("speechModelProgress").hidden=
+      !["downloading","verifying","cancelling"].includes(state)&&
+      speechModelState.running!==true;
+    $("speechModelProgressFill").style.width=progress+"%";
+    var note=$("speechModelNote");
+    if(
+      ["needs_repair","error"].includes(state)&&
+      speechModelState.error
+    ){
+      note.textContent=String(speechModelState.error);
+    }else if(state==="cancelled"){
+      note.textContent=
+        "Download cancelled. Partial bytes stay on this phone until you retry or delete.";
+    }else if(state==="downloading"){
+      note.textContent=
+        (speechModelState.file?String(speechModelState.file)+" · ":"")+
+        progress+"% · keep the app open until the verified model is installed.";
+    }else if(state==="verifying"){
+      note.textContent="Checking size and SHA-256 before making SenseVoice available.";
+    }else{
+      note.textContent=
+        "High-accuracy transcription stays on this phone. Vosk keeps working without it.";
+    }
+    $("speechModelWifiOnly").checked=
+      speechModelState.wifiOnly!==false;
+    var busy=speechModelState.running===true||
+      ["downloading","verifying","cancelling"].includes(state);
+    $("speechModelDownload").hidden=busy||installed;
+    $("speechModelDownload").textContent=
+      state==="needs_repair"?"Repair":"Download";
+    $("speechModelCancel").hidden=!busy||state==="cancelling";
+    $("speechModelDelete").hidden=
+      busy||(!installed&&downloaded<=0);
+    syncVoiceReviewRefineButton();
+  }
+  function refreshSpeechModelStatus(){
+    if(!native.speechModelStatus){
+      renderSpeechModelState({
+        state:"error",
+        error:"Speech model management is unavailable in this build."
+      });
+      return;
+    }
+    try{
+      renderSpeechModelState(
+        JSON.parse(native.speechModelStatus()||"{}")
+      );
+    }catch(error){
+      renderSpeechModelState({
+        state:"error",
+        error:"Speech model status could not be read."
+      });
+      return;
+    }
+    if(
+      speechModelState.running!==true&&
+      native.reconcileSpeechModel
+    ){
+      native.reconcileSpeechModel();
+    }
+  }
   function refreshPhoneServerStatus(){
     if(!native.getPhoneServerStatus){
       $("phoneServerState").textContent="Unavailable";
@@ -58275,6 +60191,31 @@
         :"Port "+(phoneServerInfo.port||8789));
     $("phoneServerToggle").textContent=running?"Stop":"Start";
   }
+  $("speechModelDownload").onclick=function(){
+    if(!native.downloadSpeechModel)return;
+    native.downloadSpeechModel();
+    renderSpeechModelState({
+      state:"downloading",
+      running:true,
+      progress:0
+    });
+  };
+  $("speechModelCancel").onclick=function(){
+    if(native.cancelSpeechModelDownload)native.cancelSpeechModelDownload();
+    renderSpeechModelState({state:"cancelling"});
+  };
+  $("speechModelDelete").onclick=function(){
+    if(!native.deleteSpeechModel)return;
+    if(!window.confirm(
+      "Delete the verified SenseVoice model from this phone?"
+    ))return;
+    native.deleteSpeechModel();
+  };
+  $("speechModelWifiOnly").onchange=function(){
+    if(native.setSpeechModelWifiOnly){
+      native.setSpeechModelWifiOnly(this.checked);
+    }
+  };
   var deviceCompatibilityInfo={};
   function compatibilityText(text){
     var i18n=window.XiaoyingI18n;
@@ -58352,6 +60293,7 @@
     refreshGeminiNanoStatus();
     refreshMcpAccess();
     refreshPhoneServerStatus();
+    refreshSpeechModelStatus();
     refreshDeviceCompatibility();
   };
   $("openBatterySettings").onclick=function(){

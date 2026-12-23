@@ -18,6 +18,7 @@
 *.zip binary
 *.gz binary
 *.jar binary
+*.aar binary
 *.onnx binary
 *.onnx_data binary
 *.wav binary

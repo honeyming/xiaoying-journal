@@ -79,6 +79,12 @@
           :text(entry.tags);
         var transferState=text(file.transfer_state).trim().toLowerCase();
         var duplicateContent=file.duplicate_content===true;
+        var entryText=text(
+          entry&&(entry.transcript||entry.body)
+        ).trim();
+        var entryTitle=text(entry&&entry.title).trim()||
+          entryText.split(/\r?\n/)[0].trim().slice(0,80)||
+          name;
         items.push({
           id:id,
           entryId:text(entry.id),
@@ -112,6 +118,8 @@
           ),
           referenceLocations:referenceLocations(file),
           entryKind:text(entry.kind),
+          entryTitle:entryTitle,
+          entryText:entryText,
           searchText:[
             entry.body,
             entry.transcript,
@@ -143,6 +151,26 @@
       if(wanted&&wanted!=="all"&&item.role!==wanted)return false;
       return !needle||item.searchText.indexOf(needle)!==-1;
     });
+  }
+
+  function voiceQueue(items,query,options){
+    return filter(items,"voice",query,options);
+  }
+
+  function adjacent(items,currentId,delta){
+    var queue=Array.isArray(items)?items:[];
+    var id=text(currentId);
+    var current=queue.findIndex(function(item){
+      return text(item.id)===id;
+    });
+    if(current<0||!queue.length){
+      return {index:-1,item:null};
+    }
+    var next=current+(Number(delta)<0?-1:1);
+    if(next<0||next>=queue.length){
+      return {index:-1,item:null};
+    }
+    return {index:next,item:queue[next]};
   }
 
   function group(items){
@@ -198,6 +226,7 @@
   }
 
   window.XiaoyingMediaCenter=Object.freeze({
+    adjacent:adjacent,
     collect:collect,
     dimensions:dimensions,
     filter:filter,
@@ -205,6 +234,7 @@
     inferRole:inferRole,
     provenance:provenance,
     referenceLocations:referenceLocations,
-    summary:summary
+    summary:summary,
+    voiceQueue:voiceQueue
   });
 })();

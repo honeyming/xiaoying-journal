@@ -12,6 +12,8 @@
 | WXLayout / WeChat 排版规则 | `journal-wechat-safe.js` 等 | MIT，`WXLAYOUT-LICENSE.txt`；上游 TanShilongMario/WXLayoutSkill |
 | BAAI bge-small-zh-v1.5 ONNX | `src/main/assets/semantic/` | MIT；来源、文件大小与 SHA-256 见 `semantic/THIRD_PARTY_NOTICES.md` |
 | ONNX Runtime Android | Gradle 依赖 | MIT，微软 ONNX Runtime |
+| sherpa-onnx Android runtime | `libs/sherpa-onnx-static-link-onnxruntime-2.0.4.aar` | Apache-2.0，k2-fsa/sherpa-onnx；静态链接 ONNX Runtime |
+| SenseVoice Small ONNX（可选） | 用户在手机设置中按需下载，不随 APK 分发 | FunAudioLLM/SenseVoice 上游 Apache-2.0；来源与校验值见 `JournalSpeechModelSpec.kt` 和 Hugging Face 模型卡 |
 | Vosk Android | Gradle 依赖 `com.alphacephei:vosk-android` | Apache-2.0 |
 | Vosk 中文 / 英文语音模型 | `vosk-model-cn.zip`、`vosk-model-en.zip` | Apache-2.0；Alpha Cephei 官方模型页标注；全文见 `src/main/assets/vosk-LICENSE.txt` |
 | 本地词典释义 | `journal-dictionary.sqlite.gz` | chinese-xinhua（MIT）整理；来源说明见 `docs/DICTIONARY_DATA.md` |

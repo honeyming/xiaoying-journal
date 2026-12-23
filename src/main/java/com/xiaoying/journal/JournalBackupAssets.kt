@@ -31,6 +31,7 @@ class JournalBackupAssets private constructor(
             "journal-media-holds.json",
             "journal-mood-checkins.json",
             "journal-post-metadata.json",
+            "journal-voice-transcripts.json",
             "journal-writing-prompts.json",
         )
         private val SAFE_RUNTIME_FILES = listOf(

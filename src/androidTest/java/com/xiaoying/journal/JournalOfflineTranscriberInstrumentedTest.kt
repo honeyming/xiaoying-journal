@@ -1,9 +1,10 @@
 package com.xiaoying.journal
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import org.junit.Assume.assumeTrue
 import org.junit.Assert.assertEquals
@@ -41,6 +42,123 @@ class JournalOfflineTranscriberInstrumentedTest {
         } finally {
             audio.delete()
         }
+    }
+
+    @Test(timeout = 180_000)
+    fun streamsLiveCaptionsFromOfflinePcm() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val audio = File(context.cacheDir, "offline-live-caption-test.wav")
+        instrumentation.context.assets.open("offline-en.wav").use { input ->
+            audio.outputStream().use { output ->
+                input.copyTo(output)
+            }
+        }
+        val live = JournalOfflineTranscriber.openLiveCaption(
+            context,
+            preferChinese = false,
+        )
+        try {
+            val pcm = JournalOfflineTranscriber.readPcm16Wave(audio)
+            val captions = mutableListOf<String>()
+            var offset = 0
+            while (offset < pcm.size) {
+                val count = minOf(8_192, pcm.size - offset)
+                val caption = live.accept(
+                    pcm.copyOfRange(offset, offset + count),
+                )
+                if (caption.isNotBlank()) captions.add(caption)
+                offset += count
+            }
+            val final = live.finish()
+            assertTrue(
+                "Expected at least one live partial caption",
+                captions.isNotEmpty(),
+            )
+            val combined = (
+                captions.lastOrNull().orEmpty() + " " + final
+                ).lowercase()
+            assertTrue(
+                "Unexpected live offline caption: $combined",
+                combined.contains("offline") ||
+                    combined.contains("speech") ||
+                    combined.contains("test") ||
+                    combined.contains("recognition"),
+            )
+        } finally {
+            live.close()
+            audio.delete()
+        }
+    }
+
+    @Test(timeout = 180_000)
+    fun recognizesEnglishWithOnDeviceSenseVoiceModel() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        assumeTrue(
+            "SenseVoice model is not installed on this phone",
+            JournalSenseVoiceTranscriber.isAvailable(context),
+        )
+        val audio = File(context.cacheDir, "offline-sensevoice-test.wav")
+        instrumentation.context.assets.open("offline-en.wav").use { input ->
+            audio.outputStream().use { output ->
+                input.copyTo(output)
+            }
+        }
+        try {
+            val result = JournalSenseVoiceTranscriber.transcribeDetailed(
+                context,
+                audio,
+            )
+            val normalized = result.text.lowercase()
+            assertTrue(
+                "Unexpected SenseVoice transcript: ${result.text}",
+                normalized.contains("offline") ||
+                    normalized.contains("speech") ||
+                    normalized.contains("test") ||
+                    normalized.contains("recognition"),
+            )
+            assertTrue(
+                "SenseVoice did not return timed segments: $result",
+                result.segments.isNotEmpty(),
+            )
+            result.segments.zipWithNext().forEach { (first, second) ->
+                assertTrue(
+                    "SenseVoice segment times went backwards: " +
+                        "${result.segments}",
+                    first.startMs <= first.endMs &&
+                        second.startMs >= first.startMs,
+                )
+            }
+            Log.i(
+                "XiaoyingSenseVoiceTest",
+                "text=${result.text} segments=${result.segments}",
+            )
+        } finally {
+            audio.delete()
+        }
+    }
+
+    @Test(timeout = 180_000)
+    fun reconcilesExistingSenseVoiceFilesWithoutDownloading() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assumeTrue(
+            "SenseVoice files are not installed on this phone",
+            JournalSenseVoiceTranscriber.isAvailable(context),
+        )
+
+        val state = JournalSpeechModelManager(context) {}
+            .reconcileInstalled()
+
+        assertTrue(
+            "Existing SenseVoice files were not verified: $state",
+            state.optBoolean("installed", false),
+        )
+        assertEquals("installed", state.optString("state"))
+        assertEquals(
+            JournalSpeechModelSpecs.senseVoice.totalBytes,
+            state.optLong("installedBytes"),
+        )
     }
 
     @Test(timeout = 180_000)

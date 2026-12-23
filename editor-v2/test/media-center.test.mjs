@@ -136,6 +136,9 @@ test("collects every local attachment and infers stable media roles", () => {
     Array.from(provenance.locations),
     ["post:entry-a", "draft:draft-a"],
   );
+  const voice = items.find((item) => item.id === "voice-a");
+  assert.equal(voice.entryTitle, "Call the doctor");
+  assert.equal(voice.entryText, "Call the doctor");
 });
 
 test("filters by role and searches note or attachment text", () => {
@@ -238,4 +241,41 @@ test("does not treat phone-only media as an issue when sync is disabled", () => 
     ["local-entry-1"],
   );
   assert.equal(library.summary(items, options).attention, 1);
+});
+
+test("builds a visible voice queue and moves to adjacent recordings", () => {
+  const items = library.collect([
+    entries[1],
+    {
+      id: "entry-newer",
+      local_date: "2026-12-01",
+      created_at_utc: "2026-12-01T09:00:00Z",
+      body: "Morning thought",
+      attachments: [
+        {
+          id: "voice-b",
+          file_name: "voice.wav",
+          mime_type: "audio/wav",
+          local_path: "/phone/voice-b.wav",
+        },
+      ],
+    },
+  ]);
+  const queue = library.voiceQueue(items, "");
+
+  assert.deepEqual(
+    Array.from(queue, (item) => item.id),
+    ["voice-b", "voice-a"],
+  );
+  assert.equal(library.adjacent(queue, "voice-b", 1).item.id, "voice-a");
+  assert.equal(library.adjacent(queue, "voice-a", -1).item.id, "voice-b");
+  assert.equal(library.adjacent(queue, "voice-b", -1).item, null);
+  assert.equal(library.adjacent(queue, "voice-a", 1).item, null);
+  assert.deepEqual(
+    Array.from(
+      library.voiceQueue(items, "doctor"),
+      (item) => item.id,
+    ),
+    ["voice-a"],
+  );
 });

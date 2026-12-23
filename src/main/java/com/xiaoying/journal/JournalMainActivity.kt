@@ -27,7 +27,9 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaPlayer
 import android.media.MediaRecorder
@@ -109,6 +111,7 @@ import java.time.ZonedDateTime
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -126,6 +129,7 @@ class JournalMainActivity : FragmentActivity() {
     private lateinit var mediaCache: JournalMediaCache
     private lateinit var peerPairingCoordinator: JournalPeerPairingCoordinator
     private lateinit var localMetadataStore: JournalLocalEntryMetadataStore
+    private lateinit var voiceTranscriptStore: JournalVoiceTranscriptStore
     private lateinit var localRouteStore: JournalLocalRouteStore
     private lateinit var searchIndexStore: JournalSearchIndexStore
     private lateinit var versionStore: JournalVersionStore
@@ -293,8 +297,60 @@ class JournalMainActivity : FragmentActivity() {
     @Volatile private var verifiedReleaseUpdatePath = ""
     @Volatile private var verifiedReleaseUpdateRequestId = ""
     private var liveClient: JournalLiveClient? = null
-    private var journalPlayer: MediaPlayer? = null
     private var playingAttachmentId: String? = null
+    private val speechModelManager by lazy {
+        JournalSpeechModelManager(applicationContext) { payload ->
+            mainHandler.post {
+                emit("onSpeechModelState", payload)
+            }
+        }
+    }
+    private val playbackRemoteListener =
+        object : JournalPlaybackRemote.Listener {
+            override fun onPlaybackState(
+                id: String,
+                state: String,
+                message: String?,
+            ) {
+                mainHandler.post {
+                    if (
+                        state == "loading" ||
+                        state == "playing" ||
+                        state == "paused"
+                    ) {
+                        playingAttachmentId = id
+                    } else if (
+                        state == "completed" ||
+                        state == "stopped" ||
+                        state == "error"
+                    ) {
+                        if (playingAttachmentId == id) {
+                            playingAttachmentId = null
+                        }
+                    }
+                    emitPlaybackState(id, state, message)
+                }
+            }
+
+            override fun onPlaybackProgress(
+                id: String,
+                positionMs: Int,
+                durationMs: Int,
+                speed: Float,
+            ) {
+                mainHandler.post {
+                    if (playingAttachmentId == null) {
+                        playingAttachmentId = id
+                    }
+                    emitPlaybackProgress(
+                        id,
+                        positionMs,
+                        durationMs,
+                        speed,
+                    )
+                }
+            }
+        }
     private var reviewSpeech: TextToSpeech? = null
     private var reviewSpeechReady = false
     private var pendingReviewSpeech: String? = null
@@ -325,10 +381,25 @@ class JournalMainActivity : FragmentActivity() {
     private var audioRecord: AudioRecord? = null
     private var recordingThread: Thread? = null
     @Volatile private var recording = false
+    @Volatile private var recordingPaused = false
+    @Volatile private var voiceStopRequested = false
+    @Volatile private var voiceTailDeadlineMs = 0L
+    @Volatile private var voiceLastAudibleAtMs = 0L
+    @Volatile private var pendingStandardVoiceCapture = false
+    private val voiceRecorderPolicy = JournalVoiceRecorderPolicy()
+    private var voiceRecorderFocusRequest: AudioFocusRequest? = null
+    private var voiceRecorderGuardActive = false
+    private var voiceRecorderNoisyRegistered = false
+    private var lastVoiceLevelEventAt = 0L
+    @Volatile private var editorVoiceCaptureActive = false
     @Volatile private var commandDictation = false
     @Volatile private var commandTranscriptionGeneration = 0
     @Volatile private var commandTranscriptionFile: File? = null
     private val recordedPcm = ByteArrayOutputStream()
+    private val liveCaptionQueue = ArrayBlockingQueue<ByteArray>(32)
+    private var liveCaptionThread: Thread? = null
+    @Volatile private var liveCaptionEnabled = false
+    @Volatile private var liveCaptionGeneration = 0
     private var yingVoiceSessionClient: YingVoiceClient? = null
     private var yingVoiceAudioEngine: YingVoiceAudioEngine? = null
     private val yingVoiceSessionController = YingVoiceSessionController()
@@ -404,6 +475,7 @@ class JournalMainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        JournalPlaybackRemote.attach(playbackRemoteListener)
         if (
             applicationInfo.flags and
             ApplicationInfo.FLAG_DEBUGGABLE != 0
@@ -423,6 +495,9 @@ class JournalMainActivity : FragmentActivity() {
         mediaCache = JournalMediaCache(this)
         localMetadataStore = JournalLocalEntryMetadataStore(
             File(filesDir, "journal-local-entry-metadata.json"),
+        )
+        voiceTranscriptStore = JournalVoiceTranscriptStore(
+            File(filesDir, "journal-voice-transcripts.json"),
         )
         localRouteStore = JournalLocalRouteStore(
             File(filesDir, "journal-local-routes"),
@@ -913,8 +988,11 @@ class JournalMainActivity : FragmentActivity() {
                     pageReady = true
                     applySafeArea()
                     deliverState()
+                    syncPlaybackFromService()
                     emitDeviceCompatibility()
-                    loadTimeline()
+                    loadTimelineWithLocalCallback {
+                        syncPlaybackFromService()
+                    }
                     emit("onSemanticRagStatus", PhoneSemanticRag.status())
                     emitCaptureInbox()
                     recoverYingBackgroundTasks()
@@ -1107,7 +1185,10 @@ class JournalMainActivity : FragmentActivity() {
         ) {
             YingTelegramService.start(this)
         }
-        loadTimeline()
+        loadTimelineWithLocalCallback {
+            syncPlaybackFromService()
+        }
+        syncPlaybackFromService()
         maybeRunChargingMemoryReview()
         backupExecutor.execute {
             runCatching {
@@ -1228,6 +1309,7 @@ class JournalMainActivity : FragmentActivity() {
     }
 
     override fun onDestroy() {
+        JournalPlaybackRemote.detach(playbackRemoteListener)
         stopYingVoiceSessionInternal(emitClosed = false)
         stopYingBackupSpeech(emitStopped = false)
         yingBackupSpeech?.shutdown()
@@ -1235,13 +1317,15 @@ class JournalMainActivity : FragmentActivity() {
         PhoneSemanticRag.unsubscribe(semanticStatusListener)
         mainHandler.removeCallbacksAndMessages(null)
         closeVideoCustomView()
-        stopRecordingIfNeeded(deliver = false)
+        stopRecordingIfNeeded(
+            deliver = false,
+            replaceExistingVoice = !editorVoiceCaptureActive,
+        )
         pendingReviewSpeech = null
         reviewSpeech?.stop()
         reviewSpeech?.shutdown()
         reviewSpeech = null
         releaseReviewAudio()
-        releaseJournalPlayer()
         runCatching {
             unregisterReceiver(phoneEntryReceiver)
         }
@@ -1535,6 +1619,8 @@ class JournalMainActivity : FragmentActivity() {
             val pendingVoice = pendingYingVoiceStart
             pendingYingVoiceStart = null
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                val startStandardVoice = pendingStandardVoiceCapture
+                pendingStandardVoiceCapture = false
                 if (pendingVoice != null) {
                     startYingVoiceSessionInternal(
                         pendingVoice.surface,
@@ -1545,12 +1631,17 @@ class JournalMainActivity : FragmentActivity() {
                     )
                 } else if (yingVoiceActive || commandDictation) {
                     startRecording()
+                } else if (startStandardVoice) {
+                    startRecording()
                 }
             } else {
                 val wasCommandDictation = commandDictation
                 val wasYingVoice = yingVoiceActive
                 commandDictation = false
                 yingVoiceActive = false
+                pendingStandardVoiceCapture = false
+                editorVoiceCaptureActive = false
+                emitVoiceRecorderState("idle", "permission_denied")
                 toast("Microphone permission is required for voice notes.")
                 if (wasCommandDictation) {
                     emitCommand("command-dictation-stopped")
@@ -2556,10 +2647,212 @@ class JournalMainActivity : FragmentActivity() {
         )
     }
 
+    private val voiceRecorderFocusListener =
+        AudioManager.OnAudioFocusChangeListener { change ->
+            if (
+                change == AudioManager.AUDIOFOCUS_LOSS ||
+                change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+            ) {
+                mainHandler.post {
+                    finishVoiceRecordingAutomatically("audio_focus")
+                }
+            }
+        }
+
+    private val voiceRecorderNoisyReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (
+                intent?.action ==
+                AudioManager.ACTION_AUDIO_BECOMING_NOISY
+            ) {
+                finishVoiceRecordingAutomatically("audio_route")
+            }
+        }
+    }
+
+    private val voiceRecorderTicker = object : Runnable {
+        override fun run() {
+            if (!recording) return
+            val now = SystemClock.elapsedRealtime()
+            if (voiceRecorderPolicy.shouldAutoFinish(now)) {
+                finishVoiceRecordingAutomatically("time_limit")
+                return
+            }
+            emitVoiceRecorderState(
+                if (recordingPaused) "paused" else "recording",
+            )
+            mainHandler.postDelayed(this, 250L)
+        }
+    }
+
+    private fun requestVoiceRecorderAudioFocus(): Boolean {
+        val manager = getSystemService(AudioManager::class.java)
+        val request = AudioFocusRequest.Builder(
+            AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE,
+        ).setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build(),
+        ).setOnAudioFocusChangeListener(
+            voiceRecorderFocusListener,
+            mainHandler,
+        ).build()
+        val granted = manager.requestAudioFocus(request) ==
+            AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        if (granted) voiceRecorderFocusRequest = request
+        return granted
+    }
+
+    private fun abandonVoiceRecorderAudioFocus() {
+        val request = voiceRecorderFocusRequest ?: return
+        voiceRecorderFocusRequest = null
+        runCatching {
+            getSystemService(AudioManager::class.java)
+                .abandonAudioFocusRequest(request)
+        }
+    }
+
+    private fun startVoiceRecorderGuard() {
+        voiceRecorderGuardActive = true
+        runCatching {
+            JournalVoiceRecordingGuardService.start(this)
+        }.onFailure {
+            voiceRecorderGuardActive = false
+            emitVoiceRecorderState("recording", "guard_unavailable")
+        }
+    }
+
+    private fun stopVoiceRecorderGuard() {
+        if (!voiceRecorderGuardActive) return
+        voiceRecorderGuardActive = false
+        runCatching {
+            JournalVoiceRecordingGuardService.stop(this)
+        }
+    }
+
+    private fun registerVoiceRecorderNoiseReceiver() {
+        if (voiceRecorderNoisyRegistered) return
+        runCatching {
+            ContextCompat.registerReceiver(
+                this,
+                voiceRecorderNoisyReceiver,
+                IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            voiceRecorderNoisyRegistered = true
+        }
+    }
+
+    private fun unregisterVoiceRecorderNoiseReceiver() {
+        if (!voiceRecorderNoisyRegistered) return
+        voiceRecorderNoisyRegistered = false
+        runCatching { unregisterReceiver(voiceRecorderNoisyReceiver) }
+    }
+
+    private fun emitVoiceRecorderState(
+        state: String,
+        reason: String = "",
+        file: File? = null,
+    ) {
+        val payload = JSONObject()
+            .put("state", state)
+            .put(
+                "elapsedMs",
+                voiceRecorderPolicy.elapsedMs(
+                    SystemClock.elapsedRealtime(),
+                ),
+            )
+        if (reason.isNotBlank()) payload.put("reason", reason)
+        if (file != null) {
+            val pcmBytes = (file.length() - 44L).coerceAtLeast(0L)
+            payload
+                .put("path", file.absolutePath)
+                .put(
+                    "durationMs",
+                    pcmBytes * 1_000L / (
+                        WavWriter.SAMPLE_RATE.toLong() * 2L
+                        ),
+                )
+        }
+        emit("onVoiceRecorderState", payload)
+    }
+
+    private fun pauseActiveVoiceRecording() {
+        mainHandler.post {
+            val now = SystemClock.elapsedRealtime()
+            if (!recordingPaused && voiceRecorderPolicy.pause(now)) {
+                recordingPaused = true
+                runCatching { audioRecord?.stop() }
+                emitVoiceRecorderState("paused")
+            }
+        }
+    }
+
+    private fun resumeActiveVoiceRecording() {
+        mainHandler.post {
+            val now = SystemClock.elapsedRealtime()
+            if (!recordingPaused || !voiceRecorderPolicy.resume(now)) {
+                return@post
+            }
+            val resumed = runCatching {
+                audioRecord?.startRecording()
+                audioRecord?.recordingState ==
+                    AudioRecord.RECORDSTATE_RECORDING
+            }.getOrDefault(false)
+            if (!resumed) {
+                finishVoiceRecordingAutomatically("microphone_unavailable")
+                return@post
+            }
+            recordingPaused = false
+            emitVoiceRecorderState("recording")
+        }
+    }
+
+    private fun finishVoiceRecordingAutomatically(reason: String) {
+        mainHandler.post {
+            if (!recording) return@post
+            val editorCapture = editorVoiceCaptureActive
+            editorVoiceCaptureActive = false
+            val now = SystemClock.elapsedRealtime()
+            voiceRecorderPolicy.onAudioFocusLost(now)
+            val file = stopRecordingIfNeeded(
+                deliver = true,
+                replaceExistingVoice = !editorCapture,
+            )
+            emitCommand(
+                if (file == null) {
+                    "recording-too-short"
+                } else {
+                    "recording-stopped"
+                },
+            )
+            emitVoiceRecorderState(
+                if (file == null) "idle" else "saved",
+                reason,
+                file,
+            )
+            if (file != null) {
+                toast(
+                    when (reason) {
+                        "time_limit" ->
+                            "Voice recording saved at 30 minutes"
+                        "audio_focus" ->
+                            "Voice recording saved after audio focus changed"
+                        "audio_route" ->
+                            "Voice recording saved after audio route changed"
+                        else -> "Voice recording saved"
+                    },
+                )
+            }
+        }
+    }
+
     private fun startVoiceCapture() {
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
             PackageManager.PERMISSION_GRANTED
         ) {
+            pendingStandardVoiceCapture = true
             requestPermissions(
                 arrayOf(android.Manifest.permission.RECORD_AUDIO),
                 REQUEST_AUDIO_PERMISSION,
@@ -2584,6 +2877,8 @@ class JournalMainActivity : FragmentActivity() {
             AudioFormat.ENCODING_PCM_16BIT,
         )
         if (minBuffer <= 0) {
+            editorVoiceCaptureActive = false
+            emitVoiceRecorderState("idle", "microphone_unavailable")
             toast("Could not start the microphone.")
             return
         }
@@ -2596,21 +2891,130 @@ class JournalMainActivity : FragmentActivity() {
         )
         if (recorder.state != AudioRecord.STATE_INITIALIZED) {
             recorder.release()
+            editorVoiceCaptureActive = false
+            emitVoiceRecorderState("idle", "microphone_unavailable")
             toast("Microphone initialization failed.")
             return
         }
+        if (!requestVoiceRecorderAudioFocus()) {
+            recorder.release()
+            editorVoiceCaptureActive = false
+            emitVoiceRecorderState("idle", "audio_focus_unavailable")
+            toast("Another app is using audio. Try again in a moment.")
+            return
+        }
+        if (!voiceRecorderPolicy.start(SystemClock.elapsedRealtime())) {
+            recorder.release()
+            abandonVoiceRecorderAudioFocus()
+            emitVoiceRecorderState("idle", "recorder_unavailable")
+            return
+        }
+        recordingPaused = false
+        voiceStopRequested = false
+        voiceTailDeadlineMs = 0L
+        voiceLastAudibleAtMs = 0L
         synchronized(recordedPcm) { recordedPcm.reset() }
+        liveCaptionGeneration += 1
+        val captionGeneration = liveCaptionGeneration
+        liveCaptionQueue.clear()
+        liveCaptionEnabled = !commandDictation && !yingVoiceActive
+        if (liveCaptionEnabled) {
+            startLiveVoiceCaptionWorker(captionGeneration)
+        }
         recording = true
         audioRecord = recorder
         recorder.startRecording()
+        if (recorder.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+            recording = false
+            audioRecord = null
+            runCatching { recorder.release() }
+            voiceRecorderPolicy.reset()
+            abandonVoiceRecorderAudioFocus()
+            editorVoiceCaptureActive = false
+            emitVoiceRecorderState("idle", "microphone_unavailable")
+            toast("Could not start the microphone.")
+            return
+        }
+        registerVoiceRecorderNoiseReceiver()
+        startVoiceRecorderGuard()
+        mainHandler.removeCallbacks(voiceRecorderTicker)
+        mainHandler.post(voiceRecorderTicker)
         recordingThread = Thread {
             val buffer = ByteArray(minBuffer)
-            while (recording) {
+            while (
+                recording ||
+                (
+                    voiceStopRequested &&
+                        SystemClock.elapsedRealtime() < voiceTailDeadlineMs
+                    )
+            ) {
+                if (recordingPaused) {
+                    if (voiceStopRequested) break
+                    runCatching { Thread.sleep(25L) }
+                    continue
+                }
                 val count = recorder.read(buffer, 0, buffer.size)
                 if (count > 0) {
                     synchronized(recordedPcm) {
                         recordedPcm.write(buffer, 0, count)
                     }
+                    var energy = 0.0
+                    val samples = count / 2
+                    for (index in 0 until samples) {
+                        val offset = index * 2
+                        val raw = (
+                            (buffer[offset].toInt() and 0xff) or
+                                (buffer[offset + 1].toInt() shl 8)
+                            ).toShort().toDouble()
+                        energy += raw * raw
+                    }
+                    val level = if (samples > 0) {
+                        (
+                            Math.sqrt(energy / samples) / 32768.0
+                            ).coerceIn(0.0, 1.0)
+                    } else {
+                        0.0
+                    }
+                    val now = SystemClock.elapsedRealtime()
+                    if (level >= VOICE_AUDIBLE_RMS) {
+                        voiceLastAudibleAtMs = now
+                    }
+                    if (
+                        now - lastVoiceLevelEventAt >= 80L
+                    ) {
+                        lastVoiceLevelEventAt = now
+                        mainHandler.post {
+                            if (recording) {
+                                emit(
+                                    "onVoiceLevel",
+                                    JSONObject().put("level", level),
+                                )
+                            }
+                        }
+                    }
+                    if (
+                        liveCaptionEnabled &&
+                        captionGeneration == liveCaptionGeneration
+                    ) {
+                        val chunk = buffer.copyOf(count)
+                        if (!liveCaptionQueue.offer(chunk)) {
+                            liveCaptionQueue.clear()
+                            liveCaptionQueue.offer(chunk)
+                        }
+                    }
+                    if (
+                        voiceStopRequested &&
+                        now >= voiceTailDeadlineMs
+                    ) {
+                        break
+                    }
+                } else if (count < 0 && !recordingPaused) {
+                    mainHandler.post {
+                        finishVoiceRecordingAutomatically(
+                            "microphone_unavailable",
+                        )
+                    }
+                    break
                 }
             }
         }.also { it.start() }
@@ -2623,14 +3027,108 @@ class JournalMainActivity : FragmentActivity() {
         )
     }
 
+    private fun startLiveVoiceCaptionWorker(generation: Int) {
+        liveCaptionThread?.interrupt()
+        liveCaptionThread = Thread({
+            val session = runCatching {
+                JournalOfflineTranscriber.openLiveCaption(
+                    applicationContext,
+                )
+            }.getOrNull()
+            if (session == null) {
+                mainHandler.post {
+                    if (
+                        generation == liveCaptionGeneration &&
+                        liveCaptionEnabled
+                    ) {
+                        emit(
+                            "onVoiceCaption",
+                            JSONObject().put("available", false),
+                        )
+                    }
+                }
+                return@Thread
+            }
+            var lastCaption = ""
+            try {
+                while (
+                    liveCaptionEnabled &&
+                    generation == liveCaptionGeneration
+                ) {
+                    val chunk = liveCaptionQueue.poll(
+                        80,
+                        TimeUnit.MILLISECONDS,
+                    ) ?: continue
+                    val caption = runCatching {
+                        session.accept(chunk)
+                    }.getOrNull().orEmpty()
+                    if (
+                        caption.isNotBlank() &&
+                        caption != lastCaption
+                    ) {
+                        lastCaption = caption
+                        mainHandler.post {
+                            if (
+                                recording &&
+                                liveCaptionEnabled &&
+                                generation == liveCaptionGeneration
+                            ) {
+                                emit(
+                                    "onVoiceCaption",
+                                    JSONObject()
+                                        .put("text", caption)
+                                        .put("final", false),
+                                )
+                            }
+                        }
+                    }
+                }
+            } catch (_: InterruptedException) {
+                // Recording finished or was cancelled.
+            } finally {
+                runCatching { session.close() }
+            }
+        }, "journal-live-voice-caption").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    private fun stopLiveVoiceCaption() {
+        liveCaptionEnabled = false
+        liveCaptionGeneration += 1
+        liveCaptionQueue.clear()
+        liveCaptionThread?.interrupt()
+        liveCaptionThread = null
+    }
+
     private fun stopRecordingIfNeeded(
         deliver: Boolean,
         addToDraft: Boolean = true,
+        replaceExistingVoice: Boolean = true,
     ): File? {
         if (!recording && audioRecord == null) return null
+        mainHandler.removeCallbacks(voiceRecorderTicker)
+        stopVoiceRecorderGuard()
+        abandonVoiceRecorderAudioFocus()
+        unregisterVoiceRecorderNoiseReceiver()
+        val stopNow = SystemClock.elapsedRealtime()
+        voiceTailDeadlineMs = if (recordingPaused) {
+            stopNow
+        } else {
+            voiceRecorderPolicy.tailCaptureEndMs(
+                stopNow,
+                voiceLastAudibleAtMs,
+            )
+        }
+        voiceStopRequested = true
+        stopLiveVoiceCaption()
         recording = false
-        runCatching { recordingThread?.join(1_500) }
+        recordingPaused = false
+        runCatching { recordingThread?.join(1_800) }
         recordingThread = null
+        voiceStopRequested = false
+        voiceTailDeadlineMs = 0L
         audioRecord?.let { recorder ->
             runCatching { recorder.stop() }
             recorder.release()
@@ -2638,53 +3136,236 @@ class JournalMainActivity : FragmentActivity() {
         audioRecord = null
         val pcm = synchronized(recordedPcm) { recordedPcm.toByteArray() }
         if (pcm.size < WavWriter.SAMPLE_RATE / 4) {
+            voiceRecorderPolicy.reset()
             if (deliver) toast("The recording is too short.")
             return null
         }
         val folder = File(cacheDir, "journal-drafts").apply { mkdirs() }
         val file = File(folder, "voice-${UUID.randomUUID()}.wav")
         WavWriter.writePcm16(file, pcm)
+        val incoming = OutboxFile(
+            file.absolutePath,
+            "voice.wav",
+            "audio/wav",
+        )
         if (addToDraft) {
+            val updated = JournalVoiceDraftPolicy.updated(
+                existing = synchronized(draftLock) { draftFiles.toList() },
+                incoming = incoming,
+                replaceExistingVoice = replaceExistingVoice,
+            )
             synchronized(draftLock) {
-                draftFiles.removeAll { it.mimeType == "audio/wav" }
-                draftFiles.add(
-                    0,
-                    OutboxFile(file.absolutePath, "voice.wav", "audio/wav"),
+                draftFiles.clear()
+                draftFiles.addAll(updated)
+            }
+            if (deliver) {
+                emit(
+                    "onDraft",
+                    draftPayload("").put(
+                        "incoming",
+                        JSONArray().put(outboxFilePayload(incoming)),
+                    ),
                 )
             }
         }
-        if (deliver) emit("onDraft", draftPayload(""))
+        if (deliver && !addToDraft) emit("onDraft", draftPayload(""))
+        voiceRecorderPolicy.reset()
         return file
+    }
+
+    private fun voiceAudioSha256(file: File): String? {
+        val contentAddress = JournalMediaFiles.contentAddressSha256(
+            file.absolutePath,
+        )?.lowercase()?.takeIf {
+            Regex("[0-9a-f]{64}").matches(it)
+        }
+        if (contentAddress != null) return contentAddress
+        return runCatching {
+            JournalMediaFiles.sha256(file).lowercase()
+        }.getOrNull()?.takeIf {
+            Regex("[0-9a-f]{64}").matches(it)
+        }
+    }
+
+    private fun voiceDurationMs(file: File): Long {
+        val pcmBytes = (file.length() - 44L).coerceAtLeast(0L)
+        return pcmBytes * 1_000L / (
+            WavWriter.SAMPLE_RATE.toLong() * 2L
+            )
+    }
+
+    private fun saveOriginalVoiceTranscript(
+        file: File,
+        text: String,
+        engine: String,
+        segments: List<JournalVoiceTranscriptSegment> = emptyList(),
+    ): JournalVoiceTranscriptRecord? {
+        val key = voiceAudioSha256(file) ?: return null
+        return runCatching {
+            voiceTranscriptStore.saveOriginal(
+                audioSha256 = key,
+                originalText = text,
+                segments = segments,
+                engine = engine,
+                durationMs = voiceDurationMs(file),
+            )
+        }.getOrNull()
+    }
+
+    private fun originalTranscriptJson(
+        record: JournalVoiceTranscriptRecord,
+    ): JSONObject = JSONObject()
+        .put("available", true)
+        .put("audioSha256", record.audioSha256)
+        .put("originalText", record.originalText)
+        .put("engine", record.engine)
+        .put("durationMs", record.durationMs)
+        .put("segments", voiceSegmentsJson(record.segments))
+
+    private fun voiceSegmentsJson(
+        segments: List<JournalVoiceTranscriptSegment>,
+    ): JSONArray = JSONArray().apply {
+        segments.forEach { segment ->
+            put(
+                JSONObject()
+                    .put("startMs", segment.startMs)
+                    .put("endMs", segment.endMs)
+                    .put("text", segment.text),
+            )
+        }
+    }
+
+    private fun requestOriginalTranscript(
+        attachmentId: String,
+        localPath: String,
+        requestId: String,
+    ) {
+        ioExecutor.execute {
+            val file = localAudioFile(localPath)
+                ?: audioCacheFile(attachmentId)
+            val key = file?.let(::voiceAudioSha256)
+            val record = key?.let(voiceTranscriptStore::get)
+            val payload = if (record == null) {
+                JSONObject()
+                    .put("available", false)
+                    .put("attachmentId", attachmentId)
+                    .put("requestId", requestId)
+            } else {
+                originalTranscriptJson(record)
+                    .put("attachmentId", attachmentId)
+                    .put("requestId", requestId)
+                    .put("localPath", file?.absolutePath.orEmpty())
+            }
+            emit("onOriginalTranscript", payload)
+        }
     }
 
     private fun transcribeCurrentVoice() {
         val voice = synchronized(draftLock) {
             draftFiles.firstOrNull { it.mimeType == "audio/wav" }
         } ?: return
-        val settings = JournalSettings.load(this)
         emitCommand("transcribing")
         ioExecutor.execute {
             val local = runCatching {
-                JournalOfflineTranscriber.transcribe(
+                JournalOfflineTranscriber.transcribeDetailed(
                     applicationContext,
                     File(voice.path),
                 )
             }
-            local.getOrNull()?.takeIf { it.isNotBlank() }?.let { text ->
-                emit("onTranscript", JSONObject().put("text", text))
+            local.getOrNull()?.takeIf {
+                it.text.isNotBlank()
+            }?.let { transcription ->
+                val text = transcription.text
+                val file = File(voice.path)
+                val original = saveOriginalVoiceTranscript(
+                    file = file,
+                    text = text,
+                    engine = "vosk",
+                    segments = transcription.segments,
+                )
+                emit(
+                    "onTranscript",
+                    JSONObject()
+                        .put("text", text)
+                        .put("original", true)
+                        .put(
+                            "originalTranscript",
+                            original?.let(::originalTranscriptJson)
+                                ?: JSONObject.NULL,
+                        ),
+                )
                 return@execute
             }
-            if (settings.isConfigured && backendOnline != false) {
-                runCatching {
-                    JournalApiClient(settings).transcribe(File(voice.path))
-                }.onSuccess { text ->
-                    emit("onTranscript", JSONObject().put("text", text))
-                    return@execute
-                }
-            }
-            toast(
-                local.exceptionOrNull()?.message
-                    ?: "Voice transcription failed.",
+            val message = local.exceptionOrNull()?.message
+                ?: "On-device transcription could not read this recording. The audio is still saved."
+            toast(message)
+            emit(
+                "onVoiceTranscriptError",
+                JSONObject().put("message", message),
+            )
+        }
+    }
+
+    private fun refineCurrentVoice() {
+        val voice = synchronized(draftLock) {
+            draftFiles.firstOrNull { it.mimeType == "audio/wav" }
+        } ?: return
+        if (!JournalSenseVoiceTranscriber.isAvailable(this)) {
+            emit(
+                "onVoiceRefineResult",
+                JSONObject().put(
+                    "error",
+                    "SenseVoice model is not installed on this phone.",
+                ),
+            )
+            return
+        }
+        val file = File(voice.path)
+        ioExecutor.execute {
+            runCatching {
+                JournalSenseVoiceTranscriber.transcribeDetailed(
+                    applicationContext,
+                    file,
+                )
+            }.fold(
+                onSuccess = { transcription ->
+                    val text = transcription.text
+                    val current = synchronized(draftLock) {
+                        draftFiles.firstOrNull {
+                            it.mimeType == "audio/wav"
+                        }?.path
+                    }
+                    if (current == file.absolutePath && text.isNotBlank()) {
+                        emit(
+                            "onVoiceRefineResult",
+                            JSONObject()
+                                .put("text", text)
+                                .put("refined", true)
+                                .put(
+                                    "segments",
+                                    voiceSegmentsJson(
+                                        transcription.segments,
+                                    ),
+                                ),
+                        )
+                    }
+                },
+                onFailure = {
+                    val current = synchronized(draftLock) {
+                        draftFiles.firstOrNull {
+                            it.mimeType == "audio/wav"
+                        }?.path
+                    }
+                    if (current == file.absolutePath) {
+                        emit(
+                            "onVoiceRefineResult",
+                            JSONObject().put(
+                                "error",
+                                "On-device SenseVoice refinement failed.",
+                            ),
+                        )
+                    }
+                },
             )
         }
     }
@@ -4009,6 +4690,8 @@ class JournalMainActivity : FragmentActivity() {
         val roots = listOf(
             File(cacheDir, "journal-drafts").canonicalFile,
             File(filesDir, "journal-audio").canonicalFile,
+            File(filesDir, "journal-media").canonicalFile,
+            File(filesDir, "journal-media-objects").canonicalFile,
             File(filesDir, "journal-outbox").canonicalFile,
         )
         val file = File(path).canonicalFile
@@ -4280,19 +4963,82 @@ class JournalMainActivity : FragmentActivity() {
         )
     }
 
-    private fun releaseJournalPlayer() {
-        runCatching { journalPlayer?.release() }
-        journalPlayer = null
-        playingAttachmentId = null
+    private fun emitPlaybackProgress(
+        id: String,
+        positionMs: Int,
+        durationMs: Int,
+        speed: Float,
+    ) {
+        emit(
+            "onPlaybackProgress",
+            JSONObject()
+                .put("id", id)
+                .put("positionMs", positionMs.coerceAtLeast(0))
+                .put("durationMs", durationMs.coerceAtLeast(0))
+                .put("speed", speed),
+        )
+    }
+
+    private fun syncPlaybackFromService() {
+        if (!pageReady) return
+        val snapshot = JournalPlaybackRemote.snapshot()
+        if (snapshot == null) {
+            val staleId = playingAttachmentId
+            if (staleId != null) {
+                playingAttachmentId = null
+                emitPlaybackState(staleId, "stopped")
+            }
+            return
+        }
+        playingAttachmentId = snapshot.id
+        emitPlaybackState(snapshot.id, snapshot.state)
+        emitPlaybackProgress(
+            snapshot.id,
+            snapshot.positionMs,
+            snapshot.durationMs,
+            snapshot.speed,
+        )
     }
 
     private fun stopJournalPlayback() {
+        if (JournalPlaybackRemote.stop()) return
         val id = playingAttachmentId
-        releaseJournalPlayer()
+        playingAttachmentId = null
         if (id != null) emitPlaybackState(id, "stopped")
     }
 
-    private fun startJournalPlayer(id: String, file: File) {
+    private fun pauseJournalPlayback() {
+        if (!JournalPlaybackRemote.pause()) {
+            syncPlaybackFromService()
+        }
+    }
+
+    private fun resumeJournalPlayback() {
+        if (!JournalPlaybackRemote.resume()) {
+            syncPlaybackFromService()
+        }
+    }
+
+    private fun seekJournalPlayback(positionMs: Double) {
+        JournalPlaybackRemote.seek(positionMs.roundToInt())
+    }
+
+    private fun skipJournalPlayback(deltaMs: Int) {
+        JournalPlaybackRemote.skip(deltaMs)
+    }
+
+    private fun setJournalPlaybackSpeed(value: Float) {
+        JournalPlaybackRemote.setSpeed(
+            JournalPlaybackRules.normalizeSpeed(value),
+        )
+    }
+
+    private fun startJournalPlayer(
+        id: String,
+        file: File,
+        startPositionMs: Int = 0,
+        restoreSavedPosition: Boolean = true,
+    ) {
         mainHandler.post {
             if (
                 activeReviewUtteranceId.isNotEmpty() ||
@@ -4300,45 +5046,22 @@ class JournalMainActivity : FragmentActivity() {
             ) {
                 stopReviewSpeech()
             }
-            releaseJournalPlayer()
             playingAttachmentId = id
-            val player = MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build(),
-                )
+            val title = if (file.name.startsWith("voice-")) {
+                "Voice"
+            } else {
+                file.name.substringBeforeLast('.').ifBlank {
+                    "Voice"
+                }
             }
-            journalPlayer = player
-            player.setOnPreparedListener {
-                emitPlaybackState(id, "playing")
-                it.start()
-            }
-            player.setOnCompletionListener {
-                releaseJournalPlayer()
-                emitPlaybackState(id, "completed")
-            }
-            player.setOnErrorListener { _, what, extra ->
-                releaseJournalPlayer()
-                emitPlaybackState(
-                    id,
-                    "error",
-                    "Voice playback failed ($what/$extra)",
-                )
-                true
-            }
-            runCatching {
-                player.setDataSource(file.absolutePath)
-                player.prepareAsync()
-            }.onFailure {
-                releaseJournalPlayer()
-                emitPlaybackState(
-                    id,
-                    "error",
-                    "This voice file cannot be read.",
-                )
-            }
+            JournalPlaybackRemote.play(
+                context = this,
+                id = id,
+                path = file.absolutePath,
+                title = title,
+                startPositionMs = startPositionMs,
+                restoreSavedPosition = restoreSavedPosition,
+            )
         }
     }
 
@@ -4535,7 +5258,7 @@ class JournalMainActivity : FragmentActivity() {
 
     private fun playJournalAttachment(id: String) {
         mainHandler.post {
-            if (playingAttachmentId == id) {
+            if (JournalPlaybackRemote.currentId() == id) {
                 stopJournalPlayback()
                 return@post
             }
@@ -4572,7 +5295,7 @@ class JournalMainActivity : FragmentActivity() {
     private fun playLocalJournalAudio(path: String) {
         mainHandler.post {
             val id = "local:$path"
-            if (playingAttachmentId == id) {
+            if (JournalPlaybackRemote.currentId() == id) {
                 stopJournalPlayback()
                 return@post
             }
@@ -4581,6 +5304,44 @@ class JournalMainActivity : FragmentActivity() {
                 emitPlaybackState(id, "error")
             } else {
                 startJournalPlayer(id, file)
+            }
+        }
+    }
+
+    private fun playJournalAttachmentAt(
+        id: String,
+        startPositionMs: Int,
+    ) {
+        mainHandler.post {
+            val cached = audioCacheFile(id)
+            if (cached != null) {
+                startJournalPlayer(
+                    id,
+                    cached,
+                    startPositionMs.coerceAtLeast(0),
+                    restoreSavedPosition = false,
+                )
+            } else {
+                playJournalAttachment(id)
+            }
+        }
+    }
+
+    private fun playLocalJournalAudioAt(
+        path: String,
+        startPositionMs: Int,
+    ) {
+        mainHandler.post {
+            val file = localAudioFile(path)
+            if (file == null) {
+                emitPlaybackState("local:$path", "error")
+            } else {
+                startJournalPlayer(
+                    "local:$path",
+                    file,
+                    startPositionMs.coerceAtLeast(0),
+                    restoreSavedPosition = false,
+                )
             }
         }
     }
@@ -9663,8 +10424,9 @@ class JournalMainActivity : FragmentActivity() {
         entryId: String,
         attachmentId: String,
     ) {
+        val deletionEntry = findLocalTimelineEntry(entryId)
         val deleteWholeEntry =
-            findLocalTimelineEntry(entryId)?.let {
+            deletionEntry?.let {
                 JournalDeletePolicy.deletesWholeEntry(it, attachmentId)
             } ?: attachmentId.isBlank()
         val effectiveAttachmentId =
@@ -9728,9 +10490,15 @@ class JournalMainActivity : FragmentActivity() {
             val clientEntryId = entryId.removePrefix("local-")
             mediaExecutor.execute {
                 if (effectiveAttachmentId.isBlank()) {
+                    // Recycle-bin restores keep the phone files, so keep
+                    // their original transcript sidecar with them.
                     outbox.trashLocal(clientEntryId)
                     toast("Moved to recycle bin")
                 } else {
+                    deleteVoiceTranscriptsForEntry(
+                        deletionEntry,
+                        effectiveAttachmentId,
+                    )
                     outbox.removeLocalAttachment(
                         clientEntryId,
                         attachmentId,
@@ -9749,7 +10517,15 @@ class JournalMainActivity : FragmentActivity() {
         if (effectiveAttachmentId.isBlank()) {
             outbox.removePendingEdit(entryId)
         }
-        deleteCachedAttachment(attachmentId)
+        mediaExecutor.execute {
+            deleteVoiceTranscriptsForEntry(
+                deletionEntry,
+                effectiveAttachmentId,
+            )
+            if (effectiveAttachmentId.isNotBlank()) {
+                deleteCachedAttachment(attachmentId)
+            }
+        }
         loadTimeline()
         if (!settings.isConfigured) {
             toast(
@@ -9813,6 +10589,37 @@ class JournalMainActivity : FragmentActivity() {
                         "Image deleted from this phone. The change will sync later."
                     },
                 )
+            }
+        }
+    }
+
+    private fun deleteVoiceTranscriptsForEntry(
+        entry: JSONObject?,
+        attachmentId: String,
+    ) {
+        val attachments = JournalVoiceTranscriptCleanup.audioAttachments(
+            entry,
+            attachmentId,
+        )
+        attachments.forEach { attachment ->
+            val keys = JournalVoiceTranscriptCleanup
+                .shaKeys(attachment)
+                .toMutableSet()
+            val file = listOf(
+                attachment.optString("local_path"),
+                attachment.optString("cached_path"),
+                attachment.optString("original_path"),
+                attachment.optString("viewer_path"),
+            ).firstNotNullOfOrNull { path ->
+                path.takeIf(String::isNotBlank)?.let(::localAudioFile)
+            } ?: attachment.optString("id")
+                .takeIf(String::isNotBlank)
+                ?.let(::audioCacheFile)
+            if (file != null) {
+                voiceAudioSha256(file)?.let(keys::add)
+            }
+            keys.forEach { key ->
+                runCatching { voiceTranscriptStore.delete(key) }
             }
         }
     }
@@ -12598,18 +13405,40 @@ class JournalMainActivity : FragmentActivity() {
                 ?: audioCacheFile(attachmentId)
             if (localFile != null) {
                 val local = runCatching {
-                    JournalOfflineTranscriber.transcribe(
+                    JournalOfflineTranscriber.transcribeDetailed(
                         applicationContext,
                         localFile,
                     )
                 }
-                local.getOrNull()?.takeIf { it.isNotBlank() }?.let { text ->
+                local.getOrNull()?.takeIf {
+                    it.text.isNotBlank()
+                }?.let { transcription ->
+                    val text = transcription.text
+                    val original = saveOriginalVoiceTranscript(
+                        file = localFile,
+                        text = text,
+                        engine = "vosk",
+                        segments = transcription.segments,
+                    )
                     emit(
                         "onAudioTranscript",
                         JSONObject()
                             .put("text", text)
+                            .put("attachmentId", attachmentId)
+                            .put("original", true)
                             .put("offline", true),
                     )
+                    if (original != null) {
+                        emit(
+                            "onOriginalTranscript",
+                            originalTranscriptJson(original)
+                                .put("attachmentId", attachmentId)
+                                .put(
+                                    "localPath",
+                                    localFile.absolutePath,
+                                ),
+                        )
+                    }
                     return@execute
                 }
             }
@@ -12619,7 +13448,7 @@ class JournalMainActivity : FragmentActivity() {
                     JSONObject().put(
                         "message",
                         "On-device transcription could not read this recording. The audio is still saved.",
-                    ),
+                    )
                 )
                 return@execute
             }
@@ -12627,20 +13456,86 @@ class JournalMainActivity : FragmentActivity() {
                 val client = JournalApiClient(settings)
                 val file = localFile
                     ?: cacheRemoteAudio(client, attachmentId)
-                client.transcribe(file)
-            }.onSuccess { text ->
+                file to client.transcribe(file)
+            }.onSuccess { (file, text) ->
+                val original = saveOriginalVoiceTranscript(
+                    file = file,
+                    text = text,
+                    engine = "journal-backend",
+                )
                 emit(
                     "onAudioTranscript",
                     JSONObject()
                         .put("text", text)
+                        .put("attachmentId", attachmentId)
+                        .put("original", true)
                         .put("offline", false),
                 )
+                if (original != null) {
+                    emit(
+                        "onOriginalTranscript",
+                        originalTranscriptJson(original)
+                            .put("attachmentId", attachmentId)
+                            .put("localPath", file.absolutePath),
+                    )
+                }
             }.onFailure {
                 emit(
                     "onError",
                     JSONObject().put(
                         "message",
                         "Voice transcription failed: ${it.message.orEmpty()}",
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun refineJournalAudio(
+        attachmentId: String,
+        localPath: String,
+    ) {
+        emitCommand("transcribing")
+        ioExecutor.execute {
+            runCatching {
+                val file = localAudioFile(localPath)
+                    ?: audioCacheFile(attachmentId)
+                    ?: run {
+                        val settings = JournalSettings.load(this)
+                        require(settings.isConfigured) {
+                            "This voice note is not cached on the phone yet."
+                        }
+                        cacheRemoteAudio(
+                            JournalApiClient(settings),
+                            attachmentId,
+                        )
+                    }
+                JournalSenseVoiceTranscriber.transcribeDetailed(
+                    applicationContext,
+                    file,
+                )
+            }.onSuccess { transcription ->
+                emit(
+                    "onAudioTranscript",
+                    JSONObject()
+                        .put("text", transcription.text)
+                        .put("attachmentId", attachmentId)
+                        .put("refined", true)
+                        .put("offline", true)
+                        .put(
+                            "segments",
+                            voiceSegmentsJson(
+                                transcription.segments,
+                            ),
+                        ),
+                )
+            }.onFailure { error ->
+                emit(
+                    "onError",
+                    JSONObject().put(
+                        "message",
+                        error.message
+                            ?: "SenseVoice refinement failed.",
                     ),
                 )
             }
@@ -17177,9 +18072,92 @@ class JournalMainActivity : FragmentActivity() {
         }
 
         @JavascriptInterface
+        fun startEditorVoice() {
+            mainHandler.post {
+                editorVoiceCaptureActive = true
+                startVoiceCapture()
+            }
+        }
+
+        @JavascriptInterface
         fun stopVoice() {
             mainHandler.post {
-                stopRecordingIfNeeded(deliver = true)
+                val file = stopRecordingIfNeeded(deliver = true)
+                emitVoiceRecorderState(
+                    if (file == null) "idle" else "saved",
+                    file = file,
+                )
+                emitCommand(
+                    if (file == null) {
+                        "recording-too-short"
+                    } else {
+                        "recording-stopped"
+                    },
+                )
+            }
+        }
+
+        @JavascriptInterface
+        fun pauseVoice() {
+            pauseActiveVoiceRecording()
+        }
+
+        @JavascriptInterface
+        fun resumeVoice() {
+            resumeActiveVoiceRecording()
+        }
+
+        @JavascriptInterface
+        fun finishLongVoice() {
+            mainHandler.post {
+                val file = stopRecordingIfNeeded(deliver = true)
+                emitVoiceRecorderState(
+                    if (file == null) "idle" else "saved",
+                    file = file,
+                )
+                emitCommand(
+                    if (file == null) {
+                        "recording-too-short"
+                    } else {
+                        "recording-stopped"
+                    },
+                )
+            }
+        }
+
+        @JavascriptInterface
+        fun stopEditorVoice() {
+            mainHandler.post {
+                val editorCapture = editorVoiceCaptureActive
+                editorVoiceCaptureActive = false
+                val file = stopRecordingIfNeeded(
+                    deliver = true,
+                    replaceExistingVoice = !editorCapture,
+                )
+                emitVoiceRecorderState(
+                    if (file == null) "idle" else "saved",
+                    file = file,
+                )
+                emitCommand(
+                    if (file == null) {
+                        "recording-too-short"
+                    } else {
+                        "recording-stopped"
+                    },
+                )
+            }
+        }
+
+        @JavascriptInterface
+        fun cancelEditorVoice() {
+            mainHandler.post {
+                editorVoiceCaptureActive = false
+                val file = stopRecordingIfNeeded(
+                    deliver = false,
+                    addToDraft = false,
+                )
+                file?.delete()
+                emitVoiceRecorderState("idle")
                 emitCommand("recording-stopped")
             }
         }
@@ -17196,6 +18174,55 @@ class JournalMainActivity : FragmentActivity() {
 
         @JavascriptInterface
         fun transcribeVoice() = transcribeCurrentVoice()
+
+        @JavascriptInterface
+        fun refineVoice() = refineCurrentVoice()
+
+        @JavascriptInterface
+        fun localRefineAvailable(): Boolean =
+            JournalSenseVoiceTranscriber.isAvailable(
+                this@JournalMainActivity,
+            )
+
+        @JavascriptInterface
+        fun speechModelStatus(): String =
+            speechModelManager.snapshot().toString()
+
+        @JavascriptInterface
+        fun reconcileSpeechModel() {
+            ioExecutor.execute {
+                speechModelManager.reconcileInstalled()
+            }
+        }
+
+        @JavascriptInterface
+        fun downloadSpeechModel() {
+            speechModelManager.startDownload()
+        }
+
+        @JavascriptInterface
+        fun cancelSpeechModelDownload() {
+            speechModelManager.cancelDownload()
+        }
+
+        @JavascriptInterface
+        fun deleteSpeechModel() {
+            runCatching {
+                speechModelManager.delete()
+            }.onFailure {
+                emit(
+                    "onSpeechModelState",
+                    speechModelManager.snapshot()
+                        .put("state", "error")
+                        .put("error", it.message.orEmpty()),
+                )
+            }
+        }
+
+        @JavascriptInterface
+        fun setSpeechModelWifiOnly(enabled: Boolean) {
+            speechModelManager.wifiOnly = enabled
+        }
 
         @JavascriptInterface
         fun startCommandDictation() {
@@ -17247,6 +18274,16 @@ class JournalMainActivity : FragmentActivity() {
         @JavascriptInterface
         fun playLocalAudio(path: String) {
             playLocalJournalAudio(path)
+        }
+
+        @JavascriptInterface
+        fun playAttachmentAt(id: String, positionMs: Int) {
+            playJournalAttachmentAt(id, positionMs)
+        }
+
+        @JavascriptInterface
+        fun playLocalAudioAt(path: String, positionMs: Int) {
+            playLocalJournalAudioAt(path, positionMs)
         }
 
         @JavascriptInterface
@@ -20238,8 +21275,51 @@ class JournalMainActivity : FragmentActivity() {
         }
 
         @JavascriptInterface
+        fun originalTranscript(
+            attachmentId: String,
+            localPath: String,
+            requestId: String,
+        ) {
+            requestOriginalTranscript(
+                attachmentId,
+                localPath,
+                requestId,
+            )
+        }
+
+        @JavascriptInterface
+        fun refineAudio(attachmentId: String, localPath: String) {
+            refineJournalAudio(attachmentId, localPath)
+        }
+
+        @JavascriptInterface
         fun stopAudio() {
             mainHandler.post { stopJournalPlayback() }
+        }
+
+        @JavascriptInterface
+        fun pauseAudio() {
+            pauseJournalPlayback()
+        }
+
+        @JavascriptInterface
+        fun resumeAudio() {
+            resumeJournalPlayback()
+        }
+
+        @JavascriptInterface
+        fun seekAudio(positionMs: Double) {
+            seekJournalPlayback(positionMs)
+        }
+
+        @JavascriptInterface
+        fun skipAudio(deltaMs: Int) {
+            skipJournalPlayback(deltaMs)
+        }
+
+        @JavascriptInterface
+        fun setAudioPlaybackSpeed(speed: Float) {
+            setJournalPlaybackSpeed(speed)
         }
 
         @JavascriptInterface
@@ -20355,6 +21435,7 @@ class JournalMainActivity : FragmentActivity() {
 
     companion object {
         private const val TAG = "XiaoyingJournal"
+        private const val VOICE_AUDIBLE_RMS = 0.008
         private const val REQUEST_FILES = 41
         private const val REQUEST_AUDIO_PERMISSION = 42
         private const val REQUEST_CAMERA = 43

@@ -103,6 +103,70 @@ class JournalOfflineTranscriberTest {
         assertEquals("今天不想再吃包子", selected.text)
     }
 
+    @Test
+    fun selectsChineseForChineseLocaleWhenConfidenceIsClose() {
+        val selected = JournalOfflineTranscriber.selectResult(
+            JournalOfflineTranscriber.Recognition(
+                text = "今天天气很好",
+                confidence = 0.58,
+            ),
+            JournalOfflineTranscriber.Recognition(
+                text = "jin tian tian qi hen hao",
+                confidence = 0.78,
+            ),
+            preferChinese = true,
+        )
+
+        assertEquals("今天天气很好", selected.text)
+    }
+
+    @Test
+    fun detectsChineseAmongSecondarySystemLocales() {
+        assertTrue(
+            JournalOfflineTranscriber.prefersChineseSpeech(
+                listOf("en-US", "zh-Hans-CN"),
+            ),
+        )
+        assertTrue(
+            !JournalOfflineTranscriber.prefersChineseSpeech(
+                listOf("en-US", "fr-FR"),
+            ),
+        )
+    }
+
+    @Test
+    fun liveCaptionJoinsCommittedSpeechAndCurrentPartial() {
+        val caption = JournalOfflineTranscriber.composeLiveCaption(
+            committed = listOf("今天 去了 河边"),
+            partial = "风 很 大",
+            chinese = true,
+        )
+
+        assertEquals("今天去了河边风很大", caption)
+    }
+
+    @Test
+    fun liveCaptionDoesNotRepeatTailAlreadyPresentInPartial() {
+        val caption = JournalOfflineTranscriber.composeLiveCaption(
+            committed = listOf("today we walked"),
+            partial = "today we walked",
+            chinese = false,
+        )
+
+        assertEquals("today we walked", caption)
+    }
+
+    @Test
+    fun liveCaptionNormalizesEnglishSpacing() {
+        val caption = JournalOfflineTranscriber.composeLiveCaption(
+            committed = listOf("the  wind"),
+            partial = " was   strong",
+            chinese = false,
+        )
+
+        assertEquals("the wind was strong", caption)
+    }
+
     private fun testWave(pcm: ByteArray): ByteArray {
         val output = ByteArrayOutputStream()
         output.write("RIFF".toByteArray())
