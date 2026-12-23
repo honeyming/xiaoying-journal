@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 - 2026-12-23
+## 0.4.1 - 2026-12-23
 
 - Complete the on-device voice workflow: record voice inside Write/Edit,
   pause and resume long recordings, preserve an independent original
@@ -9,6 +9,9 @@
 - Move in-post voice playback, speed, seek, background continuation and
   lock-screen controls into the foreground playback service, so playback
   survives leaving, locking or removing the app task.
+- Guard microphone access directly before creating the realtime voice audio
+  recorder for release lint compliance, and keep the Ying status row working
+  on Android WebViews without CSS `:has()` support.
 
 ## 0.3.8 - 2026-12-21
 

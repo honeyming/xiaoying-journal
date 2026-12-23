@@ -284,6 +284,12 @@ class YingVoiceAudioEngine(
     }
 
     private fun createRecorder(source: Int): AudioRecord? {
+        if (
+            context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return null
+        }
         val minBuffer = AudioRecord.getMinBufferSize(
             16_000,
             AudioFormat.CHANNEL_IN_MONO,
